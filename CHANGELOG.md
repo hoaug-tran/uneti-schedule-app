@@ -3,6 +3,13 @@
 Các thay đổi được ghi theo phiên bản. Mô tả trên GitHub Release chỉ sử dụng nội
 dung của phiên bản tương ứng trong file này.
 
+## [1.9.5] - 2026-10-23
+
+### Bảo mật và cập nhật
+
+- Rà soát các thư viện phụ thuộc và kiểm tra các lỗ hổng bảo mật đã được công bố (CVE).
+- Đồng bộ thông tin phiên bản và hoàn thiện cấu hình build cho bản phát hành mới.
+
 ## [1.9.4] - 2026-10-16
 
 ### Đăng nhập và dữ liệu tài khoản
