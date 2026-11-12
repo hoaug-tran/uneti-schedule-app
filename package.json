@@ -8,7 +8,7 @@
   "scripts": {
     "fetch": "node app/fetcher/getSchedule.js",
     "dev": "cross-env NODE_ENV=development electron .",
-    "test": "node --experimental-vm-modules --test test/*.test.js",
+    "test": "node --experimental-vm-modules --test --test-concurrency=2 test/*.test.js",
     "check": "node scripts/check-syntax.js",
     "release:notes": "node scripts/release-notes.js",
     "prebuild": "npm run release:notes",

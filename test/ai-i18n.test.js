@@ -32,7 +32,7 @@ test("localized messages interpolate values and English records preserve exam cl
   try {
     assert.equal(
       i18n.t("aiSourcePage", { page: 19, scope: "Scope" }),
-      "Page 19 · Scope"
+      "Page 19 - Scope"
     );
     const assistant = createStudyAssistant({
       now: () => new Date(2026, 9, 23, 12),

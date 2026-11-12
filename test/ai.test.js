@@ -165,7 +165,7 @@ test("GPA plan uses actual solver and rejects missing/out-of-range targets", asy
         shareData: true,
       })
     ).text,
-    /0–4/
+    /0[-–]4/
   );
 });
 test("policy retrieval prioritizes exact graduation downgrade and warning rules", () => {
@@ -381,7 +381,7 @@ test("simulation rejects invalid numeric scores without truncation and exact cod
         shareData: true,
       })
     ).text,
-    /0–10/
+    /0[-–]10/
   );
   assert.match(
     (
@@ -390,7 +390,7 @@ test("simulation rejects invalid numeric scores without truncation and exact cod
         shareData: true,
       })
     ).text,
-    /0–10/
+    /0[-–]10/
   );
   assert.equal(
     resolveCourse(

@@ -261,3 +261,54 @@ test("narrowing a semester simulation to one course keeps later follow-ups scope
   assert.match(next.text, /3[.,]50/);
   assert.equal(next.conversation.scope, "course");
 });
+
+test("gpa target question -> natural follow-up clarification on count of A grades -> why question resolves to explanation", async () => {
+  const { assistant } = setup({
+    subjects: [
+      {
+        courseId: "c1",
+        subjectName: "Toán",
+        credits: 3,
+        finalScore: 7.0,
+        letter: "B",
+        semester: "1 (2025-2026)",
+      },
+      {
+        courseId: "p1",
+        subjectName: "Lý",
+        credits: 3,
+        isPending: true,
+        semester: "2 (2025-2026)",
+      },
+      {
+        courseId: "p2",
+        subjectName: "Hóa",
+        credits: 3,
+        isPending: true,
+        semester: "2 (2025-2026)",
+      },
+    ],
+    currentSemester: "2 (2025-2026)",
+  });
+  const t1 = await assistant.answer({
+    message: "với GPA hiện của tao. kì này tao cần mấy môn thì mới có thể đạt 3.2 ?",
+    shareData: true,
+  });
+  assert.equal(t1.intent, "plan");
+  assert.equal(t1.verified, true);
+  assert.match(t1.text, /3[.,]2/);
+
+  const t2 = await assistant.answer(
+    { message: "ngáo à ? tao hđang hỏi mấy môn được A", shareData: true },
+    { previous: { question: t1.question, text: t1.text, ...t1.conversation } }
+  );
+  assert.equal(t2.intent, "plan");
+  assert.equal(t2.verified, true);
+  assert.match(t2.text, /môn/);
+
+  const t3 = await assistant.answer(
+    { message: "tại sao 3.12 của tao lại tụt thành 2.78 ???", shareData: true },
+    { previous: { question: t2.question, text: t2.text, ...t2.conversation } }
+  );
+  assert.equal(t3.intent, "conversation");
+});
