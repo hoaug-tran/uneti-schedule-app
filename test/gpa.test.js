@@ -101,13 +101,22 @@ describe("GPA and format validation", () => {
         credits: 3,
         finalScore: 8,
       }));
-      assert.throws(() => validateSubjects(overflow), /Subject count exceeds limit/);
-      assert.throws(() => calculateGpa(overflow), /Subject count exceeds limit/);
+      assert.throws(
+        () => validateSubjects(overflow),
+        /Subject count exceeds limit/
+      );
+      assert.throws(
+        () => calculateGpa(overflow),
+        /Subject count exceeds limit/
+      );
     });
 
     it("rejects individual subject credit bounds and junk", () => {
       assert.throws(
-        () => validateSubjects([{ courseId: "a", credits: MAX_SUBJECT_CREDIT + 1, finalScore: 8 }]),
+        () =>
+          validateSubjects([
+            { courseId: "a", credits: MAX_SUBJECT_CREDIT + 1, finalScore: 8 },
+          ]),
         /Invalid credits for a/
       );
       assert.throws(
@@ -115,7 +124,8 @@ describe("GPA and format validation", () => {
         /Invalid credits for b/
       );
       assert.throws(
-        () => validateSubjects([{ courseId: "c", credits: "3abc", finalScore: 8 }]),
+        () =>
+          validateSubjects([{ courseId: "c", credits: "3abc", finalScore: 8 }]),
         /Invalid credits for c/
       );
     });
@@ -131,7 +141,10 @@ describe("GPA and format validation", () => {
         credits: 25,
         finalScore: 8,
       }));
-      assert.throws(() => deduplicateGpaSubjects(heavy), /Total credits exceed limit/);
+      assert.throws(
+        () => deduplicateGpaSubjects(heavy),
+        /Total credits exceed limit/
+      );
     });
 
     it("preserves realistic university workloads", () => {
@@ -149,37 +162,68 @@ describe("GPA and format validation", () => {
   describe("overrides and invalid score validation vs pending rows", () => {
     it("validates override values and rejects junk/out-of-bounds", () => {
       assert.doesNotThrow(() => validateOverrides({ a: 8.5, b: "8,5", c: "" }));
-      assert.throws(() => validateOverrides({ a: "junk" }), /Invalid predicted score for a/);
-      assert.throws(() => validateOverrides({ a: 11 }), /Invalid predicted score for a/);
-      assert.throws(() => validateOverrides({ a: -1 }), /Invalid predicted score for a/);
+      assert.throws(
+        () => validateOverrides({ a: "junk" }),
+        /Invalid predicted score for a/
+      );
+      assert.throws(
+        () => validateOverrides({ a: 11 }),
+        /Invalid predicted score for a/
+      );
+      assert.throws(
+        () => validateOverrides({ a: -1 }),
+        /Invalid predicted score for a/
+      );
     });
 
     it("validates targetGradeOverrides in custom plans", () => {
-      assert.doesNotThrow(() => validateTargetGradeOverrides({ a: "A", b: "B+" }));
-      assert.throws(() => validateTargetGradeOverrides({ a: "Z" }), /Invalid target grade override for a/);
-      assert.throws(() => validateTargetGradeOverrides({ a: "INVALID" }), /Invalid target grade override for a/);
+      assert.doesNotThrow(() =>
+        validateTargetGradeOverrides({ a: "A", b: "B+" })
+      );
+      assert.throws(
+        () => validateTargetGradeOverrides({ a: "Z" }),
+        /Invalid target grade override for a/
+      );
+      assert.throws(
+        () => validateTargetGradeOverrides({ a: "INVALID" }),
+        /Invalid target grade override for a/
+      );
     });
 
     it("validates invalid subject scores instead of silently treating them as pending", () => {
       assert.throws(
-        () => validateSubjects([{ courseId: "bad1", credits: 3, finalScore: "junk" }]),
+        () =>
+          validateSubjects([
+            { courseId: "bad1", credits: 3, finalScore: "junk" },
+          ]),
         /Invalid final score for bad1/
       );
       assert.throws(
-        () => validateSubjects([{ courseId: "bad2", credits: 3, finalScore: 12 }]),
+        () =>
+          validateSubjects([{ courseId: "bad2", credits: 3, finalScore: 12 }]),
         /Invalid final score for bad2/
       );
       assert.throws(
-        () => validateSubjects([{ courseId: "bad3", credits: 3, gradePoint: 5 }]),
+        () =>
+          validateSubjects([{ courseId: "bad3", credits: 3, gradePoint: 5 }]),
         /Invalid grade point for bad3/
       );
-      assert.doesNotThrow(() => validateSubjects([{ courseId: "status", credits: 3, letter: "Miễn" }]));
+      assert.doesNotThrow(() =>
+        validateSubjects([{ courseId: "status", credits: 3, letter: "Miễn" }])
+      );
     });
 
     it("keeps valid pending rows without scores safe from false-positive errors", () => {
       const pendingSubjects = [
         { courseId: "completed", credits: 3, finalScore: 8.5 },
-        { courseId: "pending", credits: 3, finalScore: null, diemTongKet: null, letter: "", gradePoint: null },
+        {
+          courseId: "pending",
+          credits: 3,
+          finalScore: null,
+          diemTongKet: null,
+          letter: "",
+          gradePoint: null,
+        },
       ];
       assert.doesNotThrow(() => validateSubjects(pendingSubjects));
       const calculated = calculateGpa(pendingSubjects);
@@ -208,7 +252,12 @@ describe("GPA and format validation", () => {
         { courseId: "a", credits: 3, finalScore: 8.5 },
         { courseId: "b", credits: 2, finalScore: 7, excludedFromGpa: true },
         { courseId: "c", credits: 2, finalScore: 5.5 },
-        { courseId: "d", credits: 3, finalScore: 4, subjectName: "Giáo dục thể chất 1" },
+        {
+          courseId: "d",
+          credits: 3,
+          finalScore: 4,
+          subjectName: "Giáo dục thể chất 1",
+        },
       ];
       const result = calculateGpa(rows);
       assert.equal(result.credits, 5);
@@ -229,7 +278,12 @@ describe("GPA and format validation", () => {
         { courseId: "x", credits: 3, finalScore: 4 },
         { courseId: "x", credits: 3, finalScore: 7 },
         { courseId: "gdtc", credits: 2, finalScore: 9, subjectName: "GDTC 2" },
-        { courseId: "gdqp", credits: 3, finalScore: 9, subjectName: "Giáo dục quốc phòng" },
+        {
+          courseId: "gdqp",
+          credits: 3,
+          finalScore: 9,
+          subjectName: "Giáo dục quốc phòng",
+        },
       ];
       assert.equal(isGpaSubject(rows[2]), false);
       assert.equal(isGpaSubject(rows[3]), false);
@@ -265,13 +319,24 @@ describe("GPA and format validation", () => {
       assert.equal(customPlan.possible, autoPlan.possible);
       assert.equal(customPlan.suggestions.length, autoPlan.suggestions.length);
       assert.equal(customPlan.suggestions[0].key, autoPlan.suggestions[0].key);
-      assert.equal(customPlan.suggestions[0].improveTo, autoPlan.suggestions[0].improveTo);
+      assert.equal(
+        customPlan.suggestions[0].improveTo,
+        autoPlan.suggestions[0].improveTo
+      );
       assert.equal(customPlan.projectedGpa, autoPlan.projectedGpa);
     });
   });
 });
 
 it("upstream administrative letters preserve numeric GPA and ungraded statuses remain excluded", () => {
-  assert.equal(calculateGpa([{courseId:"special", credits:3, letter:"P", gradePoint:3}]).gpa, 3);
-  assert.equal(calculateGpa([{courseId:"status", credits:3, letter:"Miễn"}]).credits, 0);
+  assert.equal(
+    calculateGpa([
+      { courseId: "special", credits: 3, letter: "P", gradePoint: 3 },
+    ]).gpa,
+    3
+  );
+  assert.equal(
+    calculateGpa([{ courseId: "status", credits: 3, letter: "Miễn" }]).credits,
+    0
+  );
 });

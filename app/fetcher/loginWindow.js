@@ -30,16 +30,27 @@ function sanitizeUrl(rawUrl) {
 function isTrustedUnetiUrl(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
-    if (parsed.protocol !== "https:" || parsed.username || parsed.password) return false;
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password)
+      return false;
     const host = parsed.hostname.toLowerCase();
-    return host === "support.uneti.edu.vn" || host === CONFIG.UNETI_DOMAIN || host.endsWith("." + CONFIG.UNETI_DOMAIN);
+    return (
+      host === "support.uneti.edu.vn" ||
+      host === CONFIG.UNETI_DOMAIN ||
+      host.endsWith("." + CONFIG.UNETI_DOMAIN)
+    );
   } catch {
     return false;
   }
 }
 
 function studentIdOf(data) {
-  return data?.MaSinhVien || data?.studentId || data?.username || data?.user?.MaSinhVien || null;
+  return (
+    data?.MaSinhVien ||
+    data?.studentId ||
+    data?.username ||
+    data?.user?.MaSinhVien ||
+    null
+  );
 }
 
 export function cancelLoginWindow() {
@@ -59,7 +70,11 @@ export function cancelLoginWindow() {
 }
 
 export function showLoginWindow(parent) {
-  if (activeLoginPromise && activeLoginWindow && !activeLoginWindow.isDestroyed()) {
+  if (
+    activeLoginPromise &&
+    activeLoginWindow &&
+    !activeLoginWindow.isDestroyed()
+  ) {
     try {
       activeLoginWindow.show();
       activeLoginWindow.focus();
@@ -77,14 +92,24 @@ export function showLoginWindow(parent) {
     let checkingAuth = false;
     let pageReady = false;
 
-    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-    const { width: screenW, height: screenH, x: screenX, y: screenY } = display.workArea;
+    const display = screen.getDisplayNearestPoint(
+      screen.getCursorScreenPoint()
+    );
+    const {
+      width: screenW,
+      height: screenH,
+      x: screenX,
+      y: screenY,
+    } = display.workArea;
 
     const winW = Math.min(920, screenW - 40);
     const winH = Math.min(680, screenH - 40);
 
     const posX = Math.max(screenX + 20, screenX + screenW - winW - 20);
-    const posY = Math.max(screenY + 20, screenY + Math.round((screenH - winH) / 2));
+    const posY = Math.max(
+      screenY + 20,
+      screenY + Math.round((screenH - winH) / 2)
+    );
 
     const win = new BrowserWindow({
       width: winW,
@@ -105,7 +130,10 @@ export function showLoginWindow(parent) {
 
     activeLoginWindow = win;
     win.webContents.setWindowOpenHandler?.(() => ({ action: "deny" }));
-    for (const eventName of ["will-navigate", "will-redirect"]) win.webContents.on(eventName, (event, url) => { if (!isTrustedUnetiUrl(url)) event.preventDefault(); });
+    for (const eventName of ["will-navigate", "will-redirect"])
+      win.webContents.on(eventName, (event, url) => {
+        if (!isTrustedUnetiUrl(url)) event.preventDefault();
+      });
     suspendCookiePersister();
     (async () => {
       await win.webContents.session.clearStorageData?.();
@@ -113,8 +141,13 @@ export function showLoginWindow(parent) {
       if (win.isDestroyed()) throw new Error("Login cancelled");
       await win.loadURL(CONFIG.UNETI_LOGIN_URL);
       pageReady = true;
-    })().catch(error => { cancelLoginWindow(); logger.warn("[loginWindow] load failed", { error: error.message }); });
-    logger.debug(`[loginWindow] loading URL: ${CONFIG.UNETI_LOGIN_URL} at x:${posX}, y:${posY}`);
+    })().catch((error) => {
+      cancelLoginWindow();
+      logger.warn("[loginWindow] load failed", { error: error.message });
+    });
+    logger.debug(
+      `[loginWindow] loading URL: ${CONFIG.UNETI_LOGIN_URL} at x:${posX}, y:${posY}`
+    );
 
     const cleanup = () => {
       if (pollTimer) {
@@ -132,7 +165,9 @@ export function showLoginWindow(parent) {
       try {
         const ses = win.webContents.session;
         const allCookies = await ses.cookies.get({});
-        const cookies = allCookies.filter((c) => isUnetiDomain(c.domain || CONFIG.UNETI_DOMAIN));
+        const cookies = allCookies.filter((c) =>
+          isUnetiDomain(c.domain || CONFIG.UNETI_DOMAIN)
+        );
         const hasAccessToken = cookies.some((c) => {
           if (c.name !== "access_token" || !c.value) return false;
           const exp = getJwtExpiration(c.value);
@@ -184,14 +219,17 @@ export function showLoginWindow(parent) {
           const jwtExp = getJwtExpiration(cookie.value);
           if (jwtExp && jwtExp > Date.now() / 1000) {
             try {
-              const cleanDomain = (cookie.domain || CONFIG.UNETI_DOMAIN).replace(/^\./, "");
+              const cleanDomain = (
+                cookie.domain || CONFIG.UNETI_DOMAIN
+              ).replace(/^\./, "");
               const cleanPath = cookie.path || "/";
               await ses.cookies.set({
                 name: cookie.name,
                 value: cookie.value,
                 domain: cookie.domain,
                 path: cleanPath,
-                secure: typeof cookie.secure === "boolean" ? cookie.secure : true,
+                secure:
+                  typeof cookie.secure === "boolean" ? cookie.secure : true,
                 httpOnly: !!cookie.httpOnly,
                 expirationDate: jwtExp,
                 url: `https://${cleanDomain}${cleanPath.startsWith("/") ? cleanPath : "/" + cleanPath}`,
@@ -214,13 +252,19 @@ export function showLoginWindow(parent) {
         logger.info("[loginWindow] saved student profile");
 
         resumeCookiePersister();
-        const cookieHeader = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
+        const cookieHeader = cookies
+          .map((c) => `${c.name}=${c.value}`)
+          .join("; ");
         await saveCookieHeaderToTxt(cookieHeader);
         assertSession(savedSnapshot);
         if (win.isDestroyed()) throw new Error("Login cancelled");
 
-        const cleanSource = source.startsWith("http") ? sanitizeUrl(source) : source;
-        logger.info(`[loginWindow] saved ${cookies.length} cookies from ${cleanSource}`);
+        const cleanSource = source.startsWith("http")
+          ? sanitizeUrl(source)
+          : source;
+        logger.info(
+          `[loginWindow] saved ${cookies.length} cookies from ${cleanSource}`
+        );
 
         finished = true;
         activeLoginWindow = null;
@@ -235,12 +279,15 @@ export function showLoginWindow(parent) {
         resolve(cookieHeader);
       } catch (err) {
         logger.error(`[loginWindow] login capture error: ${err?.message}`);
-        if (cookiesPersisted && (!activeLoginWindow || activeLoginWindow === win)) {
+        if (
+          cookiesPersisted &&
+          (!activeLoginWindow || activeLoginWindow === win)
+        ) {
           try {
             assertSession(err.sessionSnapshot || transactionSnapshot);
             await clearUser();
             await clearAllCookies();
-          } catch { /* A newer session owns cleanup, or the main logout reports a persistence failure. */ }
+          } catch {}
         }
         capturing = false;
         finished = true;
@@ -251,7 +298,9 @@ export function showLoginWindow(parent) {
           activeReject = null;
         }
         if (win && !win.isDestroyed()) {
-          try { win.close(); } catch {}
+          try {
+            win.close();
+          } catch {}
         }
         if (parent && !parent.isDestroyed()) {
           parent.show();
@@ -262,14 +311,23 @@ export function showLoginWindow(parent) {
     }
 
     const checkAuthState = async () => {
-      if (!pageReady || finished || checkingAuth || win.isDestroyed() || win.webContents.isLoadingMainFrame?.()) return;
+      if (
+        !pageReady ||
+        finished ||
+        checkingAuth ||
+        win.isDestroyed() ||
+        win.webContents.isLoadingMainFrame?.()
+      )
+        return;
       checkingAuth = true;
       try {
         const currentUrl = win.webContents.getURL();
         if (!isTrustedUnetiUrl(currentUrl)) return;
 
         const isNotOnLoginUrl = !currentUrl.includes("/dang-nhap");
-        const hasAuthStore = await win.webContents.executeJavaScript(`
+        const hasAuthStore = await win.webContents
+          .executeJavaScript(
+            `
           (() => {
             try {
               const root = localStorage.getItem("persist:root");
@@ -283,12 +341,17 @@ export function showLoginWindow(parent) {
             } catch {}
             return false;
           })()
-        `).catch(() => false);
+        `
+          )
+          .catch(() => false);
 
         if (isNotOnLoginUrl || hasAuthStore) {
           await handleSuccessfulLogin(currentUrl);
         }
-      } catch {} finally { checkingAuth = false; }
+      } catch {
+      } finally {
+        checkingAuth = false;
+      }
     };
 
     pollTimer = setInterval(checkAuthState, 600);

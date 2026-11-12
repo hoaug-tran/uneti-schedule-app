@@ -7,16 +7,24 @@ import crypto from "node:crypto";
 import { loadSource } from "./helpers/load.js";
 
 function makeJwt(expSec) {
-  const header = Buffer.from(JSON.stringify({ alg: "HS256" })).toString("base64url");
-  const payload = Buffer.from(JSON.stringify({ exp: expSec })).toString("base64url");
+  const header = Buffer.from(JSON.stringify({ alg: "HS256" })).toString(
+    "base64url"
+  );
+  const payload = Buffer.from(JSON.stringify({ exp: expSec })).toString(
+    "base64url"
+  );
   return `${header}.${payload}.sig`;
 }
 
 describe("encryption module safeStorage & legacy migration", async () => {
   const mockSafe = {
     available: true,
-    isEncryptionAvailable() { return this.available; },
-    encryptString(str) { return Buffer.from("safe:" + str, "utf8"); },
+    isEncryptionAvailable() {
+      return this.available;
+    },
+    encryptString(str) {
+      return Buffer.from("safe:" + str, "utf8");
+    },
     decryptString(buf) {
       const s = buf.toString("utf8");
       if (!s.startsWith("safe:")) throw new Error("bad safeStorage payload");
@@ -26,7 +34,12 @@ describe("encryption module safeStorage & legacy migration", async () => {
 
   const encMod = await loadSource("app/utils/encryption.js", {
     electron: { safeStorage: mockSafe },
-    os: { default: { hostname: () => "TEST-PC", userInfo: () => ({ username: "tester" }) } },
+    os: {
+      default: {
+        hostname: () => "TEST-PC",
+        userInfo: () => ({ username: "tester" }),
+      },
+    },
   });
 
   it("encrypts using safeStorage with versioned prefix v1:", () => {
@@ -37,7 +50,10 @@ describe("encryption module safeStorage & legacy migration", async () => {
 
   it("rejects when safeStorage is unavailable", () => {
     mockSafe.available = false;
-    assert.throws(() => encMod.encrypt("plain"), /safeStorage encryption is unavailable/);
+    assert.throws(
+      () => encMod.encrypt("plain"),
+      /safeStorage encryption is unavailable/
+    );
     mockSafe.available = true;
   });
 
@@ -56,14 +72,20 @@ describe("encryption module safeStorage & legacy migration", async () => {
     let enc = cipher.update("legacy_secret_value", "utf8", "base64");
     enc += cipher.final("base64");
     const tag = cipher.getAuthTag();
-    const combined = Buffer.concat([iv, Buffer.from(enc, "base64"), tag]).toString("base64");
+    const combined = Buffer.concat([
+      iv,
+      Buffer.from(enc, "base64"),
+      tag,
+    ]).toString("base64");
 
     assert.equal(encMod.decrypt(combined), "legacy_secret_value");
   });
 });
 
 describe("cookieManager domain, access_token and clearAllCookies", async () => {
-  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "uneti-cookie-test-"));
+  const tempDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "uneti-cookie-test-")
+  );
   let sessionCookies = [];
   let clearedStorage = false;
   let failKeytar = false;
@@ -83,7 +105,10 @@ describe("cookieManager domain, access_token and clearAllCookies", async () => {
         },
         on: () => {},
       },
-      clearStorageData: async () => { clearedStorage = true; sessionCookies = []; },
+      clearStorageData: async () => {
+        clearedStorage = true;
+        sessionCookies = [];
+      },
       clearCache: async () => {},
       flushStorageData: async () => {},
     }),
@@ -116,14 +141,19 @@ describe("cookieManager domain, access_token and clearAllCookies", async () => {
     },
     keytar: { default: mockKeytar },
     "./storePath.js": { getStoreDir: () => tempDir },
-    "../utils/logger.js": { logger: { debug() {}, info() {}, warn() {}, error() {} } },
+    "../utils/logger.js": {
+      logger: { debug() {}, info() {}, warn() {}, error() {} },
+    },
   });
 
   it("strictly checks domain suffix, rejecting attacker domains", () => {
     assert.equal(cookieMod.isUnetiDomain("uneti.edu.vn"), true);
     assert.equal(cookieMod.isUnetiDomain("support.uneti.edu.vn"), true);
     assert.equal(cookieMod.isUnetiDomain(".uneti.edu.vn"), true);
-    assert.equal(cookieMod.isUnetiDomain("uneti.edu.vn.attacker.invalid"), false);
+    assert.equal(
+      cookieMod.isUnetiDomain("uneti.edu.vn.attacker.invalid"),
+      false
+    );
     assert.equal(cookieMod.isUnetiDomain("fake-uneti.edu.vn"), false);
   });
 
@@ -132,13 +162,19 @@ describe("cookieManager domain, access_token and clearAllCookies", async () => {
     assert.equal(await cookieMod.areCookiesValid(), false);
 
     const expiredJwt = makeJwt(Math.floor(Date.now() / 1000) - 3600);
-    sessionCookies.push({ name: "access_token", value: expiredJwt, domain: "uneti.edu.vn" });
+    sessionCookies.push({
+      name: "access_token",
+      value: expiredJwt,
+      domain: "uneti.edu.vn",
+    });
     assert.equal(await cookieMod.areCookiesValid(), false);
   });
 
   it("areCookiesValid returns true with non-expired access_token on uneti domain", async () => {
     const validJwt = makeJwt(Math.floor(Date.now() / 1000) + 7200);
-    sessionCookies = [{ name: "access_token", value: validJwt, domain: "support.uneti.edu.vn" }];
+    sessionCookies = [
+      { name: "access_token", value: validJwt, domain: "support.uneti.edu.vn" },
+    ];
     assert.equal(await cookieMod.areCookiesValid(), true);
     const header = await cookieMod.buildCookieHeader();
     assert.match(header, /access_token=/);
@@ -152,7 +188,10 @@ describe("cookieManager domain, access_token and clearAllCookies", async () => {
       { name: "access_token", value: validJwt, domain: "uneti.edu.vn" },
     ]);
     assert.equal(ok, true);
-    const exists = await fs.access(txtPath).then(() => true).catch(() => false);
+    const exists = await fs
+      .access(txtPath)
+      .then(() => true)
+      .catch(() => false);
     assert.equal(exists, false);
   });
 
@@ -164,7 +203,12 @@ describe("cookieManager domain, access_token and clearAllCookies", async () => {
     assert.equal(clearedStorage, true);
 
     failKeytar = true;
-    await assert.rejects(() => cookieMod.clearAllCookies(), error => error instanceof AggregateError && error.errors.some(e => e.message === "keytar-delete-fail"));
+    await assert.rejects(
+      () => cookieMod.clearAllCookies(),
+      (error) =>
+        error instanceof AggregateError &&
+        error.errors.some((e) => e.message === "keytar-delete-fail")
+    );
     failKeytar = false;
   });
 });
@@ -182,7 +226,9 @@ describe("loginWindow single-flight, profile guard and cancelLoginWindow", async
       };
       activeWinInstance = this;
     }
-    loadURL() { return Promise.resolve(); }
+    loadURL() {
+      return Promise.resolve();
+    }
     show() {}
     hide() {}
     focus() {}
@@ -190,13 +236,19 @@ describe("loginWindow single-flight, profile guard and cancelLoginWindow", async
       this._destroyed = true;
       if (this._listeners["closed"]) this._listeners["closed"]();
     }
-    isDestroyed() { return this._destroyed; }
-    on(event, fn) { this._listeners[event] = fn; }
+    isDestroyed() {
+      return this._destroyed;
+    }
+    on(event, fn) {
+      this._listeners[event] = fn;
+    }
   }
 
   const mockScreen = {
     getCursorScreenPoint: () => ({ x: 0, y: 0 }),
-    getDisplayNearestPoint: () => ({ workArea: { width: 1920, height: 1080, x: 0, y: 0 } }),
+    getDisplayNearestPoint: () => ({
+      workArea: { width: 1920, height: 1080, x: 0, y: 0 },
+    }),
   };
 
   let userSaved = null;
@@ -215,16 +267,21 @@ describe("loginWindow single-flight, profile guard and cancelLoginWindow", async
       isUnetiDomain: () => true,
     },
     "./userStore.js": {
-      saveUser: async (u) => { userSaved = u; },
+      saveUser: async (u) => {
+        userSaved = u;
+      },
       clearUser: async () => {},
     },
     "./sessionState.js": {
       captureSession: () => ({ generation: currentGeneration }),
       assertSession: (snap) => {
-        if (snap.generation !== currentGeneration) throw new Error("Session changed");
+        if (snap.generation !== currentGeneration)
+          throw new Error("Session changed");
       },
     },
-    "../utils/logger.js": { logger: { debug() {}, info() {}, warn() {}, error() {} } },
+    "../utils/logger.js": {
+      logger: { debug() {}, info() {}, warn() {}, error() {} },
+    },
   });
 
   it("returns same promise on multiple showLoginWindow calls", () => {

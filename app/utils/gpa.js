@@ -112,8 +112,12 @@ export function gradePointOf(row) {
   if (point !== null && point >= 0 && point <= 4) return point;
   const scoreGrade = gradeOfScore10(row?.finalScore ?? row?.diemTongKet);
   if (scoreGrade) return scoreGrade.point;
-  const letterKey = String(row?.letter ?? row?.diemChu ?? "").trim().toUpperCase();
-  return Object.prototype.hasOwnProperty.call(LETTER_POINTS, letterKey) ? LETTER_POINTS[letterKey] : null;
+  const letterKey = String(row?.letter ?? row?.diemChu ?? "")
+    .trim()
+    .toUpperCase();
+  return Object.prototype.hasOwnProperty.call(LETTER_POINTS, letterKey)
+    ? LETTER_POINTS[letterKey]
+    : null;
 }
 
 export function isGpaSubject(row) {
@@ -133,8 +137,12 @@ export function isGpaSubject(row) {
   }
   const credits = creditsOf(row);
   if (credits !== null && credits <= 0) return false;
-  const subjectName = String(row.subjectName ?? row.name ?? row.tenMonHoc ?? "").trim();
-  const subjectCode = String(row.courseId ?? row.subjectId ?? row.subjectCode ?? "").trim();
+  const subjectName = String(
+    row.subjectName ?? row.name ?? row.tenMonHoc ?? ""
+  ).trim();
+  const subjectCode = String(
+    row.courseId ?? row.subjectId ?? row.subjectCode ?? ""
+  ).trim();
   for (const pattern of NON_GPA_SUBJECT_PATTERNS) {
     if (pattern.test(subjectName) || pattern.test(subjectCode)) {
       return false;
@@ -157,7 +165,11 @@ export function deduplicateGpaSubjects(subjects = [], overrides = {}) {
     let letter = row?.letter ?? row?.diemChu ?? "";
     if (overrides && Object.prototype.hasOwnProperty.call(overrides, key)) {
       const rawOverride = overrides[key];
-      if (rawOverride !== undefined && rawOverride !== "" && rawOverride !== null) {
+      if (
+        rawOverride !== undefined &&
+        rawOverride !== "" &&
+        rawOverride !== null
+      ) {
         const score = numberOf(rawOverride);
         const grade = score === null ? null : gradeOfScore10(score);
         if (grade) {
@@ -178,9 +190,13 @@ export function deduplicateGpaSubjects(subjects = [], overrides = {}) {
       sourceIndex: sourceIndexOf(row, sourceIndex),
     };
     const current = selected.get(key);
-    if (!current || candidate.point > current.point) selected.set(key, candidate);
+    if (!current || candidate.point > current.point)
+      selected.set(key, candidate);
   });
-  const totalCredits = [...selected.values()].reduce((sum, s) => sum + s.credit, 0);
+  const totalCredits = [...selected.values()].reduce(
+    (sum, s) => sum + s.credit,
+    0
+  );
   if (totalCredits > MAX_TOTAL_CREDITS) {
     throw new Error(`Total credits exceed limit of ${MAX_TOTAL_CREDITS}`);
   }
@@ -189,8 +205,14 @@ export function deduplicateGpaSubjects(subjects = [], overrides = {}) {
 
 export function calculateGpa(subjects = []) {
   const selected = deduplicateGpaSubjects(subjects);
-  const credits = selected.reduce((total, subject) => total + subject.credit, 0);
-  const weighted = selected.reduce((total, subject) => total + subject.credit * subject.point, 0);
+  const credits = selected.reduce(
+    (total, subject) => total + subject.credit,
+    0
+  );
+  const weighted = selected.reduce(
+    (total, subject) => total + subject.credit * subject.point,
+    0
+  );
   return { credits, gpa: credits ? weighted / credits : 0, subjects: selected };
 }
 
@@ -199,21 +221,46 @@ export function simulateGpa(subjects = [], overrides = {}) {
   const selected = deduplicateGpaSubjects(subjects, overrides);
   const simulated = selected.map((subject) => {
     let score = null;
-    if (overrides && Object.prototype.hasOwnProperty.call(overrides, subject.courseKey)) {
+    if (
+      overrides &&
+      Object.prototype.hasOwnProperty.call(overrides, subject.courseKey)
+    ) {
       const raw = overrides[subject.courseKey];
       if (raw !== undefined && raw !== null && raw !== "") {
         score = numberOf(raw);
       }
     }
     const grade = score === null ? null : gradeOfScore10(score);
-    if (score !== null && !grade) throw new Error(`Invalid predicted score for ${subject.courseKey}`);
-    return grade ? { ...subject, finalScore: grade.score, point: grade.point, letter: grade.letter } : subject;
+    if (score !== null && !grade)
+      throw new Error(`Invalid predicted score for ${subject.courseKey}`);
+    return grade
+      ? {
+          ...subject,
+          finalScore: grade.score,
+          point: grade.point,
+          letter: grade.letter,
+        }
+      : subject;
   });
-  const credits = simulated.reduce((total, subject) => total + subject.credit, 0);
-  const weighted4 = simulated.reduce((total, subject) => total + subject.credit * subject.point, 0);
-  const scoreSubjects = simulated.filter((subject) => numberOf(subject.finalScore) !== null);
-  const scoreCredits = scoreSubjects.reduce((total, subject) => total + subject.credit, 0);
-  const weighted10 = scoreSubjects.reduce((total, subject) => total + subject.credit * numberOf(subject.finalScore), 0);
+  const credits = simulated.reduce(
+    (total, subject) => total + subject.credit,
+    0
+  );
+  const weighted4 = simulated.reduce(
+    (total, subject) => total + subject.credit * subject.point,
+    0
+  );
+  const scoreSubjects = simulated.filter(
+    (subject) => numberOf(subject.finalScore) !== null
+  );
+  const scoreCredits = scoreSubjects.reduce(
+    (total, subject) => total + subject.credit,
+    0
+  );
+  const weighted10 = scoreSubjects.reduce(
+    (total, subject) => total + subject.credit * numberOf(subject.finalScore),
+    0
+  );
   return {
     credits,
     gpa: credits ? weighted4 / credits : 0,
@@ -226,9 +273,17 @@ export function targetOf(targetKey) {
   if (typeof targetKey !== "string" && typeof targetKey !== "number") {
     throw new Error("Invalid GPA target");
   }
-  const hasNamed = typeof targetKey === "string" && Object.prototype.hasOwnProperty.call(GPA_TARGETS, targetKey);
+  const hasNamed =
+    typeof targetKey === "string" &&
+    Object.prototype.hasOwnProperty.call(GPA_TARGETS, targetKey);
   const target = hasNamed ? GPA_TARGETS[targetKey] : numberOf(targetKey);
-  if (target === null || typeof target !== "number" || !Number.isFinite(target) || target < 0 || target > 4) {
+  if (
+    target === null ||
+    typeof target !== "number" ||
+    !Number.isFinite(target) ||
+    target < 0 ||
+    target > 4
+  ) {
     throw new Error("Invalid GPA target");
   }
   return target;
@@ -241,19 +296,21 @@ const IMPROVEMENT_GRADES = [
 ];
 
 function candidatesOf(subject) {
-  return IMPROVEMENT_GRADES
-    .filter((candidate) => candidate.point > subject.point)
-    .map((candidate) => ({
-      point: candidate.point,
-      letter: candidate.letter,
-      gain: Math.round((candidate.point - subject.point) * subject.credit * 2),
-    }));
+  return IMPROVEMENT_GRADES.filter(
+    (candidate) => candidate.point > subject.point
+  ).map((candidate) => ({
+    point: candidate.point,
+    letter: candidate.letter,
+    gain: Math.round((candidate.point - subject.point) * subject.credit * 2),
+  }));
 }
 
 export function planGpa(subjects = [], targetKey) {
   const target = targetOf(targetKey);
   const base = calculateGpa(subjects);
-  const requiredGain = Math.ceil(Math.max(0, target * base.credits - base.gpa * base.credits) * 2 - 1e-9);
+  const requiredGain = Math.ceil(
+    Math.max(0, target * base.credits - base.gpa * base.credits) * 2 - 1e-9
+  );
   if (!requiredGain) {
     return {
       target,
@@ -276,7 +333,8 @@ export function planGpa(subjects = [], targetKey) {
         const totalGain = gain + candidate.gain;
         const nextChoices = [...choices, { subject, ...candidate }];
         const existing = next.get(totalGain);
-        if (!existing || nextChoices.length < existing.length) next.set(totalGain, nextChoices);
+        if (!existing || nextChoices.length < existing.length)
+          next.set(totalGain, nextChoices);
       }
     }
     states = next;
@@ -297,7 +355,10 @@ export function planGpa(subjects = [], targetKey) {
     };
   }
 
-  viable.sort(([gainA, choicesA], [gainB, choicesB]) => choicesA.length - choicesB.length || gainA - gainB);
+  viable.sort(
+    ([gainA, choicesA], [gainB, choicesB]) =>
+      choicesA.length - choicesB.length || gainA - gainB
+  );
   const [gain, choices] = viable[0];
   const suggestions = choices.map(({ subject, point, letter }) => ({
     index: subject.sourceIndex,
@@ -311,13 +372,30 @@ export function planGpa(subjects = [], targetKey) {
     isCustom: false,
   }));
   const projectedGpa = (base.gpa * base.credits + gain / 2) / base.credits;
-  const equivalentGroups = suggestions.map((suggestion) => ({
-    improveTo: suggestion.improveTo,
-    alternatives: base.subjects
-      .filter((subject) => subject.courseKey !== suggestion.key)
-      .filter((subject) => Math.round((suggestion.improveToPoint - subject.point) * subject.credit * 2) === Math.round((suggestion.improveToPoint - suggestion.point) * suggestion.credit * 2))
-      .map((subject) => ({ index: subject.sourceIndex, key: subject.courseKey, subjectCode: subject.courseId ?? subject.subjectCode ?? "", subjectName: subject.subjectName ?? subject.name ?? "" })),
-  })).filter((group) => group.alternatives.length);
+  const equivalentGroups = suggestions
+    .map((suggestion) => ({
+      improveTo: suggestion.improveTo,
+      alternatives: base.subjects
+        .filter((subject) => subject.courseKey !== suggestion.key)
+        .filter(
+          (subject) =>
+            Math.round(
+              (suggestion.improveToPoint - subject.point) * subject.credit * 2
+            ) ===
+            Math.round(
+              (suggestion.improveToPoint - suggestion.point) *
+                suggestion.credit *
+                2
+            )
+        )
+        .map((subject) => ({
+          index: subject.sourceIndex,
+          key: subject.courseKey,
+          subjectCode: subject.courseId ?? subject.subjectCode ?? "",
+          subjectName: subject.subjectName ?? subject.name ?? "",
+        })),
+    }))
+    .filter((group) => group.alternatives.length);
 
   return {
     target,
@@ -332,11 +410,18 @@ export function planGpa(subjects = [], targetKey) {
   };
 }
 
-export function solveCustomGpaPlan(subjects = [], targetKey = "good", selectedKeys = [], targetGradeOverrides = {}) {
+export function solveCustomGpaPlan(
+  subjects = [],
+  targetKey = "good",
+  selectedKeys = [],
+  targetGradeOverrides = {}
+) {
   const target = targetOf(targetKey);
   validateTargetGradeOverrides(targetGradeOverrides);
   const base = calculateGpa(subjects);
-  const requiredGain = Math.ceil(Math.max(0, target * base.credits - base.gpa * base.credits) * 2 - 1e-9);
+  const requiredGain = Math.ceil(
+    Math.max(0, target * base.credits - base.gpa * base.credits) * 2 - 1e-9
+  );
 
   if (!requiredGain) {
     return {
@@ -369,12 +454,18 @@ export function solveCustomGpaPlan(subjects = [], targetKey = "good", selectedKe
     };
   }
 
-  const normalizedKeys = new Set((selectedKeys || []).map((k) => String(k).trim().toLowerCase()).filter(Boolean));
+  const normalizedKeys = new Set(
+    (selectedKeys || [])
+      .map((k) => String(k).trim().toLowerCase())
+      .filter(Boolean)
+  );
   if (normalizedKeys.size === 0) {
     return planGpa(subjects, targetKey);
   }
 
-  const selectedSubjects = base.subjects.filter((s) => normalizedKeys.has(s.courseKey));
+  const selectedSubjects = base.subjects.filter((s) =>
+    normalizedKeys.has(s.courseKey)
+  );
   if (!selectedSubjects.length) {
     const additionalCreditsNeeded = Math.ceil(requiredGain / (2 * 2.0));
     return {
@@ -394,20 +485,39 @@ export function solveCustomGpaPlan(subjects = [], targetKey = "good", selectedKe
   let states = new Map([[0, []]]);
   for (const subject of selectedSubjects) {
     const next = new Map();
-    const rawGrade = (targetGradeOverrides && Object.prototype.hasOwnProperty.call(targetGradeOverrides, subject.courseKey))
-      ? targetGradeOverrides[subject.courseKey]
+    const rawGrade =
+      targetGradeOverrides &&
+      Object.prototype.hasOwnProperty.call(
+        targetGradeOverrides,
+        subject.courseKey
+      )
+        ? targetGradeOverrides[subject.courseKey]
+        : undefined;
+    const explicitGrade = rawGrade
+      ? String(rawGrade).trim().toUpperCase()
       : undefined;
-    const explicitGrade = rawGrade ? String(rawGrade).trim().toUpperCase() : undefined;
     let candidates = candidatesOf(subject);
-    if (explicitGrade && Object.prototype.hasOwnProperty.call(LETTER_POINTS, explicitGrade)) {
+    if (
+      explicitGrade &&
+      Object.prototype.hasOwnProperty.call(LETTER_POINTS, explicitGrade)
+    ) {
       const p = LETTER_POINTS[explicitGrade];
       if (p > subject.point) {
-        candidates = [{ point: p, letter: explicitGrade, gain: Math.round((p - subject.point) * subject.credit * 2) }];
+        candidates = [
+          {
+            point: p,
+            letter: explicitGrade,
+            gain: Math.round((p - subject.point) * subject.credit * 2),
+          },
+        ];
       }
     }
     if (!candidates.length) {
       for (const [gain, choices] of states) {
-        next.set(gain, [...choices, { subject, point: subject.point, letter: subject.letter, gain: 0 }]);
+        next.set(gain, [
+          ...choices,
+          { subject, point: subject.point, letter: subject.letter, gain: 0 },
+        ]);
       }
     } else {
       for (const [gain, choices] of states) {
@@ -458,7 +568,9 @@ export function solveCustomGpaPlan(subjects = [], targetKey = "good", selectedKe
     };
   }
 
-  const maxEntry = [...states.entries()].sort(([gainA], [gainB]) => gainB - gainA)[0];
+  const maxEntry = [...states.entries()].sort(
+    ([gainA], [gainB]) => gainB - gainA
+  )[0];
   const maxGain = maxEntry ? maxEntry[0] : 0;
   const bestChoices = maxEntry ? maxEntry[1] : [];
   const suggestions = bestChoices.map(({ subject, point, letter }) => ({
@@ -491,7 +603,11 @@ export function solveCustomGpaPlan(subjects = [], targetKey = "good", selectedKe
   };
 }
 
-if (typeof process !== "undefined" && Array.isArray(process?.argv) && process.argv.includes("--self-check")) {
+if (
+  typeof process !== "undefined" &&
+  Array.isArray(process?.argv) &&
+  process.argv.includes("--self-check")
+) {
   console.assert(gradeOfScore10(8.5)?.point === 4, "8.5 must map to A");
   console.assert(gradeOfScore10(7.8)?.point === 3.5, "7.8 must map to B+");
   console.assert(gradeOfScore10(4)?.point === 1, "4.0 must map to D");
@@ -500,13 +616,29 @@ if (typeof process !== "undefined" && Array.isArray(process?.argv) && process.ar
     { courseId: "a", credits: 3, finalScore: 8.5 },
     { courseId: "b", credits: 2, finalScore: 7, excludedFromGpa: true },
     { courseId: "c", credits: 2, finalScore: 5.5 },
-    { courseId: "d", credits: 3, finalScore: 4, subjectName: "Giáo dục thể chất 1" },
+    {
+      courseId: "d",
+      credits: 3,
+      finalScore: 4,
+      subjectName: "Giáo dục thể chất 1",
+    },
   ];
   const result = calculateGpa(rows);
-  console.assert(result.credits === 5 && Math.abs(result.gpa - 3.2) < 0.001, "attempt or exclusion rule failed");
+  console.assert(
+    result.credits === 5 && Math.abs(result.gpa - 3.2) < 0.001,
+    "attempt or exclusion rule failed"
+  );
   const plan = planGpa(rows, 3.6);
-  console.assert(plan.possible && plan.suggestions.length === 1 && plan.suggestions[0].improveTo === "B", "minimum plan failed");
+  console.assert(
+    plan.possible &&
+      plan.suggestions.length === 1 &&
+      plan.suggestions[0].improveTo === "B",
+    "minimum plan failed"
+  );
   const customPlan = solveCustomGpaPlan(rows, 3.6, ["c"]);
-  console.assert(customPlan.customMode && customPlan.suggestions[0].key === "c", "custom plan selection failed");
+  console.assert(
+    customPlan.customMode && customPlan.suggestions[0].key === "c",
+    "custom plan selection failed"
+  );
   console.log("gpa self-check ok");
 }
