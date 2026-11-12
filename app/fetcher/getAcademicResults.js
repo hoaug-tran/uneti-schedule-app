@@ -379,12 +379,62 @@ export async function getAcademicResults(options = {}) {
         sourceIndex: index,
       }));
 
+      const normalizedCurriculumCourses = [];
+      const seenCurriculumCodes = new Set();
+      for (const item of [...ctkBody, ...majorCtkBody]) {
+        const code = String(
+          item[API_FIELDS.CURRICULUM_COURSE_ID] || item.MaHocPhan || ""
+        ).trim();
+        const name = String(
+          item[API_FIELDS.CURRICULUM_COURSE_NAME] ||
+            item.TenHocPhan ||
+            item.TenMonHoc ||
+            ""
+        ).trim();
+        const rawCredits = item[API_FIELDS.CURRICULUM_CREDITS] ?? item.SoTinChi;
+        const credits = Number(rawCredits) || 0;
+        const isTinhTBC =
+          item[API_FIELDS.CURRICULUM_IS_GPA] === true ||
+          item[API_FIELDS.CURRICULUM_IS_GPA] === 1 ||
+          item[API_FIELDS.CURRICULUM_IS_GPA] === "1" ||
+          String(item[API_FIELDS.CURRICULUM_IS_GPA]).toLowerCase() === "true";
+        if (code && !seenCurriculumCodes.has(code.toLowerCase())) {
+          seenCurriculumCodes.add(code.toLowerCase());
+          normalizedCurriculumCourses.push({
+            courseId: code,
+            courseName: name,
+            credits,
+            isGpa: isTinhTBC,
+            semester: item.HocKy || item.KyHoc || null,
+          });
+        }
+      }
+
+      const totalRequiredCredits = normalizedCurriculumCourses.reduce(
+        (sum, c) => sum + (c.isGpa ? c.credits : 0),
+        0
+      );
+
+      const curriculum =
+        normalizedCurriculumCourses.length > 0 ||
+        studentKhoaHoc ||
+        studentNganhHoc
+          ? {
+              cohort: studentKhoaHoc || null,
+              major: studentNganhHoc || null,
+              totalRequiredCredits: totalRequiredCredits || null,
+              totalCourses: normalizedCurriculumCourses.length,
+              courses: normalizedCurriculumCourses,
+            }
+          : null;
+
       const parsed = {
         source_url: "https://support.uneti.edu.vn/hoc-tap/ket-qua-hoc-tap",
         subjects,
         summary: globalSummary,
         semesterSummaries,
         currentSemester: latestSchedDot,
+        curriculum,
       };
 
       assertSession(snapshot);

@@ -38,6 +38,28 @@ export async function loadScheduleAsync(key) {
   if (age < 0 || age > CONFIG.SCHEDULE_CACHE_MAX_AGE_MS) return null;
   return { ...entry, stale: age > CONFIG.SCHEDULE_CACHE_TTL_MS };
 }
+export async function loadAllSchedulesAsync() {
+  const snapshot = captureSession();
+  const owner = await getStudentId();
+  if (!owner) return null;
+  const weeks = await loadEnvelope(owner);
+  assertSession(snapshot);
+  const now = Date.now();
+  const validWeeks = {};
+  for (const [key, entry] of Object.entries(weeks)) {
+    if (
+      entry &&
+      Array.isArray(entry.data) &&
+      Number.isFinite(entry.updated_at)
+    ) {
+      const age = now - entry.updated_at;
+      if (age >= 0 && age <= CONFIG.SCHEDULE_CACHE_MAX_AGE_MS) {
+        validWeeks[key] = { ...entry, stale: age > CONFIG.SCHEDULE_CACHE_TTL_MS };
+      }
+    }
+  }
+  return validWeeks;
+}
 export function saveAllSchedules(
   batch,
   { owner, snapshot = captureSession(), replace = false } = {}
