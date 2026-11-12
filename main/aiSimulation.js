@@ -8,10 +8,39 @@ import { fold } from "./aiKnowledge.js";
 
 export function simulationScore(message, previous) {
   const text = fold(message);
+
+  if (
+    /can (?:may|bao nhieu)|(?:can|may|bao nhieu)\s+mon\s+(?:duoc\s+|dat\s+)?a\b|may mon|bao nhieu mon|mon nao|de dat|lam sao|may mon a/i.test(
+      text
+    )
+  )
+    return undefined;
+
+  if (
+    /tai sao|vi sao|sao lai|giai thich|ngao a|sai roi|nham roi|y tao la|tao dang hoi/i.test(
+      text
+    )
+  )
+    return undefined;
+
+  if (
+    /(?:gpa|muc tieu).*(?:dat|duoc|len|thanh)\s*[234]\.\d|(?:dat|duoc|len|thanh)\s*(?:gpa\s*)?[234]\.[0-9]/i.test(
+      text
+    )
+  ) {
+    if (!/\bmon\s+[a-z0-9_-]+\s+(?:len|thanh|duoc|dat)\b/i.test(text)) {
+      return undefined;
+    }
+  }
+
   const numeric = text.match(
     /(?:len|thanh|duoc|dat|diem|deu|toan|at|score|gets?)\s*([+-]?\d+(?:[.,]\d+)?)(?![\d.,])/
   );
-  if (numeric) return Number(numeric[1].replace(",", "."));
+  if (numeric) {
+    const val = Number(numeric[1].replace(",", "."));
+    if (/(?:gpa|muc tieu|xep loai)/i.test(text) && val <= 4.0) return undefined;
+    return val;
+  }
   if (previous?.intent === "simulate") {
     const followup = text.match(
       /^(?:(?:con|vay|the|neu)\s+)?([+-]?\d+(?:[.,]\d+)?)(?:\s|$)/
@@ -21,12 +50,23 @@ export function simulationScore(message, previous) {
       !/^\s*(?:mon|hoc phan|tin chi)\b/.test(text.slice(followup[0].length))
     )
       return Number(followup[1].replace(",", "."));
+
+    if (
+      previous.score != null &&
+      (/^(?:toan bo|tat ca|ca ky|ca ki)\b/i.test(text) ||
+        (/^(?:toan bo|tat ca|ca ky|ca ki|cac mon|hoc phan)\b/i.test(text) &&
+          isSemesterScope(text)) ||
+        text === "toan bo mon o ki hien tai" ||
+        (isSemesterScope(text) && /toan bo|tat ca/.test(text)))
+    ) {
+      return previous.score;
+    }
   }
   const letter = text
     .match(/(?:len|thanh|duoc|dat|to|at)\s*([abcdf]\+?)(?![a-z+])/i)?.[1]
     ?.toUpperCase();
   if (letter) return GRADE_BANDS.find((row) => row[2] === letter)?.[0];
-  return previous?.intent === "simulate" ? previous.score : undefined;
+  return undefined;
 }
 
 export function isSemesterScope(message) {

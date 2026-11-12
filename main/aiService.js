@@ -10,7 +10,10 @@ import {
 import { createStudyAssistant, validateAiQuestion } from "./aiAssistant.js";
 import { knowledgeSources, knowledgeVersion } from "../app/knowledge/uneti.js";
 import { loadAcademicResults } from "../app/fetcher/academicDb.js";
-import { loadScheduleAsync } from "../app/fetcher/scheduleDb.js";
+import * as scheduleDb from "../app/fetcher/scheduleDb.js";
+const loadScheduleAsync = scheduleDb.loadScheduleAsync;
+const loadAllSchedulesAsync = scheduleDb.loadAllSchedulesAsync;
+import { memoryManager } from "./aiMemory.js";
 import { captureSession, assertSession } from "../app/fetcher/sessionState.js";
 import { getStudentId } from "../app/fetcher/userStore.js";
 import { runGpa } from "./gpaService.js";
@@ -82,6 +85,7 @@ export function clearAiConversation() {
   previous = null;
   generation = null;
   history = [];
+  memoryManager.clear();
 }
 export function setAiSettings(settings) {
   const { mode, clearKey, apiKey, ...connection } =
@@ -143,10 +147,26 @@ export async function askAi(request, onEvidence, onProgress) {
       runGpa,
       loadAcademic: () => (owner ? loadAcademicResults() : null),
       loadSchedule: (key) => (owner ? loadScheduleAsync(key) : null),
+      loadAllSchedules: () => (owner ? loadAllSchedulesAsync() : null),
     });
+    const memSession = owner
+      ? memoryManager.get(owner, snapshot.generation)
+      : null;
+    const conversationPrevious = request.shareData
+      ? previous ||
+        (memSession?.entities?.lastQuestion
+          ? {
+              question: memSession.entities.lastQuestion,
+              subject: memSession.entities.activeCourse,
+              score: memSession.entities.activeScore,
+              target: memSession.entities.activeTargetGpa,
+              scope: memSession.entities.activeScope,
+            }
+          : null)
+      : null;
     const response = await assistant.answer(request, {
       signal,
-      previous: request.shareData ? previous : null,
+      previous: conversationPrevious,
       history: request.shareData ? history : [],
       onEvidence: (evidence) => {
         assertSession(snapshot);
@@ -176,6 +196,21 @@ export async function askAi(request, onEvidence, onProgress) {
         }
       : null;
     if (request.shareData) {
+      if (owner) {
+        memoryManager.recordTurn(
+          owner,
+          snapshot.generation,
+          request.message,
+          response.text,
+          {
+            intent: response.intent,
+            course: response.conversation?.subject,
+            score: response.conversation?.score,
+            target: response.conversation?.target,
+            scope: response.conversation?.scope,
+          }
+        );
+      }
       history.push(
         { role: "user", content: request.message },
         {

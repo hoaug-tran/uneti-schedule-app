@@ -1,4 +1,7 @@
 import { inferStudyIntent } from "./aiIntent.js";
+import { detectMultiIntent, planExecution } from "./aiPlanner.js";
+import { createToolRegistry, formatToolResultToFacts } from "./aiTools.js";
+import { verifyAcademicNumbers } from "./aiVerifier.js";
 import {
   simulationScore,
   isSemesterScope,
@@ -28,6 +31,24 @@ import {
 } from "../app/utils/date.js";
 
 const fmt = (value) => Number(value).toFixed(2);
+
+export const cleanAiText = (str) =>
+  String(str ?? "")
+    .replace(/[•·]/g, "-")
+    .replace(/[—–]/g, "-");
+
+export function sanitizeAiOutput(ans) {
+  if (!ans || typeof ans !== "object") return ans;
+  if (typeof ans.text === "string") {
+    ans.text = cleanAiText(ans.text);
+  }
+  if (Array.isArray(ans.facts)) {
+    ans.facts = ans.facts.map((f) =>
+      typeof f === "string" ? cleanAiText(f) : f
+    );
+  }
+  return ans;
+}
 
 export function validateAiQuestion(request) {
   if (
@@ -62,6 +83,8 @@ export function validateAiQuestion(request) {
 
 export function quickRoute(message) {
   const text = normalizeQuery(message);
+  const multi = detectMultiIntent(message);
+  if (multi.isMulti) return null;
 
   if (
     /quy che|quy dinh|ha bac|ha hang|canh bao|thoi hoc|dieu kien|hoc bong|tot nghiep|rut (mon|hoc phan)|diem qua trinh|diem thi|chung chi|diem f\+|cach tinh|cong thuc/.test(
@@ -69,21 +92,11 @@ export function quickRoute(message) {
     )
   )
     return { intent: "policy" };
+
   if (
-    /neu|gia su|mo phong/.test(text) &&
-    /mon|gpa|diem|(?:ky|ki) (?:nay|hien tai)/.test(text)
-  )
-    return { intent: "simulate" };
-  if (
-    /\b(lich|mai|nay|tuan|ngay kia|hom kia|hom qua|thu [2-7]|chu nhat)\b/.test(
+    /cai thien|nang diem|nang gpa|tang gpa|muc tieu|(?:can|bao nhieu|may)\s+mon|may\s+mon\s+(?:duoc\s+|dat\s+)?a\b|(?:can|bao nhieu)\s+mon\s+a\b|(?:de|lam sao|co the|muon)\s+(?:dat|duoc|len|thanh)\s*(?:gpa\s*)?[234]\b|(?:dat|duoc).*(?:gioi|kha|xuat sac)/.test(
       text
-    ) &&
-    /hoc|thi|ranh|trong|lich/.test(text)
-  )
-    return { intent: "schedule" };
-  if (
-    /cai thien|nang diem|dat (gioi|kha|xuat sac)|muc tieu/.test(text) &&
-    (!/\bmon\b.+\b(len|thanh|duoc)\b/.test(text) || /bao nhieu mon/.test(text))
+    )
   ) {
     const target = /xuat sac/.test(text)
       ? 3.6
@@ -93,17 +106,40 @@ export function quickRoute(message) {
           ? 2.5
           : Number(
               text
-                .match(/(?:gpa|muc tieu|dat|duoc)\s*(\d[.,]\d{1,2})/)?.[1]
-                ?.replace(",", ".")
+                .match(/(?:gpa|muc tieu|dat|duoc|len|thanh|can)\s*(\d[.,]\d{1,2})/)?.[1]
+                ?.replace(",", ".") ||
+              text.match(/\b([23][.,]\d{1,2}|4(?:\.0)?)\b/)?.[1]?.replace(",", ".")
             );
     return { intent: "plan", target: Number.isFinite(target) ? target : null };
   }
+
+  if (
+    /^(?:tai sao|vi sao|sao lai|sao)\b|tai sao|vi sao|sao lai tut|tut thanh|giai thich|ngao a|sai roi|nham roi|y tao la|tao dang hoi/.test(
+      text
+    )
+  ) {
+    return { intent: "conversation" };
+  }
+
+  if (
+    /neu|gia su|mo phong/.test(text) &&
+    /mon|gpa|diem|(?:ky|ki) (?:nay|hien tai)/.test(text)
+  )
+    return { intent: "simulate" };
+  if (
+    (/\b(lich|mai|nay|tuan|ngay kia|hom kia|hom qua|thu [2-7]|chu nhat|khi nao)\b/.test(
+      text
+    ) &&
+      /hoc|thi|ranh|trong|lich/.test(text)) ||
+    /lich thi|khi nao thi|\bphong thi\b|\bthi\b.*\bphong\b/.test(text)
+  )
+    return { intent: "schedule" };
   if (
     /neu|gia su|mo phong|\blen\b|\bthanh\b/.test(text) &&
     /mon|gpa|diem/.test(text)
   )
     return { intent: "simulate" };
-  if (/gpa|diem|tin chi|ket qua|cho diem|no mon/.test(text))
+  if (/gpa|diem|tin chi|ket qua|cho diem|no mon|mon no|\bno\b/.test(text))
     return { intent: "academic" };
   return null;
 }
@@ -177,7 +213,8 @@ export function resolveCourse(subjects, message, suggested = "") {
       .map((row) => [courseKeyOf(row), row])
   );
   if (exactCodes.size) return [...exactCodes.values()];
-  const unique = new Map();
+
+  const directMatches = new Map();
   for (const row of subjects) {
     const key = courseKeyOf(row),
       name = fold(row.subjectName).trim(),
@@ -185,12 +222,27 @@ export function resolveCourse(subjects, message, suggested = "") {
     if (
       key &&
       ((name.length > 2 && query.includes(name)) ||
-        (code.length > 1 && query.split(/\s+/).includes(code)) ||
-        (hint && (name.includes(hint) || code === hint)))
-    )
-      unique.set(key, row);
+        (code.length > 1 && query.split(/\s+/).includes(code)))
+    ) {
+      directMatches.set(key, row);
+    }
   }
-  return [...unique.values()];
+  if (directMatches.size) return [...directMatches.values()];
+
+  if (hint) {
+    const hintMatches = new Map();
+    for (const row of subjects) {
+      const key = courseKeyOf(row),
+        name = fold(row.subjectName).trim(),
+        code = fold(row.courseId).trim();
+      if (key && (name.includes(hint) || code === hint)) {
+        hintMatches.set(key, row);
+      }
+    }
+    if (hintMatches.size) return [...hintMatches.values()];
+  }
+
+  return [];
 }
 
 function academicFacts(data, message) {
@@ -266,7 +318,7 @@ function academicFacts(data, message) {
     ? matched
     : /cho diem/.test(fold(message))
       ? pending
-      : /no mon|khong dat|rot|truot/.test(fold(message))
+      : /no mon|mon no|\bno\b|khong dat|rot|truot/.test(fold(message))
         ? failed
         : [];
   facts.push(
@@ -295,21 +347,21 @@ export function createStudyAssistant({
   client,
   loadAcademic,
   loadSchedule,
+  loadAllSchedules = null,
   runGpa,
   now = vietnamNow,
 }) {
-  return {
-    async answer(
-      request,
-      {
-        signal,
-        previous = null,
-        history = [],
-        onEvidence,
-        onProgress,
-        onDelta,
-      } = {}
-    ) {
+  const executeAnswer = async (
+    request,
+    {
+      signal,
+      previous = null,
+      history = [],
+      onEvidence,
+      onProgress,
+      onDelta,
+    } = {}
+  ) => {
       const { message, shareData, view } = validateAiQuestion(request);
       const started = Date.now();
       let academicData = null;
@@ -331,13 +383,15 @@ export function createStudyAssistant({
           ? { intent: previous.intent }
           : quickRoute(effective);
       if (
+        route?.intent !== "plan" &&
         isSemesterScope(message) &&
-        (simulationScore(message, previous) !== undefined ||
-          previous?.intent === "simulate")
+        simulationScore(message, previous) !== undefined
       )
         route = { intent: "simulate" };
-      if (route?.intent === "simulate")
+      if (route?.intent === "simulate") {
         route.score = simulationScore(message, previous);
+        if (route.score == null) route = { intent: "conversation" };
+      }
       const answer = {
         question: message,
         text: "",
@@ -355,6 +409,113 @@ export function createStudyAssistant({
         return answer;
       }
       onProgress?.("context");
+
+      const multi = detectMultiIntent(message);
+      if (multi.isMulti) {
+        const plannedCalls = await planExecution(
+          client,
+          message,
+          null,
+          previous,
+          signal,
+          now
+        );
+        if (plannedCalls && plannedCalls.length > 0) {
+          const toolsRegistry = createToolRegistry({
+            loadAcademic,
+            loadSchedule,
+            loadAllSchedules,
+            runGpa,
+            now,
+          });
+
+          const multiFacts = [];
+          const multiSources = [];
+          for (const call of plannedCalls) {
+            signal?.throwIfAborted();
+            const toolResult = await toolsRegistry.execute(
+              call.name,
+              call.args,
+              { message }
+            );
+            const facts = formatToolResultToFacts(toolResult);
+            multiFacts.push(...facts);
+            if (toolResult.sources) {
+              multiSources.push(...toolResult.sources);
+            }
+          }
+
+          answer.intent = "multi";
+          answer.facts = multiFacts.slice(0, 20);
+          answer.sources = multiSources.slice(0, 3);
+
+          await onEvidence?.({
+            facts: answer.facts,
+            sources: answer.sources,
+            updatedAt: answer.updatedAt,
+            intent: "multi",
+          });
+
+          const context = {
+            today: formatYMDLocal(now()),
+            view,
+            question: message,
+            previousQuestion: previous?.question || null,
+            facts: answer.facts,
+            sources: answer.sources.map(({ title, text }) => ({
+              title,
+              text,
+            })),
+          };
+
+          try {
+            onProgress?.("generating");
+            const reply = await client.chat(
+              [
+                {
+                  role: "system",
+                  content: `${AI_SYSTEM_PROMPT} Trả lời đầy đủ các phần người dùng hỏi dựa trên các dữ kiện sau.`,
+                },
+                {
+                  role: "user",
+                  content: JSON.stringify({
+                    question: message,
+                    context,
+                  }),
+                },
+              ],
+              {
+                signal,
+                maxTokens: AI_LIMITS.OUTPUT_TOKENS || 384,
+                onProgress,
+                onDelta: (delta) => onProgress?.("generating"),
+              }
+            );
+
+            if (/[\u3400-\u9fff]/u.test(reply))
+              throw new Error(i18n.t("aiWrongLanguage"));
+
+            if (answer.facts.length) {
+              const verification = verifyAcademicNumbers(reply, context);
+              if (!verification.ok) {
+                throw new Error(i18n.t("aiUnsupportedNumber"));
+              }
+            }
+            answer.text = reply;
+            answer.model = true;
+          } catch (chatError) {
+            signal?.throwIfAborted();
+            answer.warning = [answer.warning, chatError.message]
+              .filter(Boolean)
+              .join(" ");
+            answer.text = answer.facts.length
+              ? answer.facts.join("\n")
+              : i18n.t("aiNoContext");
+          }
+          answer.elapsedMs = Date.now() - started;
+          return answer;
+        }
+      }
 
       if (
         (!route &&
@@ -396,7 +557,28 @@ export function createStudyAssistant({
           : {}),
       };
       if (route.intent === "conversation") {
-        if (
+        const isAcademicQuestion =
+          /gpa|diem|tut|tang|3\.|2\.|sao|tai sao|vi sao|giai thich/i.test(
+            normalizeQuery(message)
+          ) ||
+          previous?.intent === "simulate" ||
+          previous?.intent === "plan" ||
+          previous?.intent === "academic";
+
+        if (isAcademicQuestion) {
+          const data = await loadAcademic();
+          signal?.throwIfAborted();
+          answer.updatedAt = data?.updated_at;
+          answer.facts = data?.subjects?.length
+            ? academicFacts(data, message).slice(0, 10)
+            : [i18n.t("aiNoTranscript")];
+          if (previous?.question) {
+            answer.facts.unshift(`Ngữ cảnh trước: "${previous.question}"`);
+          }
+          if (previous?.text) {
+            answer.facts.unshift(`Kết quả trước: ${previous.text.slice(0, 150)}`);
+          }
+        } else if (
           route.topic === "none" ||
           !/^(?:(?:hom nay|today)(?:\s+(?:the nao|co gi|how.*))?|tinh hinh the nao)\s*[?!]*$/.test(
             normalizeQuery(message)
@@ -473,18 +655,49 @@ export function createStudyAssistant({
             text: i18n.t("aiMissingWeek", { week: range.key }),
           };
         answer.updatedAt = data.updated_at;
-        const rows = data.data
+        let rows = (data.data || [])
           .filter(
             (row) =>
               row.day >= range.from &&
               row.day <= range.to &&
               (!range.examOnly || row.type === SCHEDULE_TYPES.EXAM)
-          )
-          .sort(
-            (a, b) =>
-              a.day.localeCompare(b.day) ||
-              (a.periods?.[0] ?? 0) - (b.periods?.[0] ?? 0)
           );
+        if (
+          !rows.length &&
+          (range.examOnly || /\bthi\b|khi nao thi|lich thi/i.test(message)) &&
+          loadAllSchedules
+        ) {
+          const allWeeks = (await loadAllSchedules()) || {};
+          const examRows = [];
+          const q = fold(message);
+          for (const entry of Object.values(allWeeks)) {
+            if (Array.isArray(entry.data)) {
+              for (const r of entry.data) {
+                if (
+                  r.type === SCHEDULE_TYPES.EXAM ||
+                  /thi/i.test(r.type || "")
+                ) {
+                  if (
+                    !q ||
+                    fold(r.subject)
+                      .split(" ")
+                      .some((w) => w.length > 2 && q.includes(w))
+                  ) {
+                    examRows.push(r);
+                  }
+                }
+              }
+            }
+          }
+          if (examRows.length > 0) {
+            rows = examRows;
+          }
+        }
+        rows.sort(
+          (a, b) =>
+            a.day.localeCompare(b.day) ||
+            (a.periods?.[0] ?? 0) - (b.periods?.[0] ?? 0)
+        );
         answer.facts = [
           i18n.t("aiDateRange", { from: range.from, to: range.to }),
           ...rows.slice(0, 40).map((row) =>
@@ -692,16 +905,34 @@ export function createStudyAssistant({
         }
         if (route.intent === "plan") {
           let target = route.target;
-          if (target == null) {
+          if (target == null || !Number.isFinite(target)) {
             const text = fold(effective);
+            const parsed =
+              text
+                .match(
+                  /(?:gpa|muc tieu|dat|duoc|len|thanh|can)\s*(\d[.,]\d{1,2})/
+                )?.[1]
+                ?.replace(",", ".") ||
+              text
+                .match(/\b([23][.,]\d{1,2}|4(?:\.0)?)\b/)?.[1]
+                ?.replace(",", ".");
             target = /xuat sac/.test(text)
               ? 3.6
               : /gioi/.test(text)
                 ? 3.2
                 : /\bkha\b/.test(text)
                   ? 2.5
-                  : null;
+                  : (parsed ? Number(parsed) : null);
           }
+          if (
+            (target == null || !Number.isFinite(target)) &&
+            previous?.target != null &&
+            Number.isFinite(Number(previous.target))
+          ) {
+            target = Number(previous.target);
+          }
+          answer.conversation.target = target;
+          answer.conversation.intent = "plan";
           if (
             typeof target !== "number" ||
             !Number.isFinite(target) ||
@@ -712,6 +943,113 @@ export function createStudyAssistant({
               ...answer,
               text: i18n.t("aiMissingTarget"),
             };
+
+          const base = calculateGpa(data.subjects);
+          const pending = (data.subjects || []).filter(
+            (s) => s.isPending && isGpaSubject(s)
+          );
+
+          const isSemesterQuery =
+            isSemesterScope(message) ||
+            isSemesterScope(effective) ||
+            /ky nay|ki nay|mon a|may mon/.test(fold(message));
+
+          if (isSemesterQuery && pending.length > 0) {
+            const pendingCredits = pending.reduce(
+              (sum, s) => sum + (s.credits || s.credit || 0),
+              0
+            );
+            const totalCreditsAfter = base.credits + pendingCredits;
+            const currentPoints = base.gpa * base.credits;
+            const neededPoints = target * totalCreditsAfter;
+            const diffPoints = neededPoints - currentPoints;
+            const neededSemGpa =
+              pendingCredits > 0 ? diffPoints / pendingCredits : 0;
+            const maxPossiblePoints = currentPoints + 4.0 * pendingCredits;
+            const maxPossibleGpa =
+              totalCreditsAfter > 0
+                ? maxPossiblePoints / totalCreditsAfter
+                : base.gpa;
+
+            if (base.gpa >= target) {
+              answer.facts = [
+                i18n.t("aiTargetSummary", {
+                  target: fmt(target),
+                  current: fmt(base.gpa),
+                }),
+                i18n.t("aiTargetAchieved"),
+              ];
+              answer.text = `GPA tích lũy hiện tại của bạn là ${fmt(base.gpa)}, đã đạt mục tiêu ${fmt(target)}.`;
+            } else if (neededSemGpa > 4.0) {
+              answer.facts = [
+                i18n.t("aiTargetSummary", {
+                  target: fmt(target),
+                  current: fmt(base.gpa),
+                }),
+                i18n.t("aiTargetImpossible"),
+                `GPA kỳ này cần: ${fmt(neededSemGpa)} (vượt quá 4.0)`,
+              ];
+              answer.text = `Để đạt mục tiêu GPA ${fmt(target)}, kỳ này bạn cần đạt GPA kỳ tối thiểu là ${fmt(neededSemGpa)}. Tuy nhiên ngay cả khi toàn bộ ${pending.length} môn (${pendingCredits} tín chỉ) kỳ này đều đạt A (4.0), GPA tích lũy tối đa sau kỳ này chỉ đạt ${fmt(maxPossibleGpa)}. Bạn sẽ cần duy trì điểm cao ở các kỳ tiếp theo hoặc học cải thiện các môn cũ.`;
+            } else {
+              const sorted = [...pending].sort(
+                (a, b) =>
+                  (b.credits || b.credit || 0) - (a.credits || a.credit || 0)
+              );
+
+              let countA_withBp = 0;
+              let currentGain_Bp = 3.5 * pendingCredits;
+              for (const c of sorted) {
+                if (currentGain_Bp >= diffPoints) break;
+                const cr = c.credits || c.credit || 0;
+                currentGain_Bp += (4.0 - 3.5) * cr;
+                countA_withBp++;
+              }
+
+              let countA_withB = 0;
+              let currentGain_B = 3.0 * pendingCredits;
+              for (const c of sorted) {
+                if (currentGain_B >= diffPoints) break;
+                const cr = c.credits || c.credit || 0;
+                currentGain_B += (4.0 - 3.0) * cr;
+                countA_withB++;
+              }
+
+              answer.facts = [
+                i18n.t("aiTargetSummary", {
+                  target: fmt(target),
+                  current: fmt(base.gpa),
+                }),
+                `Kỳ này có ${pending.length} môn (${pendingCredits} tín chỉ) đang học`,
+                `GPA kỳ cần đạt tối thiểu: ${fmt(neededSemGpa)} / 4.0`,
+                `Số môn A cần đạt: từ ${countA_withBp} đến ${countA_withB} môn`,
+              ];
+
+              const lines = [
+                `Kỳ này bạn có ${pending.length} học phần (${pendingCredits} tín chỉ) chưa có điểm. Để nâng GPA tích lũy từ ${fmt(base.gpa)} lên ${fmt(target)}:`,
+                `- Điểm trung bình (GPA) kỳ này cần đạt tối thiểu: ${fmt(neededSemGpa)} / 4.0.`,
+              ];
+              if (countA_withBp === 0) {
+                lines.push(
+                  `- Nếu tất cả các môn kỳ này đều đạt từ B+ (3.5) trở lên, bạn sẽ đạt mục tiêu mà không bắt buộc môn nào phải được A.`
+                );
+              } else {
+                lines.push(
+                  `- Nếu các môn còn lại đạt B+ (3.5), bạn cần ít nhất ${countA_withBp}/${pending.length} môn đạt điểm A (4.0).`
+                );
+              }
+              if (countA_withB > 0 && countA_withB <= pending.length) {
+                lines.push(
+                  `- Nếu các môn còn lại đạt B (3.0), bạn cần ít nhất ${countA_withB}/${pending.length} môn đạt điểm A (4.0).`
+                );
+              }
+
+              answer.text = lines.join("\n");
+            }
+            answer.verified = true;
+            answer.elapsedMs = Date.now() - started;
+            return answer;
+          }
+
           const result = await runGpa("plan", data.subjects, target);
           answer.facts = [
             i18n.t("aiTargetSummary", {
@@ -785,6 +1123,8 @@ export function createStudyAssistant({
       const context = {
         today: formatYMDLocal(now()),
         view,
+        question: message,
+        previousQuestion: previous?.question || null,
         facts:
           route.intent === "policy"
             ? []
@@ -843,16 +1183,12 @@ export function createStudyAssistant({
           )
         )
           throw new Error(i18n.t("aiWrongCalculation"));
-        const numbers = (text) =>
-          (text.match(/\d+(?:[.,]\d+)?/g) ?? []).map((number) =>
-            String(Number(number.replace(",", ".")))
-          );
-        const evidenceNumbers = new Set(numbers(JSON.stringify(context)));
-        const extraNumbers = numbers(answer.text).filter(
-          (number) => !evidenceNumbers.has(number)
-        );
-        if (answer.facts.length && extraNumbers.length)
-          throw new Error(i18n.t("aiUnsupportedNumber"));
+        if (answer.facts.length) {
+          const verification = verifyAcademicNumbers(answer.text, context);
+          if (!verification.ok) {
+            throw new Error(i18n.t("aiUnsupportedNumber"));
+          }
+        }
         answer.model = true;
         onDelta?.(answer.text);
       } catch (error) {
@@ -866,6 +1202,18 @@ export function createStudyAssistant({
       }
       answer.elapsedMs = Date.now() - started;
       return answer;
+    };
+
+  return {
+    async answer(request, options = {}) {
+      const safeDelta = options?.onDelta
+        ? (delta) => options.onDelta(cleanAiText(delta))
+        : undefined;
+      const res = await executeAnswer(request, {
+        ...options,
+        ...(safeDelta ? { onDelta: safeDelta } : {}),
+      });
+      return sanitizeAiOutput(res);
     },
   };
 }

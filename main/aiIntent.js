@@ -31,7 +31,11 @@ export async function inferStudyIntent(
             }),
           },
         ],
-        { schema: AI_INTENT_SCHEMA, maxTokens: AI_LIMITS.OUTPUT_TOKENS, signal }
+        {
+          schema: AI_INTENT_SCHEMA,
+          maxTokens: AI_LIMITS.CLASSIFICATION_TOKENS || 128,
+          signal,
+        }
       )
     );
     const keys = Object.keys(AI_INTENT_SCHEMA.properties);
@@ -81,8 +85,6 @@ export async function inferStudyIntent(
       result.intent === "schedule" &&
       (result.score !== null || result.target !== null)
     )
-      return { intent: "clarify" };
-    if (result.intent === "schedule" && result.dayOffset === null)
       return { intent: "clarify" };
     return {
       ...result,
