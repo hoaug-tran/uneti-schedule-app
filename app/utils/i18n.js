@@ -7,7 +7,7 @@ const TRANSLATIONS = {
   vi: {
     aiScheduleDay: "Lịch ngày {date}",
     aiScheduleWeek: "Lịch từ {from} đến {to}",
-    aiScheduleItem: "{subject} · {time} · {room}",
+    aiScheduleItem: "{subject} - {time} - {room}",
     aiUnderstanding: "Đang hiểu yêu cầu…",
     aiCourseResult:
       "Nếu {subject} đạt {score}/10, GPA tích lũy mô phỏng từ {current} thành {projected}. Điểm chính thức không thay đổi.",
@@ -114,7 +114,7 @@ const TRANSLATIONS = {
     gpaColLetter: "Điểm chữ",
     gpaColScore: "Tổng kết",
     gpaColSuggest: "Gợi ý",
-    gpaSemSummary: "GPA học kỳ: {gpa} • {credits} TC tích lũy",
+    gpaSemSummary: "GPA học kỳ: {gpa} - {credits} TC tích lũy",
     gpaCurrentSemSummary: "{credits} TC đăng ký",
     gpaTagNoGpa: "Không tính GPA",
     gpaTagPending: "Chưa có điểm",
@@ -189,7 +189,7 @@ const TRANSLATIONS = {
     aiQueued: "Đang chờ lượt…",
     aiProcessing: "AI đang xử lý…",
     aiGenerating: "AI đang soạn…",
-    aiSavedKey: "Đã lưu key · để trống để giữ",
+    aiSavedKey: "Đã lưu key - để trống để giữ",
     aiKeyPendingRemoval: "Key sẽ được xóa khi lưu",
     aiTesting: "Đang kiểm tra…",
     aiUnlistedModel:
@@ -238,7 +238,7 @@ const TRANSLATIONS = {
     aiModel: "Model",
     aiBaseUrl: "Base URL",
     aiApiKey: "API key",
-    aiSourcePage: "Trang {page} · {scope}",
+    aiSourcePage: "Trang {page} - {scope}",
     aiUpdated: "Cập nhật: {time}",
     aiCustomNotice: "Câu hỏi và dữ liệu liên quan được gửi tới API bạn chọn.",
     aiFallback:
@@ -303,11 +303,11 @@ const TRANSLATIONS = {
     aiMissingCourse:
       "Chưa xác định được môn. Hãy dùng đúng tên hoặc mã môn trong bảng điểm, ví dụ ‘Môn Cơ sở dữ liệu lên A thì GPA bao nhiêu?’.",
     aiMissingScore:
-      "Bạn muốn mô phỏng điểm nào? Hãy hỏi kèm tên/mã môn và điểm 0–10 hoặc điểm chữ A, B+, B, C+, C, D+, D, F+, F.",
+      "Bạn muốn mô phỏng điểm nào? Hãy hỏi kèm tên/mã môn và điểm 0-10 hoặc điểm chữ A, B+, B, C+, C, D+, D, F+, F.",
     aiSimulationScope:
       "Đây là giả định theo cách tính trong app, không thay đổi điểm hay kế hoạch đã lưu; không phải kết luận hạng tốt nghiệp.",
     aiMissingTarget:
-      "Bạn muốn đạt GPA bao nhiêu (0–4), hoặc mức Khá, Giỏi, Xuất sắc?",
+      "Bạn muốn đạt GPA bao nhiêu (0-4), hoặc mức Khá, Giỏi, Xuất sắc?",
     aiPlanCount: "Phương án đề xuất: cải thiện {count} môn, GPA dự kiến {gpa}.",
     aiTargetAchieved: "Đã đạt mục tiêu GPA trong dữ liệu hiện có.",
     aiTargetImpossible:
@@ -357,6 +357,8 @@ const TRANSLATIONS = {
       "{day}: {type} {subject}; tiết {periods}; {time}; phòng {room}.",
     aiPlanRow:
       "{subject} ({code}): {credits} tín chỉ, từ {current} hệ 4 lên {target}.",
+    aiConsentLabel:
+      "Cho phép AI sử dụng dữ liệu học vụ (lịch học & điểm) để trả lời",
     aiShareRequired:
       "Câu hỏi chưa được gửi. Hãy cho phép chia sẻ câu hỏi và dữ liệu liên quan để trò chuyện.",
     fetchError: "Không tải được dữ liệu. Vui lòng thử lại.",
@@ -364,7 +366,7 @@ const TRANSLATIONS = {
   en: {
     aiScheduleDay: "Schedule for {date}",
     aiScheduleWeek: "Schedule from {from} to {to}",
-    aiScheduleItem: "{subject} · {time} · {room}",
+    aiScheduleItem: "{subject} - {time} - {room}",
     aiUnderstanding: "Understanding your request…",
     aiCourseResult:
       "If {subject} scores {score}/10, simulated cumulative GPA changes from {current} to {projected}. Official grades do not change.",
@@ -470,7 +472,7 @@ const TRANSLATIONS = {
     gpaColLetter: "Letter Grade",
     gpaColScore: "Final Score",
     gpaColSuggest: "Suggestion",
-    gpaSemSummary: "Semester GPA: {gpa} • {credits} Earned Credits",
+    gpaSemSummary: "Semester GPA: {gpa} - {credits} Earned Credits",
     gpaCurrentSemSummary: "{credits} Registered Credits",
     gpaTagNoGpa: "Non-GPA",
     gpaTagPending: "No Grade Yet",
@@ -547,7 +549,7 @@ const TRANSLATIONS = {
     aiQueued: "Waiting in queue…",
     aiProcessing: "Processing…",
     aiGenerating: "Writing…",
-    aiSavedKey: "Saved key · leave blank to keep",
+    aiSavedKey: "Saved key - leave blank to keep",
     aiKeyPendingRemoval: "Key will be removed when you save",
     aiTesting: "Testing…",
     aiUnlistedModel: "Connected. Model is not listed; check its ID or alias.",
@@ -597,7 +599,7 @@ const TRANSLATIONS = {
     aiModel: "Model",
     aiBaseUrl: "Base URL",
     aiApiKey: "API key",
-    aiSourcePage: "Page {page} · {scope}",
+    aiSourcePage: "Page {page} - {scope}",
     aiUpdated: "Updated: {time}",
     aiCustomNotice:
       "Your question and relevant records are sent to your selected API.",
@@ -661,10 +663,10 @@ const TRANSLATIONS = {
       "Your transcript is over 24 hours old. Refresh it to check for changes.",
     aiMissingCourse: "Use the exact course name or code from your transcript.",
     aiMissingScore:
-      "Which grade should I simulate? Include the course name or code and a score from 0–10 or a letter grade.",
+      "Which grade should I simulate? Include the course name or code and a score from 0-10 or a letter grade.",
     aiSimulationScope:
       "This simulation follows the app’s calculation rules. It does not change your grades or saved plan, or determine your graduation classification.",
-    aiMissingTarget: "What GPA do you want to reach (0–4)?",
+    aiMissingTarget: "What GPA do you want to reach (0-4)?",
     aiPlanCount:
       "Suggested plan: improve {count} courses for a projected GPA of {gpa}.",
     aiTargetAchieved: "Your current records already meet this GPA target.",
@@ -715,6 +717,8 @@ const TRANSLATIONS = {
       "{day}: {type} {subject}; periods {periods}; {time}; room {room}.",
     aiPlanRow:
       "{subject} ({code}): {credits} credits, from {current} to {target} on the 4-point scale.",
+    aiConsentLabel:
+      "Allow AI to use academic context (schedule & grades) for answers",
     aiShareRequired:
       "Your question has not been sent. Allow sharing your question and relevant records to chat.",
     fetchError: "Unable to load records. Please try again.",

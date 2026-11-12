@@ -149,6 +149,24 @@ function mount() {
   clearKey.type = "button";
   clearKey.hidden = true;
   custom.append(clearKey);
+  const consentBox = el("input");
+  consentBox.type = "checkbox";
+  consentBox.checked =
+    localStorage.getItem("uneti_ai_share_consent") !== "false";
+  consentBox.addEventListener("change", () => {
+    localStorage.setItem(
+      "uneti_ai_share_consent",
+      consentBox.checked ? "true" : "false"
+    );
+  });
+  const consentField = el("label", "ai-field ai-checkbox-field");
+  consentField.style.display = "flex";
+  consentField.style.alignItems = "center";
+  consentField.style.gap = "8px";
+  consentField.style.cursor = "pointer";
+  consentField.style.margin = "8px 0";
+  const consentText = el("span", "", copy("aiConsentLabel"));
+  consentField.append(consentBox, consentText);
   const serverInfo = el("p", "ai-setting-note", copy("aiServerInfo"));
   const controls = el("div", "ai-setting-actions"),
     test = el("button", "", copy("aiTest")),
@@ -163,6 +181,7 @@ function mount() {
   privacy.append(summary, el("p", "", copy("aiPrivacy")), catalog);
   settings.append(
     field(copy("aiConnection"), mode),
+    consentField,
     serverInfo,
     custom,
     controls,
@@ -539,9 +558,11 @@ function mount() {
     setBusy(true);
     scroll(true);
     try {
+      const shareConsent =
+        localStorage.getItem("uneti_ai_share_consent") !== "false";
       const response = await window.aiAPI.ask({
         message,
-        shareData: true,
+        shareData: shareConsent,
         requestId: ticket,
         view: document.querySelector(".gpa-panel") ? "academic" : "schedule",
       });

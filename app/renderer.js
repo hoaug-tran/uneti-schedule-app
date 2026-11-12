@@ -1205,11 +1205,11 @@ async function render(isoDate, options = {}) {
               0
             );
             if (plan?.data?.possible) {
-              planMsg = `<span class="gpa-status-ok">${i18n.t("gpaCustomSelected").replace("{count}", customSelectedKeys.length).replace("{credits}", selectedCredits)} • ${i18n.t("gpaCustomTargetAchieved").replace("{gpa}", (plan.data.projectedGpa || 0).toFixed(2))}</span>`;
+              planMsg = `<span class="gpa-status-ok">${i18n.t("gpaCustomSelected").replace("{count}", customSelectedKeys.length).replace("{credits}", selectedCredits)} - ${i18n.t("gpaCustomTargetAchieved").replace("{gpa}", (plan.data.projectedGpa || 0).toFixed(2))}</span>`;
             } else if (customSelectedKeys.length === 0) {
               planMsg = `<span class="gpa-status-warn">${escapeHtml(i18n.t("gpaPlanMinimum", { credits: plan?.data?.additionalCreditsNeeded || 0, target: targetLabels[selectedTarget] || "" }))}</span>`;
             } else {
-              planMsg = `<span class="gpa-status-warn">${i18n.t("gpaCustomSelected").replace("{count}", customSelectedKeys.length).replace("{credits}", selectedCredits)} • ${i18n.t("gpaCustomNeedMore").replace("{credits}", plan?.data?.additionalCreditsNeeded || 0)}</span>`;
+              planMsg = `<span class="gpa-status-warn">${i18n.t("gpaCustomSelected").replace("{count}", customSelectedKeys.length).replace("{credits}", selectedCredits)} - ${i18n.t("gpaCustomNeedMore").replace("{credits}", plan?.data?.additionalCreditsNeeded || 0)}</span>`;
             }
           } else if (plan?.data?.possible) {
             const suggestCredits = (plan?.data?.suggestions || []).reduce(
@@ -1321,7 +1321,7 @@ async function render(isoDate, options = {}) {
                     : s.finalScore != null
                       ? Number(s.finalScore).toFixed(1)
                       : isPending
-                        ? "—"
+                        ? "-"
                         : "0.0";
 
                   const input = isGpa

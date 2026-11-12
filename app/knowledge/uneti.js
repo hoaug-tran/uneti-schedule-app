@@ -6,7 +6,7 @@ export const knowledgeVersion = "2026-10-23";
 export const knowledgeSources = [
   {
     id: "qd832",
-    title: "Quy chế đào tạo đại học chính quy — QĐ 832 (20/09/2023)",
+    title: "Quy chế đào tạo đại học chính quy - QĐ 832 (20/09/2023)",
     url,
     scope,
     checkedAt: knowledgeVersion,
@@ -26,7 +26,7 @@ const chunk = (id, title, page, text, keywords) => ({
 export const knowledge = [
   chunk(
     "scope",
-    "Điều 1–2: Phạm vi và chương trình đào tạo",
+    "Điều 1-2: Phạm vi và chương trình đào tạo",
     2,
     "Áp dụng cho khóa tuyển sinh sau 03/05/2021, đại học chính quy chương trình Cử nhân, Kỹ sư theo tín chỉ. Chương trình Cử nhân không dưới 120 tín chỉ; Kỹ sư không dưới 150 tín chỉ, không tính giáo dục thể chất và giáo dục quốc phòng. Đây là mức tối thiểu, không thay thế tổng tín chỉ của chương trình cụ thể.",
     "pham vi khoa tuyen sinh cu nhan ky su tong tin chi chuong trinh dao tao"
@@ -49,7 +49,7 @@ export const knowledge = [
     "course-score",
     "Điều 16: Tính điểm học phần và điểm chữ",
     13,
-    "Điểm theo thang 10, làm tròn một chữ số thập phân. Học phần lý thuyết hoặc có cả lý thuyết/thực hành/môn học/thí nghiệm/thảo luận: 40% điểm quá trình + 60% điểm thi kết thúc. Học phần thực hành, thực tập: trung bình các điểm đánh giá bộ phận. Quy đổi: A 8,5–10; B+ 7,8–8,4; B 7,0–7,7; C+ 6,3–6,9; C 5,5–6,2; D+ 4,8–5,4; D 4,0–4,7; F+ 3,0–3,9; F 0–2,9. F và F+ không đạt.",
+    "Điểm theo thang 10, làm tròn một chữ số thập phân. Học phần lý thuyết hoặc có cả lý thuyết/thực hành/môn học/thí nghiệm/thảo luận: 40% điểm quá trình + 60% điểm thi kết thúc. Học phần thực hành, thực tập: trung bình các điểm đánh giá bộ phận. Quy đổi: A 8,5-10; B+ 7,8-8,4; B 7,0-7,7; C+ 6,3-6,9; C 5,5-6,2; D+ 4,8-5,4; D 4,0-4,7; F+ 3,0-3,9; F 0-2,9. F và F+ không đạt.",
     "tinh diem hoc phan qua trinh thi cuoi ky 40 60 quy doi diem chu f+"
   ),
   chunk(
@@ -61,7 +61,7 @@ export const knowledge = [
   ),
   chunk(
     "gpa",
-    "Điều 19–20: GPA và trọng số tín chỉ",
+    "Điều 19-20: GPA và trọng số tín chỉ",
     16,
     "Thang 4: A=4,0; B+=3,5; B=3,0; C+=2,5; C=2,0; D+=1,5; D=1,0; F+=0,5; F=0,0. Điểm trung bình bằng tổng (điểm hệ 4 × tín chỉ) chia tổng tín chỉ các học phần tính điểm, làm tròn hai chữ số thập phân. Dùng kết quả cao nhất trong các lần học. Xét học bổng/khen thưởng học kỳ dùng kết quả lần thứ nhất; không dùng GPA cải thiện thay thế kết quả xét học bổng. Không tính học phần ngoài yêu cầu chương trình.",
     "gpa diem trung binh tich luy tin chi trong so cong thuc hoc bong lan dau"
@@ -70,14 +70,14 @@ export const knowledge = [
     "year",
     "Điều 21: Xếp năm đào tạo",
     16,
-    "Xếp năm đào tạo theo tín chỉ tích lũy, không tính GDTC–QP: năm thứ nhất dưới 38; năm thứ hai từ 38 đến dưới 76; năm thứ ba từ 76 đến dưới 114; năm thứ tư từ 114 trở lên. Số tín chỉ đăng ký hoặc tín chỉ tính GPA không mặc nhiên bằng tín chỉ tích lũy dùng để xếp năm.",
+    "Xếp năm đào tạo theo tín chỉ tích lũy, không tính GDTC-QP: năm thứ nhất dưới 38; năm thứ hai từ 38 đến dưới 76; năm thứ ba từ 76 đến dưới 114; năm thứ tư từ 114 trở lên. Số tín chỉ đăng ký hoặc tín chỉ tính GPA không mặc nhiên bằng tín chỉ tích lũy dùng để xếp năm.",
     "nam thu may xep nam dao tao 38 76 114 tin chi tich luy"
   ),
   chunk(
     "rank",
     "Điều 21: Xếp loại học lực",
     17,
-    "Theo GPA hệ 4: Xuất sắc 3,60–4,00; Giỏi 3,20–3,59; Khá 2,50–3,19; Trung bình khá 2,20–2,49; Trung bình 2,00–2,19; Yếu 1,00–1,99; Kém dưới 1,00. Kết quả kỳ phụ được tính gộp vào học kỳ chính ngay trước đó để xếp hạng.",
+    "Theo GPA hệ 4: Xuất sắc 3,60-4,00; Giỏi 3,20-3,59; Khá 2,50-3,19; Trung bình khá 2,20-2,49; Trung bình 2,00-2,19; Yếu 1,00-1,99; Kém dưới 1,00. Kết quả kỳ phụ được tính gộp vào học kỳ chính ngay trước đó để xếp hạng.",
     "xep loai hoc luc gioi kha xuat sac trung binh kem yeu gpa"
   ),
   chunk(
@@ -91,7 +91,7 @@ export const knowledge = [
     "graduation",
     "Điều 24: Điều kiện tốt nghiệp",
     18,
-    "Tốt nghiệp cần tích lũy đủ học phần và khối lượng chương trình; GPA tích lũy toàn khóa từ 2,00; chứng chỉ/chứng nhận ngoại ngữ và tin học đúng quy định từng đối tượng/thời điểm; quốc phòng–an ninh và hoàn thành GDTC cho ngành không chuyên; không bị truy cứu trách nhiệm hình sự hoặc kỷ luật đình chỉ tại thời điểm xét. Một số trường hợp tốt nghiệp sớm/muộn cần đơn. GPA đủ không có nghĩa tự động đủ điều kiện tốt nghiệp; quyết định do Nhà trường.",
+    "Tốt nghiệp cần tích lũy đủ học phần và khối lượng chương trình; GPA tích lũy toàn khóa từ 2,00; chứng chỉ/chứng nhận ngoại ngữ và tin học đúng quy định từng đối tượng/thời điểm; quốc phòng - an ninh và hoàn thành GDTC cho ngành không chuyên; không bị truy cứu trách nhiệm hình sự hoặc kỷ luật đình chỉ tại thời điểm xét. Một số trường hợp tốt nghiệp sớm/muộn cần đơn. GPA đủ không có nghĩa tự động đủ điều kiện tốt nghiệp; quyết định do Nhà trường.",
     "dieu kien tot nghiep du tin chi ngoai ngu tin hoc chung chi the chat quoc phong"
   ),
   chunk(
@@ -112,10 +112,10 @@ export const knowledge = [
 const orientationUrl =
   "https://uneti.edu.vn/wp-content/uploads/2024/08/Phong-Dao-tao.pdf";
 const orientationScope =
-  "Tài liệu Phòng Đào tạo cho năm học 2024–2025; cần kiểm tra thông báo mới cho khóa và năm học hiện tại.";
+  "Tài liệu Phòng Đào tạo cho năm học 2024-2025; cần kiểm tra thông báo mới cho khóa và năm học hiện tại.";
 knowledgeSources.push({
   id: "orientation2024",
-  title: "Phòng Đào tạo — Sinh hoạt công dân 2024–2025",
+  title: "Phòng Đào tạo - Sinh hoạt công dân 2024-2025",
   url: orientationUrl,
   scope: orientationScope,
   checkedAt: knowledgeVersion,
@@ -123,22 +123,22 @@ knowledgeSources.push({
 knowledge.push(
   {
     id: "specialization",
-    title: "Đăng ký chuyên ngành (tài liệu 2024–2025)",
+    title: "Đăng ký chuyên ngành (tài liệu 2024-2025)",
     page: 4,
     text: "Tài liệu hướng dẫn đăng ký chuyên ngành trước học kỳ 5; mỗi sinh viên chọn một chuyên ngành. Việc mở lớp phụ thuộc số lượng đăng ký. Cần xem thông báo cụ thể của khoa.",
     keywords: "dang ky chuyen nganh hoc ky 5 khoa",
     url: `${orientationUrl}#page=4`,
-    source: "Phòng Đào tạo — Sinh hoạt công dân 2024–2025",
+    source: "Phòng Đào tạo - Sinh hoạt công dân 2024-2025",
     scope: orientationScope,
   },
   {
     id: "schedule-conflicts",
-    title: "Lưu ý đăng ký học lại và lịch kết hợp (2024–2025)",
+    title: "Lưu ý đăng ký học lại và lịch kết hợp (2024-2025)",
     page: 8,
     text: "Khi đăng ký học lại hoặc chuyển lớp, cần kiểm tra khóa, ngành, địa điểm và ca học; tránh trùng lịch trực tiếp với trực tuyến. Kiểm tra thời khóa biểu lớp trước khi đăng ký.",
     keywords: "trung lich hoc lai chuyen lop truc tuyen ket hop dia diem",
     url: `${orientationUrl}#page=8`,
-    source: "Phòng Đào tạo — Sinh hoạt công dân 2024–2025",
+    source: "Phòng Đào tạo - Sinh hoạt công dân 2024-2025",
     scope: orientationScope,
   }
 );
