@@ -1,5 +1,23 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
+contextBridge.exposeInMainWorld("aiAPI", {
+  settings: () => ipcRenderer.invoke("ai:settings"),
+  configure: (settings) => ipcRenderer.invoke("ai:configure", settings),
+  health: (draft) => ipcRenderer.invoke("ai:health", draft),
+  ask: (request) => ipcRenderer.invoke("ai:ask", request),
+  clear: () => ipcRenderer.invoke("ai:clear"),
+  onEvidence: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("ai:evidence", listener);
+    return () => ipcRenderer.removeListener("ai:evidence", listener);
+  },
+  onProgress: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("ai:progress", listener);
+    return () => ipcRenderer.removeListener("ai:progress", listener);
+  },
+});
+
 function startOfWeek(date = new Date()) {
   const d = new Date(date);
   const day = d.getDay() || 7;
@@ -31,8 +49,10 @@ contextBridge.exposeInMainWorld("scheduleAPI", {
 
 contextBridge.exposeInMainWorld("statusAPI", {
   onStatus: (cb) => ipcRenderer.on("status", (_evt, msg) => cb?.(msg)),
-  onToastWarning: (cb) => ipcRenderer.on("toast-warning", (_evt, key) => cb?.(key)),
-  onToastStaleLogout: (cb) => ipcRenderer.on("toast-stale-logout", (_evt, key) => cb?.(key)),
+  onToastWarning: (cb) =>
+    ipcRenderer.on("toast-warning", (_evt, key) => cb?.(key)),
+  onToastStaleLogout: (cb) =>
+    ipcRenderer.on("toast-stale-logout", (_evt, key) => cb?.(key)),
 });
 
 contextBridge.exposeInMainWorld("widgetAPI", {
@@ -54,7 +74,12 @@ contextBridge.exposeInMainWorld("academicAPI", {
   plan: (target) => ipcRenderer.invoke("gpa:plan", target),
   simulate: (overrides) => ipcRenderer.invoke("gpa:simulate", overrides),
   customPlan: (target, selectedKeys, targetGradeOverrides) =>
-    ipcRenderer.invoke("gpa:custom-plan", target, selectedKeys, targetGradeOverrides),
+    ipcRenderer.invoke(
+      "gpa:custom-plan",
+      target,
+      selectedKeys,
+      targetGradeOverrides
+    ),
 });
 
 contextBridge.exposeInMainWorld("dateAPI", {
@@ -78,10 +103,12 @@ contextBridge.exposeInMainWorld("updateAPI", {
 });
 
 contextBridge.exposeInMainWorld("loggerAPI", {
-  debug: (msg, context) => ipcRenderer.send("logger:log", "debug", msg, context),
+  debug: (msg, context) =>
+    ipcRenderer.send("logger:log", "debug", msg, context),
   info: (msg, context) => ipcRenderer.send("logger:log", "info", msg, context),
   warn: (msg, context) => ipcRenderer.send("logger:log", "warn", msg, context),
-  error: (msg, context) => ipcRenderer.send("logger:log", "error", msg, context),
+  error: (msg, context) =>
+    ipcRenderer.send("logger:log", "error", msg, context),
 });
 
 contextBridge.exposeInMainWorld("appAPI", {
