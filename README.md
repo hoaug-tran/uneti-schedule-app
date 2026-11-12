@@ -102,6 +102,14 @@ Sau khi đăng nhập, lịch sẽ tự động hiển thị. Dùng nút "← Tr
 5. **Mô phỏng tùy chỉnh**: Bạn có thể tự chọn mục tiêu (A, B+, B, C, D) cho từng môn ở cột **Mục tiêu**, hoặc gõ thẳng điểm số vào ô **Dự kiến ✎**. Cả hai sẽ tự đồng bộ 2 chiều theo thời gian thực và cập nhật ngay lập tức bảng tổng kết GPA bên trên. Bấm **Đặt lại** để quay về điểm thực tế ban đầu bất cứ lúc nào.
 6. Các môn không tính GPA (như Thể dục, Quốc phòng, kiểm tra Tiếng Anh đầu vào TOEIC...) được nhận diện và tự phân loại riêng, không ảnh hưởng đến điểm tích lũy.
 
+### Trợ lý học tập
+
+Bấm biểu tượng chat cạnh nút **GPA** để mở Trợ lý học tập trực tiếp ngay trong widget:
+- **Tra cứu thông tin học tập**: Hỏi nhanh lịch học, lịch thi, tra cứu điểm số các môn, danh sách môn nợ hoặc các môn đang chờ điểm.
+- **Tư vấn GPA & Quy chế**: Hỗ trợ giải đáp quy chế đào tạo UNETI (QĐ 832), mô phỏng điểm số học kỳ hoặc gợi ý kế hoạch cải thiện điểm để nâng hạng học lực.
+- **Tùy biến kết nối AI**: Hỗ trợ sử dụng máy chủ AI mặc định hoặc cấu hình API riêng (tương thích chuẩn OpenAI hoặc Ollama chạy cục bộ).
+- **An toàn & Riêng tư**: API key được mã hóa bảo vệ bởi hệ điều hành. Chỉ gửi dữ liệu học tập khi người dùng bật chia sẻ ngữ cảnh; không bao giờ gửi thông tin tài khoản hay mật khẩu đăng nhập.
+
 ### Làm mới lịch
 
 Click nút "Làm mới" để tải lịch mới nhất từ server. Nên làm mới trước những ngày quan trọng (thi, nộp đồ án...).
