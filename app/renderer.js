@@ -18,7 +18,18 @@ import {
   formatRank,
 } from "./utils/format.js";
 import { LETTER_POINTS } from "./constants.js";
-import { gradeOfScore10 } from "./utils/gpa.js";
+import {
+  gradeOfScore10,
+  resolveCourseRecords,
+  parseSemesterOrder,
+  estimateProcessScore,
+  computeCourseFinalScore,
+  requiredExamScoreForTarget,
+  detectCourseGradingMode,
+  extractPracticeComponents,
+  computePracticeAverage,
+  requiredPracticeScoreForTarget,
+} from "./utils/gpa.js";
 
 let appVersionValue = null;
 let currentWeek = startOfWeek(vietnamNow());
@@ -328,7 +339,7 @@ function showUpdateToast(state, data = {}) {
 
   if (state === "downloaded") {
     const msg = data?.countdown || i18n.t("updateDownloaded");
-    toastManager.show(`<b>${msg}</b>`, {
+    toastManager.show(`<b>${escapeHtml(msg)}</b>`, {
       id: toastId,
       duration: 0,
       type: "success",
@@ -349,7 +360,7 @@ function showUpdateToast(state, data = {}) {
       typeof data === "object" && data?.isDownloadFailure
     );
 
-    toastManager.show(errorMsg, {
+    toastManager.show(escapeHtml(errorMsg), {
       id: toastId,
       duration: isClickable ? 10000 : 4000,
       type: "error",
@@ -593,8 +604,497 @@ function getGradeClass(letter) {
   if (l.startsWith("A")) return "grade-a";
   if (l.startsWith("B")) return "grade-b";
   if (l.startsWith("C")) return "grade-c";
-  if (l.startsWith("D") || l === "F") return "grade-d";
+  if (l.startsWith("F")) return "grade-f";
+  if (l.startsWith("D")) return "grade-d";
   return "";
+}
+
+function formatSemesterTitle(semester) {
+  return (
+    String(semester || "").replace(/^Hockyphu/i, i18n.t("gpaSummerSemester")) ||
+    i18n.t("unknownSemester")
+  );
+}
+
+function fmtNum(value, digits = 1) {
+  const num = numberOf(value);
+  return num === null ? "-" : num.toFixed(digits);
+}
+
+function getResolutionBadge(record, includeDefault = false) {
+  const r = record?.resolution;
+  const fromLetter = record?.firstGraded?.letter;
+  const toLetter = record?.bestGraded?.letter;
+  const tip =
+    fromLetter && toLetter && fromLetter !== toLetter
+      ? ` title="${escapeHtml(`${fromLetter} -> ${toLetter}`)}"`
+      : "";
+  if (r === "improved") {
+    return `<span class="gpa-course-badge badge-improved"${tip}>${i18n.t("gpaBadgeImproved")}</span>`;
+  }
+  if (r === "retaken_passed") {
+    return `<span class="gpa-course-badge badge-retaken"${tip}>${i18n.t("gpaBadgeRetaken")}</span>`;
+  }
+  if (r === "retaking") {
+    return `<span class="gpa-course-badge badge-retaking"${tip}>${i18n.t("gpaBadgeRetaking")}</span>`;
+  }
+  if (r === "improving") {
+    return `<span class="gpa-course-badge badge-improving"${tip}>${i18n.t("gpaBadgeImproving")}</span>`;
+  }
+  if (r === "failed") {
+    return `<span class="gpa-course-badge badge-failed">${i18n.t("gpaBadgeFailed")}</span>`;
+  }
+  if (r === "excluded" && includeDefault) {
+    return `<span class="gpa-course-badge badge-muted">${i18n.t("gpaTagNoGpa")}</span>`;
+  }
+  if (r === "pending" && includeDefault) {
+    return `<span class="gpa-course-badge badge-pending">${i18n.t("gpaStudying")}</span>`;
+  }
+  if (r === "passed" && includeDefault) {
+    return `<span class="gpa-course-badge badge-passed">${i18n.t("gpaBadgePassed")}</span>`;
+  }
+  return "";
+}
+
+function renderInlineScores(items, prefix) {
+  if (!items || !items.length) return `<span class="gpa-detail-empty">-</span>`;
+  return `<div class="gpa-inline-scores">${items
+    .map(
+      (item) =>
+        `<span class="gpa-inline-item"><small>${escapeHtml(`${prefix}${item.index}`)}</small><b>${fmtNum(item.value, 1)}</b></span>`
+    )
+    .join("")}</div>`;
+}
+
+function buildScoreSheet(details) {
+  const mode = detectCourseGradingMode(details);
+  const isPractice = mode === "practice";
+  const procEst = estimateProcessScore(details);
+  const rows = [];
+
+  const attTheory = details.attendance.theory;
+  const attPractice = details.attendance.practice;
+  const rollCall = details.attendance.rollCall;
+  const attParts = [];
+  if (attTheory !== null && attPractice !== null) {
+    attParts.push(
+      `<span class="gpa-inline-item"><small>${i18n.t("gpaDetailAttTheory")}</small><b>${fmtNum(attTheory, 1)}</b></span>`,
+      `<span class="gpa-inline-item"><small>${i18n.t("gpaDetailAttPractice")}</small><b>${fmtNum(attPractice, 1)}</b></span>`
+    );
+  } else if (attTheory !== null) {
+    attParts.push(`<span class="gpa-inline-item"><b>${fmtNum(attTheory, 1)}</b></span>`);
+  } else if (attPractice !== null) {
+    attParts.push(`<span class="gpa-inline-item"><b>${fmtNum(attPractice, 1)}</b></span>`);
+  }
+  if (rollCall !== null && rollCall > 0) {
+    attParts.push(
+      `<span class="gpa-inline-item"><small>${i18n.t("gpaDetailRollCall")}</small><b>${fmtNum(rollCall, 1)}</b></span>`
+    );
+  }
+  if (attParts.length) {
+    rows.push(
+      `<div class="gpa-sheet-row"><span class="gpa-sheet-label">${isPractice ? i18n.t("gpaDetailAttPractice") : i18n.t("gpaDetailAttendance")}</span><div class="gpa-inline-scores">${attParts.join("")}</div></div>`
+    );
+  }
+
+  if (details.coef1.length) {
+    rows.push(
+      `<div class="gpa-sheet-row"><span class="gpa-sheet-label">${i18n.t("gpaDetailCoef1")}</span>${renderInlineScores(details.coef1, "HS1.")}</div>`
+    );
+  }
+  if (details.coef2.length) {
+    rows.push(
+      `<div class="gpa-sheet-row"><span class="gpa-sheet-label">${i18n.t("gpaDetailCoef2")}</span>${renderInlineScores(details.coef2, "HS2.")}</div>`
+    );
+  }
+  if (details.practice.length) {
+    const pracParts = details.practice
+      .map(
+        (item) =>
+          `<span class="gpa-inline-item"><small>TH${item.index}</small><b>${fmtNum(item.value, 1)}</b></span>`
+      )
+      .join("");
+    const hybridAvg =
+      !isPractice && details.avgPractice !== null
+        ? `<span class="gpa-inline-item is-muted"><small>${i18n.t("gpaDetailAvgPractice")}</small><b>${fmtNum(details.avgPractice, 1)}</b></span>`
+        : "";
+    rows.push(
+      `<div class="gpa-sheet-row"><span class="gpa-sheet-label">${i18n.t("gpaDetailPractice")}</span><div class="gpa-inline-scores">${pracParts}${hybridAvg}</div></div>`
+    );
+  }
+
+  if (!isPractice) {
+    const procValHtml =
+      procEst.value !== null
+        ? `<div class="gpa-inline-scores"><span class="gpa-inline-item is-strong"><b>${fmtNum(procEst.value, 1)}</b>${procEst.source === "estimated" ? `<small>(${i18n.t("gpaDetailProcessEstimated")})</small>` : ""}</span></div>`
+        : `<span class="gpa-detail-empty">-</span>`;
+    rows.push(
+      `<div class="gpa-sheet-row is-subtotal"><span class="gpa-sheet-label">${i18n.t("gpaDetailProcessAvg")}</span>${procValHtml}</div>`
+    );
+
+    const examParts = [];
+    if (details.exam1 !== null && details.exam2 !== null) {
+      examParts.push(
+        `<span class="gpa-inline-item"><small>${i18n.t("gpaDetailExam1")}</small><b>${fmtNum(details.exam1, 1)}</b></span>`,
+        `<span class="gpa-inline-item"><small>${i18n.t("gpaDetailExam2")}</small><b>${fmtNum(details.exam2, 1)}</b></span>`
+      );
+      if (
+        details.examFinal !== null &&
+        details.examFinal !== details.exam1 &&
+        details.examFinal !== details.exam2
+      ) {
+        examParts.push(
+          `<span class="gpa-inline-item is-strong"><small>${i18n.t("gpaDetailExamOfficial")}</small><b>${fmtNum(details.examFinal, 1)}</b></span>`
+        );
+      }
+    } else {
+      const singleExam = details.examFinal ?? details.exam2 ?? details.exam1;
+      if (singleExam !== null) {
+        examParts.push(
+          `<span class="gpa-inline-item is-strong"><b>${fmtNum(singleExam, 1)}</b></span>`
+        );
+      }
+    }
+    for (const sk of details.skillExams) {
+      examParts.push(
+        `<span class="gpa-inline-item"><small>${i18n.t("gpaDetailSkillExam")} ${sk.index}</small><b>${fmtNum(sk.value, 1)}</b></span>`
+      );
+    }
+    rows.push(
+      `<div class="gpa-sheet-row"><span class="gpa-sheet-label">${i18n.t("gpaDetailExamFinal")}</span>${examParts.length ? `<div class="gpa-inline-scores">${examParts.join("")}</div>` : `<span class="gpa-detail-empty">-</span>`}</div>`
+    );
+  }
+
+  if (details.final1 !== null && details.final2 !== null) {
+    rows.push(
+      `<div class="gpa-sheet-row"><span class="gpa-sheet-label">${i18n.t("gpaDetailFinalOfficial")}</span><div class="gpa-inline-scores"><span class="gpa-inline-item is-muted"><small>${i18n.t("gpaDetailFinal1")}</small><b>${fmtNum(details.final1, 1)}</b></span><span class="gpa-inline-item is-muted"><small>${i18n.t("gpaDetailFinal2")}</small><b>${fmtNum(details.final2, 1)}</b></span></div></div>`
+    );
+  }
+  if (!rows.length) {
+    rows.push(
+      `<div class="gpa-sheet-row"><span class="gpa-sheet-label">${i18n.t("gpaDetailFinalOfficial")}</span><span class="gpa-detail-empty">-</span></div>`
+    );
+  }
+
+  const extraMeta = [];
+  if (details.rank)
+    extraMeta.push(`${i18n.t("gpaDetailRank")}: ${escapeHtml(details.rank)}`);
+  if (details.absent)
+    extraMeta.push(`<span class="gpa-text-warn">${i18n.t("gpaDetailAbsent")}</span>`);
+  if (details.examEligible === false)
+    extraMeta.push(
+      `<span class="gpa-text-warn">${i18n.t("gpaDetailExamEligible")}: ${i18n.t("gpaDetailNo")}</span>`
+    );
+  if (details.notes.length)
+    extraMeta.push(
+      `<span class="gpa-text-warn">${escapeHtml(details.notes.join("; "))}</span>`
+    );
+  if (extraMeta.length) {
+    rows.push(
+      `<div class="gpa-sheet-row is-note"><span class="gpa-sheet-label">${i18n.t("gpaDetailNotes")}</span><div class="gpa-sheet-note-text">${extraMeta.join(" | ")}</div></div>`
+    );
+  }
+
+  return `<div class="gpa-score-sheet">${rows.join("")}</div>`;
+}
+
+function buildCourseDetailHtml(record) {
+  const d = record.details;
+  const gradingMode = detectCourseGradingMode(d);
+  const isPractice = gradingMode === "practice";
+  const procEst = estimateProcessScore(d);
+  const examPrimary = d.examFinal ?? d.exam2 ?? d.exam1;
+
+  const topMeta = [
+    formatSemesterTitle(d.semester),
+    d.credits ? `${d.credits} ${i18n.t("gpaColCredits")}` : "",
+    d.courseType,
+  ]
+    .filter(Boolean)
+    .map((s) => `<span>${escapeHtml(s)}</span>`)
+    .join(`<span class="gpa-meta-sep">/</span>`);
+
+  const subMeta = [
+    d.courseId ? `${i18n.t("gpaDetailCourseCode")}: ${escapeHtml(d.courseId)}` : "",
+    d.classSectionId
+      ? `${i18n.t("gpaDetailClassSection")}: ${escapeHtml(d.classSectionId)}`
+      : "",
+    d.className ? `${i18n.t("gpaDetailClassName")}: ${escapeHtml(d.className)}` : "",
+    `${i18n.t("gpaDetailCountGpa")}: ${d.excludedFromGpa ? i18n.t("gpaDetailNo") : i18n.t("gpaDetailYes")}`,
+  ]
+    .filter(Boolean)
+    .join(`<span class="gpa-meta-sep">|</span>`);
+
+  const headerScoreHtml = d.isPending
+    ? `<span class="gpa-tag-pending">${i18n.t("gpaTagPendingLetter")}</span>`
+    : d.finalScore !== null
+      ? `<div class="gpa-detail-final-readout">
+          <strong class="gpa-final-num">${fmtNum(d.finalScore, 1)}</strong>
+          <span class="gpa-final-sub">${fmtNum(d.gradePoint, 1)}</span>
+          ${d.letter ? `<span class="grade-pill ${getGradeClass(d.letter)}">${escapeHtml(d.letter)}</span>` : ""}
+        </div>`
+      : `<span class="gpa-detail-empty">-</span>`;
+
+  const historyHtml =
+    record.previousAttempts && record.previousAttempts.length > 0
+      ? `<details class="gpa-history-accordion">
+          <summary>
+            <i data-lucide="history" class="icon-inline"></i>
+            <span>${escapeHtml(i18n.t("gpaDetailHistoryToggle", { count: record.previousAttempts.length }))}</span>
+          </summary>
+          <div class="gpa-history-body">
+            ${record.previousAttempts
+              .map((att) => {
+                const ad = att.details;
+                const stateLabel = att.isEffective
+                  ? `<span class="gpa-course-badge badge-passed">${i18n.t("gpaDetailHistoryEffective")}</span>`
+                  : att.isFailed
+                    ? `<span class="gpa-course-badge badge-failed">${i18n.t("gpaBadgeFailed")}</span>`
+                    : `<span class="gpa-course-badge badge-muted">${i18n.t("gpaDetailHistorySuperseded")}</span>`;
+                const attScoreMeta =
+                  ad.finalScore !== null
+                    ? `<span class="gpa-history-score"><b>${fmtNum(ad.finalScore, 1)}</b> / ${fmtNum(ad.gradePoint, 1)}${ad.letter ? ` <b class="gpa-calc-letter ${getGradeClass(ad.letter)}">${escapeHtml(ad.letter)}</b>` : ""}</span>`
+                    : "";
+                return `<div class="gpa-history-item">
+                  <div class="gpa-history-head">
+                    <div class="gpa-history-title">
+                      <b>${escapeHtml(i18n.t("gpaDetailHistoryAttempt", { num: att.attemptNumber }))} - ${escapeHtml(formatSemesterTitle(ad.semester))}</b>
+                      ${stateLabel}
+                    </div>
+                    <div class="gpa-history-right">
+                      ${ad.classSectionId ? `<span class="gpa-history-sub">${escapeHtml(ad.classSectionId)}</span>` : ""}
+                      ${attScoreMeta}
+                    </div>
+                  </div>
+                  ${buildScoreSheet(ad)}
+                </div>`;
+              })
+              .join("")}
+          </div>
+        </details>`
+      : "";
+
+  const pendingBanner = d.isPending
+    ? `<div class="gpa-detail-pending-banner"><i data-lucide="clock" class="icon-inline"></i> ${i18n.t("gpaDetailPendingNotice")}</div>`
+    : "";
+
+  const initProcVal = procEst.value !== null ? procEst.value.toFixed(1) : "";
+  const initExamVal = examPrimary !== null ? examPrimary.toFixed(1) : "";
+  const initPracticeList = extractPracticeComponents(d)
+    .map((v) => v.toFixed(1))
+    .join(", ");
+
+  const formulaText = isPractice
+    ? i18n.t("gpaDetailCalcFormulaPractice")
+    : i18n.t("gpaDetailCalcFormulaTheory");
+
+  const calcHtml = isPractice
+    ? `<section class="gpa-calc-section" data-calc-mode="practice">
+        <div class="gpa-calc-head">
+          <div class="gpa-calc-title">
+            <i data-lucide="calculator" class="icon-inline"></i>
+            <span>${i18n.t("gpaDetailCalcTitlePractice")}</span>
+          </div>
+          <span class="gpa-calc-formula">${escapeHtml(formulaText)}</span>
+        </div>
+        <div class="gpa-calc-inputs">
+          <label class="gpa-calc-field">
+            <span>${i18n.t("gpaDetailCalcPracticeListLabel")}</span>
+            <input id="gpa-calc-practice-list" type="text" value="${escapeHtml(initPracticeList)}" placeholder="${escapeHtml(i18n.t("gpaDetailCalcPracticeListPlaceholder"))}" />
+          </label>
+          <label class="gpa-calc-field">
+            <span>${i18n.t("gpaDetailCalcPracticeNextLabel")}</span>
+            <input id="gpa-calc-practice-next" type="text" inputmode="decimal" value="" placeholder="${escapeHtml(i18n.t("gpaDetailCalcExamPlaceholder"))}" />
+          </label>
+          <div class="gpa-calc-field">
+            <span>${i18n.t("gpaDetailCalcResultLabel")}</span>
+            <div id="gpa-calc-result" class="gpa-calc-output-box">-</div>
+          </div>
+        </div>
+        <div class="gpa-calc-targets-wrap">
+          <span class="gpa-calc-targets-label">${i18n.t("gpaDetailCalcTargetsPractice")}:</span>
+          <div id="gpa-calc-targets" class="gpa-calc-targets"></div>
+        </div>
+      </section>`
+    : `<section class="gpa-calc-section" data-calc-mode="theory_40_60">
+        <div class="gpa-calc-head">
+          <div class="gpa-calc-title">
+            <i data-lucide="calculator" class="icon-inline"></i>
+            <span>${i18n.t("gpaDetailCalcTitle")}</span>
+          </div>
+          <span class="gpa-calc-formula">${escapeHtml(formulaText)}</span>
+        </div>
+        <div class="gpa-calc-inputs">
+          <label class="gpa-calc-field">
+            <span>${i18n.t("gpaDetailCalcProcessLabel")}</span>
+            <input id="gpa-calc-process" type="text" inputmode="decimal" value="${escapeHtml(initProcVal)}" placeholder="0 - 10" />
+          </label>
+          <label class="gpa-calc-field">
+            <span>${i18n.t("gpaDetailCalcExamLabel")}</span>
+            <input id="gpa-calc-exam" type="text" inputmode="decimal" value="${escapeHtml(initExamVal)}" placeholder="${escapeHtml(i18n.t("gpaDetailCalcExamPlaceholder"))}" />
+          </label>
+          <div class="gpa-calc-field">
+            <span>${i18n.t("gpaDetailCalcResultLabel")}</span>
+            <div id="gpa-calc-result" class="gpa-calc-output-box">-</div>
+          </div>
+        </div>
+        <div class="gpa-calc-targets-wrap">
+          <span class="gpa-calc-targets-label">${i18n.t("gpaDetailCalcTargets")}:</span>
+          <div id="gpa-calc-targets" class="gpa-calc-targets"></div>
+        </div>
+      </section>`;
+
+  return `<div class="gpa-detail-view">
+    <div class="gpa-detail-topbar">
+      <button type="button" id="gpa-detail-back" class="gpa-detail-back-btn">
+        <i data-lucide="arrow-left" class="icon-inline"></i>
+        <span>${i18n.t("gpaDetailBack")}</span>
+      </button>
+      <div class="gpa-detail-topmeta">${topMeta}</div>
+    </div>
+    <div class="gpa-detail-surface">
+      <header class="gpa-detail-head">
+        <div class="gpa-detail-head-main">
+          <div class="gpa-detail-title-row">
+            <h3>${escapeHtml(d.subjectName || record.subjectName)}</h3>
+            ${getResolutionBadge(record, true)}
+          </div>
+          <div class="gpa-detail-submeta">${subMeta}</div>
+        </div>
+        <div class="gpa-detail-head-score">${headerScoreHtml}</div>
+      </header>
+      ${pendingBanner}
+      <section class="gpa-detail-block">
+        <div class="gpa-block-head">
+          <span>${i18n.t("gpaDetailSectionBreakdown")}</span>
+        </div>
+        ${buildScoreSheet(d)}
+      </section>
+      ${calcHtml}
+      ${historyHtml}
+    </div>
+  </div>`;
+}
+
+function bindCourseCalculator(container) {
+  const card = container.querySelector(".gpa-calc-section");
+  const resultEl = container.querySelector("#gpa-calc-result");
+  const targetsEl = container.querySelector("#gpa-calc-targets");
+  if (!card || !resultEl || !targetsEl) return;
+
+  const sanitizeScore = (input) => {
+    const raw = input.value;
+    const cleaned = raw.replace(/[^0-9.,]/g, "").replace(",", ".");
+    if (raw !== cleaned) input.value = cleaned;
+    const n = Number(cleaned);
+    if (cleaned !== "" && cleaned !== "." && Number.isFinite(n) && n > 10) {
+      input.value = "10";
+    }
+  };
+
+  const TARGET_MILESTONES = [
+    { letter: "D", score: 4.0 },
+    { letter: "C", score: 5.5 },
+    { letter: "B", score: 7.0 },
+    { letter: "B+", score: 7.8 },
+    { letter: "A", score: 8.5 },
+  ];
+
+  const renderCalcResult = (calc) => {
+    if (calc) {
+      const verdictClass = calc.passed ? "is-pass" : "is-fail";
+      const verdictText = calc.passed
+        ? i18n.t("gpaDetailCalcPass")
+        : i18n.t("gpaDetailCalcFail");
+      resultEl.innerHTML = `<b>${calc.finalScore.toFixed(1)}</b> <span class="gpa-calc-sep">/</span> <span>${calc.point.toFixed(1)}</span> <b class="gpa-calc-letter ${getGradeClass(calc.letter)}">${escapeHtml(calc.letter)}</b> <span class="gpa-calc-verdict ${verdictClass}">${verdictText}</span>`;
+    } else {
+      resultEl.innerHTML = `<span class="gpa-detail-empty">${escapeHtml(i18n.t("gpaDetailCalcEmpty"))}</span>`;
+    }
+  };
+
+  if (card.dataset.calcMode === "practice") {
+    const listInput = container.querySelector("#gpa-calc-practice-list");
+    const nextInput = container.querySelector("#gpa-calc-practice-next");
+    if (!listInput || !nextInput) return;
+
+    const parseScoresList = (raw) =>
+      String(raw || "")
+        .split(/[,;\s]+/)
+        .map((token) => numberOf(token))
+        .filter((v) => v !== null && v >= 0 && v <= 10);
+
+    const updatePractice = () => {
+      const existing = parseScoresList(listInput.value);
+      const nextVal =
+        nextInput.value.trim() === "" ? null : numberOf(nextInput.value);
+      const calc = computePracticeAverage(existing, nextVal);
+      renderCalcResult(calc);
+
+      targetsEl.innerHTML = TARGET_MILESTONES.map((m) => {
+        const req = requiredPracticeScoreForTarget(existing, m.score);
+        if (!req.achievable) {
+          return `<span class="gpa-calc-target-chip is-disabled"><b class="gpa-target-grade ${getGradeClass(m.letter)}">${m.letter}</b><small>${escapeHtml(i18n.t("gpaDetailCalcImpossible"))}</small></span>`;
+        }
+        return `<button type="button" class="gpa-calc-target-chip" data-fill-next="${req.score.toFixed(1)}"><b class="gpa-target-grade ${getGradeClass(m.letter)}">${m.letter}</b><span>≥ ${req.score.toFixed(1)}</span></button>`;
+      }).join("");
+      targetsEl.querySelectorAll("[data-fill-next]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          nextInput.value = btn.dataset.fillNext || "";
+          updatePractice();
+        });
+      });
+    };
+
+    listInput.addEventListener("input", updatePractice);
+    nextInput.addEventListener("input", () => {
+      sanitizeScore(nextInput);
+      updatePractice();
+    });
+    updatePractice();
+    return;
+  }
+
+  const procInput = container.querySelector("#gpa-calc-process");
+  const examInput = container.querySelector("#gpa-calc-exam");
+  if (!procInput || !examInput) return;
+
+  const updateTheory = () => {
+    const proc = numberOf(procInput.value);
+    const exam = numberOf(examInput.value);
+    const calc =
+      proc !== null && exam !== null
+        ? computeCourseFinalScore(proc, exam, 0.4)
+        : null;
+    renderCalcResult(calc);
+
+    if (proc !== null && proc >= 0 && proc <= 10) {
+      targetsEl.innerHTML = TARGET_MILESTONES.map((m) => {
+        const req = requiredExamScoreForTarget(proc, m.score, 0.4);
+        if (!req.achievable) {
+          return `<span class="gpa-calc-target-chip is-disabled"><b class="gpa-target-grade ${getGradeClass(m.letter)}">${m.letter}</b><small>${escapeHtml(i18n.t("gpaDetailCalcImpossible"))}</small></span>`;
+        }
+        return `<button type="button" class="gpa-calc-target-chip" data-fill-exam="${req.examScore.toFixed(1)}"><b class="gpa-target-grade ${getGradeClass(m.letter)}">${m.letter}</b><span>≥ ${req.examScore.toFixed(1)}</span></button>`;
+      }).join("");
+      targetsEl.querySelectorAll("[data-fill-exam]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          examInput.value = btn.dataset.fillExam || "";
+          updateTheory();
+        });
+      });
+    } else {
+      targetsEl.innerHTML = `<span class="gpa-detail-empty">-</span>`;
+    }
+  };
+
+  procInput.addEventListener("input", () => {
+    sanitizeScore(procInput);
+    updateTheory();
+  });
+  examInput.addEventListener("input", () => {
+    sanitizeScore(examInput);
+    updateTheory();
+  });
+  updateTheory();
 }
 
 const isGpaSubj = (s) => !s.excludedFromGpa;
@@ -1084,40 +1584,21 @@ async function render(isoDate, options = {}) {
           if (viewSignal.aborted) return;
           const projected = simulation?.ok ? simulation.data : null;
 
-          const groups = data.subjects.reduce((acc, s) => {
+          const resolved = resolveCourseRecords(data.subjects);
+          const groups = resolved.courses.reduce((acc, s) => {
             const sem = s.semester || i18n.t("unknownSemester");
             (acc[sem] ||= []).push(s);
             return acc;
           }, Object.create(null));
 
-          const parseSemKey = (name, subjects = []) => {
-            const isPendingGroup =
-              subjects.length > 0 &&
-              subjects.every(
-                (s) =>
-                  s.isPending ||
-                  (!s.letter && s.gradePoint === null && s.finalScore === null)
-              );
-            const isPhu = /hockyphu|kyphu|phu/i.test(name);
-            const m = name.match(/(\d+)\s*\(\s*(\d{4})\s*-\s*(\d{4})\s*\)/);
-            const mYear = name.match(/\(\s*(\d{4})\s*-\s*(\d{4})\s*\)/);
-            const endYear = m
-              ? parseInt(m[3], 10)
-              : mYear
-                ? parseInt(mYear[2], 10)
-                : 0;
-            const sem = isPhu ? 3 : m ? parseInt(m[1], 10) : 0;
-            return { isPendingGroup, endYear, sem };
-          };
-
           const sortedGroups = Object.entries(groups).sort(
             ([nameA, subsA], [nameB, subsB]) => {
-              const pa = parseSemKey(nameA, subsA);
-              const pb = parseSemKey(nameB, subsB);
-              if (pa.isPendingGroup !== pb.isPendingGroup)
-                return pa.isPendingGroup ? -1 : 1;
-              if (pb.endYear !== pa.endYear) return pb.endYear - pa.endYear;
-              return pb.sem - pa.sem;
+              const pendA =
+                subsA.length > 0 && subsA.every((s) => s.isPending);
+              const pendB =
+                subsB.length > 0 && subsB.every((s) => s.isPending);
+              if (pendA !== pendB) return pendA ? -1 : 1;
+              return parseSemesterOrder(nameB) - parseSemesterOrder(nameA);
             }
           );
 
@@ -1147,17 +1628,23 @@ async function render(isoDate, options = {}) {
               : null;
           const accCredits =
             data?.summary?.accumulatedCredits ?? plan?.data?.credits ?? 0;
-          const baseGpaSubjs = data.subjects.filter(
-            (s) => !s.isPending && s.finalScore !== null && !s.excludedFromGpa
+          const passedKeys = new Set(
+            resolved.courses
+              .filter(
+                (s) =>
+                  !s.excludedFromGpa &&
+                  s.bestGraded &&
+                  (numberOf(s.bestGraded.gradePoint) ?? 0) >= 1.0
+              )
+              .map((s) => s.courseKey)
           );
-          const baseKeys = new Set(baseGpaSubjs.map((s) => courseKeyOf(s)));
 
           let additionalCredits = 0;
           const countedKeys = new Set();
-          for (const s of data.subjects) {
+          for (const s of resolved.courses) {
             if (s.excludedFromGpa) continue;
-            const key = courseKeyOf(s);
-            if (!key || baseKeys.has(key) || countedKeys.has(key)) continue;
+            const key = s.courseKey;
+            if (!key || passedKeys.has(key) || countedKeys.has(key)) continue;
             const ov = overrides[key];
             if (ov !== undefined && ov !== null && ov !== "") {
               const num = numberOf(ov);
@@ -1226,6 +1713,43 @@ async function render(isoDate, options = {}) {
             planMsg = `<span class="gpa-status-warn">${i18n.t("gpaPlanImpossible")}</span>`;
           }
 
+          const healthItems = [];
+          if (resolved.stats.failedCredits > 0) {
+            healthItems.push(
+              `<span class="gpa-health-pill is-warn">${escapeHtml(i18n.t("gpaHealthDebt", { credits: resolved.stats.failedCredits }))}</span>`
+            );
+          }
+          if (resolved.stats.retakeCredits > 0) {
+            const curr = data?.curriculum;
+            const isFreshCurr =
+              curr &&
+              (curr.totalProgramCredits != null ||
+                !curr.courses?.length ||
+                curr.courses.some((c) => c.category));
+            const totalReq = isFreshCurr
+              ? numberOf(curr?.totalRequiredCredits)
+              : null;
+            if (totalReq && totalReq > 0) {
+              const pct = ((resolved.stats.retakeCredits / totalReq) * 100).toFixed(1);
+              const overLimit = Number(pct) > 5;
+              healthItems.push(
+                `<span class="gpa-health-pill${overLimit ? " is-warn" : ""}">${escapeHtml(i18n.t("gpaHealthRetakePct", { credits: resolved.stats.retakeCredits, total: totalReq, pct }))}</span>`
+              );
+            } else {
+              healthItems.push(
+                `<span class="gpa-health-pill">${escapeHtml(i18n.t("gpaHealthRetake", { credits: resolved.stats.retakeCredits }))}</span>`
+              );
+            }
+          }
+          if (resolved.stats.improvedCount > 0) {
+            healthItems.push(
+              `<span class="gpa-health-pill is-ok">${escapeHtml(i18n.t("gpaHealthImproved", { count: resolved.stats.improvedCount }))}</span>`
+            );
+          }
+          const healthStrip = healthItems.length
+            ? `<div class="gpa-health-strip">${healthItems.join("")}</div>`
+            : "";
+
           const displayCurrentGpa4 =
             currentGpa != null
               ? `<b>${currentGpa.toFixed(2)}</b>`
@@ -1240,6 +1764,7 @@ async function render(isoDate, options = {}) {
                 ${rank ? `<tr><td>${i18n.t("gpaSummaryRank")}</td><td>${escapeHtml(formatRank(rank, i18n.getLang()))}</td><td><b>${escapeHtml(formatRank(projectedRank, i18n.getLang()))}</b></td><td>${deltaRankHtml}</td></tr>` : ""}
               </tbody>
             </table>
+            ${healthStrip}
             <div class="gpa-summary-footer">
               <div class="gpa-plan-msg">${planMsg}</div>
               <div class="gpa-summary-actions">
@@ -1369,9 +1894,15 @@ async function render(isoDate, options = {}) {
                     : s.letter
                       ? `<span class="grade-pill ${getGradeClass(s.letter)}">${escapeHtml(s.letter)}</span>`
                       : `<i data-lucide="minus" class="icon-inline"></i>`;
+                  const statusBadge = getResolutionBadge(s, false);
 
                   return `<tr>
-                <td class="gpa-col-name">${escapeHtml(s.subjectName)}</td>
+                <td class="gpa-col-name">
+                  <div class="gpa-name-cell">
+                    <button type="button" class="gpa-course-link" data-course-key="${escapeHtml(key)}" title="${escapeHtml(i18n.t("gpaDetailViewHint"))}">${escapeHtml(s.subjectName)}</button>
+                    ${statusBadge}
+                  </div>
+                </td>
                 <td class="gpa-col-tc gpa-cell-center">${escapeHtml(s.credits ?? "-")}</td>
                 <td class="gpa-col-letter gpa-cell-center">${letterCell}</td>
                 <td class="gpa-col-score gpa-cell-center">${input}</td>
@@ -1431,6 +1962,52 @@ async function render(isoDate, options = {}) {
               if (newPanel) newPanel.scrollTop = savedScrollTop;
             });
           }
+
+          body.querySelectorAll(".gpa-course-link").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const key = btn.dataset.courseKey;
+              const record = resolved.byKey.get(key);
+              if (!record) return;
+              const panelNow = body.querySelector(".gpa-panel");
+              const detailScrollTop = panelNow ? panelNow.scrollTop : 0;
+              gpaViewController?.abort();
+              const detailController = new AbortController();
+              gpaViewController = detailController;
+              body.innerHTML = `<div class="gpa-panel">${buildCourseDetailHtml(record)}</div>`;
+              const detailPanel = body.querySelector(".gpa-panel");
+              if (detailPanel) detailPanel.scrollTop = 0;
+              if (window.lucide) window.lucide.createIcons();
+              bindCourseCalculator(body);
+              const backToGpa = async () => {
+                await renderView(
+                  data,
+                  selectedTarget,
+                  overrides,
+                  customSelectedKeys,
+                  customGradeOverrides
+                );
+                const restored = body.querySelector(".gpa-panel");
+                if (restored && detailScrollTop > 0) {
+                  restored.scrollTop = detailScrollTop;
+                }
+              };
+              document
+                .getElementById("gpa-detail-back")
+                ?.addEventListener("click", backToGpa);
+              document.addEventListener(
+                "keydown",
+                (e) => {
+                  if (e.key === "Escape") {
+                    const aiPanel = document.getElementById("ai-chat");
+                    if (aiPanel && !aiPanel.hidden) return;
+                    e.preventDefault();
+                    backToGpa();
+                  }
+                },
+                { signal: detailController.signal }
+              );
+            });
+          });
 
           document
             .getElementById("gpa-reset")
@@ -1610,14 +2187,14 @@ async function render(isoDate, options = {}) {
               const nextGradeOverrides = { ...currentGradeOverrides };
               let nextKeys = [...currentKeys];
 
-              const subject = data.subjects.find((s) => courseKeyOf(s) === key);
-              const isPendingSubj =
-                subject?.isPending ||
-                (!subject?.letter &&
-                  subject?.gradePoint === null &&
-                  subject?.finalScore === null);
+              const subject = resolved.byKey.get(key);
+              const isPendingSubj = Boolean(subject?.isPending);
               const currentPoint = subject
-                ? (numberOf(subject.gradePoint ?? subject.point) ?? 0)
+                ? (numberOf(
+                    subject.bestGraded?.gradePoint ??
+                      subject.gradePoint ??
+                      subject.point
+                  ) ?? 0)
                 : 0;
 
               if (value === "") {
