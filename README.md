@@ -1,156 +1,143 @@
 <div align="center">
-  <img src="app/assets/uneti.webp" alt="UNETI Schedule Widget" width="64" />
-  <h1>Widget Lịch học UNETI</h1>
-  <p>Ứng dụng desktop cho sinh viên UNETI: xem lịch học/thi nhanh trên Windows, theo dõi bảng điểm &amp; tính GPA chi tiết, tích hợp Trợ lý học tập AI hỏi đáp lịch, điểm và quy chế QĐ 832.</p>
 
-  <p>
-    <img src="https://img.shields.io/github/package-json/v/hoaug-tran/uneti-schedule-app?label=Phi%C3%AAn%20b%E1%BA%A3n&style=for-the-badge&color=16a34a" alt="Phiên bản" />
-    <img src="https://img.shields.io/badge/N%E1%BB%81n%20t%E1%BA%A3ng-Windows%2010%2F11-2563eb?style=for-the-badge" alt="Nền tảng" />
-    <img src="https://img.shields.io/badge/Ng%C3%B4n%20ng%E1%BB%AF-Ti%E1%BA%BFng%20Vi%E1%BB%87t%20%7C%20English-7c3aed?style=for-the-badge" alt="Ngôn ngữ" />
-  </p>
+# Widget Lịch học UNETI
 
-  <p>
-    <a href="#tính-năng">Tính năng</a> |
-    <a href="#giao-diện">Giao diện</a> |
-    <a href="#cài-đặt">Cài đặt</a> |
-    <a href="#hướng-dẫn-nhanh">Hướng dẫn</a> |
-    <a href="#faq--xử-lý-sự-cố">FAQ &amp; Lỗi</a> |
-    <a href="README.en.md">English</a>
-  </p>
+Xem lịch học, lịch thi, bảng điểm và GPA ngay trên Windows, kèm trợ lý AI để hỏi nhanh chuyện học vụ.
+
+![Phiên bản](https://img.shields.io/github/package-json/v/hoaug-tran/uneti-schedule-app?label=Phi%C3%AAn%20b%E1%BA%A3n&style=for-the-badge&color=16a34a)
+![Nền tảng](https://img.shields.io/badge/N%E1%BB%81n%20t%E1%BA%A3ng-Windows%2010%2F11-2563eb?style=for-the-badge)
+![Ngôn ngữ](https://img.shields.io/badge/Ng%C3%B4n%20ng%E1%BB%AF-JavaScript-f7df1e?style=for-the-badge&logo=javascript&logoColor=black)
+![Electron](https://img.shields.io/badge/Electron-44.x-47848f?style=for-the-badge&logo=electron&logoColor=white)
+![Giấy phép](https://img.shields.io/badge/Gi%E1%BA%A5y%20ph%C3%A9p-MIT-22c55e?style=for-the-badge)
+
+[Tính năng](#tính-năng) | [Giao diện](#giao-diện) | [Cài đặt](#cài-đặt) | [Hướng dẫn](#hướng-dẫn-sử-dụng) | [Trợ lý AI](#trợ-lý-học-tập-ai) | [FAQ](#faq-và-xử-lý-sự-cố) | [English](README.en.md)
+
 </div>
 
 > [!CAUTION]
 > **TỪ CHỐI TRÁCH NHIỆM**
 >
-> Dự án mã nguồn mở độc lập, **KHÔNG** trực thuộc, không được ủy quyền hay liên kết với **Trường Đại học Kinh tế - Kỹ thuật Công nghiệp (UNETI)**.
+> Đây là dự án mã nguồn mở độc lập, **KHÔNG** trực thuộc, không được ủy quyền hay liên kết với **Trường Đại học Kinh tế - Kỹ thuật Công nghiệp (UNETI)**.
 >
-> Ứng dụng truy cập cổng sinh viên bằng chính phiên đăng nhập của người dùng để tải dữ liệu lịch và điểm. Người dùng tự chịu trách nhiệm khi sử dụng; tác giả không chịu trách nhiệm nếu xảy ra sai lệch hiển thị, lỡ lịch học/thi hay vấn đề phát sinh khác.
-
----
+> Ứng dụng truy cập cổng sinh viên bằng chính phiên đăng nhập của bạn để tải lịch và điểm. Bạn tự chịu trách nhiệm khi sử dụng. Tác giả không chịu trách nhiệm nếu hiển thị sai lệch, lỡ lịch học/thi hay phát sinh vấn đề khác.
 
 ## Giới thiệu
 
-Widget này mình viết để xem lịch học và theo dõi kết quả học tập ở UNETI cho gọn. Thay vì lần nào cũng phải mở trình duyệt, đăng nhập cổng sinh viên rồi bấm qua nhiều tab - nhiều lúc trang trường còn chậm hoặc không vào được - thì giờ chỉ cần bấm vào icon dưới khay hệ thống là xem được ngay.
+Mình viết widget này vì mỗi lần muốn xem lịch học là phải mở trình duyệt, đăng nhập cổng sinh viên rồi bấm qua mấy tab. Có hôm trang của trường còn chậm hoặc không vào được. Giờ chỉ cần bấm vào icon dưới khay hệ thống là có lịch ngay, mất mạng vẫn xem được bản đã lưu.
 
-Ngoài lịch học/thi và xem offline, bản hiện tại tích hợp thêm **bảng điểm chi tiết từng môn** (tự tách công thức `40/60` cho môn lý thuyết/kết hợp và trung bình cộng cho môn thực hành) cùng **Trợ lý học tập AI** ngay trong widget. Bạn có thể hỏi trực tiếp AI xem mai học gì, kiểm tra điểm rèn luyện, đối chiếu tín chỉ còn thiếu theo đúng ngành và khóa của mình, mô phỏng nâng điểm nhiều môn cùng lúc xem GPA tăng lên bao nhiêu, hoặc tra nhanh quy chế đào tạo UNETI (QĐ 832) có trích dẫn điều khoản và số trang.
+Sau đó mình thêm dần bảng điểm, tính GPA, mô phỏng điểm để biết cần cải thiện môn nào. Bản hiện tại có thêm **Trợ lý học tập AI** ngay trong widget: hỏi "mai học gì", "ngành mình còn thiếu bao nhiêu tín", "nâng hai môn này lên B+ thì GPA được bao nhiêu" là có câu trả lời dựa trên dữ liệu của chính bạn.
 
 ## Tính năng
 
-| Nhóm | Chi tiết |
+| | |
 | --- | --- |
-| **Lịch học & Lịch thi** | Xem theo tuần, nhắc lịch theo giờ Việt Nam, tự làm mới tuần hiện tại mỗi 1 giờ và tuần sau mỗi 6 giờ, xem offline từ dữ liệu đã lưu (tối đa 30 ngày). |
-| **Bảng điểm & GPA** | Tự tính GPA hệ 4 và hệ 10 theo kỳ và tích lũy; gộp môn học lại/cải thiện theo điểm cao nhất (Điều 11 QĐ 832); tách môn không tính GPA (GDTC, GDQP...); theo dõi tín chỉ nợ và tỷ lệ học lại theo Điều 25. |
-| **Chi tiết môn học** | Bấm vào tên môn để xem điểm chuyên cần, hệ số 1, hệ số 2, thực hành, điểm thi, lịch sử các lần học trước và tính điểm thi/bài thực hành tối thiểu cần đạt cho từng mốc `D`, `C`, `B`, `B+`, `A`. |
-| **Lập kế hoạch GPA** | Chọn mục tiêu (**Xuất sắc ≥ 3.60**, **Giỏi ≥ 3.20**, **Khá ≥ 2.50**), gợi ý tự động ít môn nhất cần cải thiện hoặc mô phỏng 2 chiều theo từng môn. |
-| **Trợ lý học tập AI** | Hỏi đáp lịch học, lịch thi, điểm số, điểm rèn luyện, tiến độ chương trình khung theo đúng ngành/khóa, mô phỏng gộp nhiều môn và tra cứu quy chế QĐ 832. Hỗ trợ server mặc định hoặc API riêng (OpenAI-compatible, Gemini, Groq, 9router, Ollama). |
-| **Riêng tư & Giao diện** | Lưu lịch sử chat mã hóa cục bộ theo tài khoản, bật/tắt chia sẻ dữ liệu học vụ cho AI, không lưu mật khẩu; hỗ trợ Dark/Light, Tiếng Việt/English, tự kiểm tra cập nhật mỗi 6 giờ. |
+| **Lịch học, lịch thi** | Xem theo tuần, nhắc lịch theo giờ Việt Nam. Tự làm mới tuần hiện tại mỗi 1 giờ, tuần sau mỗi 6 giờ. Xem offline được tối đa 30 ngày. |
+| **Bảng điểm, GPA** | GPA hệ 4 và hệ 10 theo từng kỳ và tích lũy. Môn học lại, môn cải thiện tự lấy điểm cao nhất. Môn không tính GPA (thể dục, quốc phòng...) được tách riêng. |
+| **Chi tiết môn học** | Bấm vào tên môn để xem từng đầu điểm, các lần học trước và tính thử điểm thi tối thiểu để đạt `D`, `C`, `B`, `B+`, `A`. Môn thực hành tính riêng theo trung bình cộng. |
+| **Kế hoạch GPA** | Chọn mục tiêu Xuất sắc, Giỏi hoặc Khá, app gợi ý số môn ít nhất cần cải thiện. Có thể tự gõ điểm dự kiến để xem GPA đổi theo thời gian thực. |
+| **Trợ lý học tập AI** | Hỏi đáp lịch học, lịch thi, điểm, điểm rèn luyện, tiến độ tín chỉ theo đúng ngành và khóa của bạn, mô phỏng nhiều môn cùng lúc, tra quy chế đào tạo. Dùng server mặc định hoặc API riêng. |
+| **Riêng tư** | Không lưu mật khẩu. Cookie, API key và lịch sử chat được mã hóa theo máy. Có công tắc cho phép hoặc chặn AI đọc dữ liệu học vụ. |
+| **Tiện ích** | Giao diện Dark/Light, tiếng Việt/English, chạy dưới khay hệ thống, tự kiểm tra cập nhật mỗi 6 giờ. |
 
 ## Giao diện
 
 <table>
   <tr>
-    <td align="center" width="50%">
-      <img src="assets/img/regular.png" alt="Lịch học theo tuần" /><br />
-      <sub>Lịch học theo tuần</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="assets/img/exam.png" alt="Lịch thi" /><br />
-      <sub>Lịch thi</sub>
-    </td>
+    <td align="center" width="50%"><img src="assets/img/regular.png" alt="Lịch học theo tuần" /><br /><sub>Lịch học theo tuần</sub></td>
+    <td align="center" width="50%"><img src="assets/img/exam.png" alt="Lịch thi" /><br /><sub>Lịch thi</sub></td>
   </tr>
   <tr>
-    <td align="center" width="50%">
-      <img src="assets/img/gpa.png" alt="Bảng điểm và GPA" /><br />
-      <sub>Bảng điểm và tổng kết GPA</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="assets/img/course-detail.png" alt="Chi tiết điểm môn học" /><br />
-      <sub>Chi tiết điểm thành phần &amp; tính điểm dự kiến</sub>
-    </td>
+    <td align="center" width="50%"><img src="assets/img/gpa.png" alt="Bảng điểm và GPA" /><br /><sub>Bảng điểm và tổng kết GPA</sub></td>
+    <td align="center" width="50%"><img src="assets/img/course-detail.png" alt="Chi tiết điểm môn học" /><br /><sub>Chi tiết điểm môn và tính điểm dự kiến</sub></td>
   </tr>
   <tr>
-    <td align="center" width="50%">
-      <img src="assets/img/aim.png" alt="Mô phỏng GPA" /><br />
-      <sub>Mô phỏng GPA &amp; biến động xếp loại</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="assets/img/suggest.png" alt="Gợi ý môn cải thiện" /><br />
-      <sub>Gợi ý môn cần cải thiện để đạt mục tiêu</sub>
-    </td>
+    <td align="center" width="50%"><img src="assets/img/aim.png" alt="Mô phỏng GPA" /><br /><sub>Mô phỏng GPA và biến động xếp loại</sub></td>
+    <td align="center" width="50%"><img src="assets/img/suggest.png" alt="Gợi ý môn cải thiện" /><br /><sub>Gợi ý môn cần cải thiện</sub></td>
   </tr>
   <tr>
-    <td align="center" width="50%">
-      <img src="assets/img/ai-assistant.png" alt="Trợ lý học tập AI" /><br />
-      <sub>Trợ lý học tập AI &amp; lịch sử đoạn chat</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="assets/img/ai-settings.png" alt="Cài đặt AI" /><br />
-      <sub>Cài đặt kết nối AI &amp; quyền chia sẻ dữ liệu</sub>
-    </td>
+    <td align="center" width="50%"><img src="assets/img/ai-assistant.png" alt="Trợ lý học tập AI" /><br /><sub>Trợ lý AI và lịch sử đoạn chat</sub></td>
+    <td align="center" width="50%"><img src="assets/img/ai-settings.png" alt="Cài đặt AI" /><br /><sub>Cài đặt kết nối AI</sub></td>
   </tr>
 </table>
 
 ## Cài đặt
 
-Yêu cầu **Windows 10/11 (64-bit)** và kết nối mạng cho lần đăng nhập đầu tiên.
+Cần **Windows 10/11 (64-bit)** và có mạng ở lần đăng nhập đầu tiên.
 
-1. Tải file `.exe` mới nhất tại [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases).
+1. Tải file `.exe` mới nhất ở [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases).
 2. Chạy bộ cài rồi mở ứng dụng.
-3. Đăng nhập trực tiếp bằng tài khoản sinh viên UNETI để tải lịch và bảng điểm.
+3. Đăng nhập bằng tài khoản sinh viên UNETI.
 
 > [!NOTE]
 > Bộ cài chưa có chữ ký số nên Windows có thể báo "Unknown Publisher". Chỉ tải từ trang Releases của repo này và kiểm tra đúng phiên bản trước khi cài.
 
-## Hướng dẫn nhanh
+## Hướng dẫn sử dụng
 
-### 1. Lịch học & Khay hệ thống
-- Sau khi đăng nhập, lịch tuần hiện tại tự hiển thị. Dùng **Trước** / **Sau** để chuyển tuần, bấm **Làm mới** trước ngày thi hoặc đợt đăng ký học phần để đảm bảo dữ liệu mới nhất.
-- Chuột phải vào icon ở khay hệ thống để: bật/tắt **Khởi động cùng Windows**, **Xoá dữ liệu lịch**, **Đăng xuất** (xóa sạch cookie, lịch, bảng điểm và lịch sử chat), **Xem nhật ký**, **Tự động kiểm tra cập nhật** hoặc **Thoát**.
+**Lịch học.** Đăng nhập xong lịch tuần hiện tại tự hiện ra. Dùng **Trước** / **Sau** để đổi tuần, bấm **Làm mới** trước ngày thi hoặc đợt đăng ký học phần cho chắc.
 
-### 2. Bảng điểm, Chi tiết môn & Kế hoạch GPA
-- Mở tab **GPA** để xem điểm tích lũy, điểm học kỳ và danh sách môn đang chờ điểm. Môn học lại/cải thiện tự gộp theo điểm cao nhất.
-- Bấm vào tên môn bất kỳ để xem toàn bộ đầu điểm thành phần, lịch sử các lần học trước và tính điểm dự kiến theo đúng công thức môn đó (`0.4 × Quá trình + 0.6 × Thi` cho môn lý thuyết/kết hợp; trung bình cộng hệ số 1 cho môn thực hành).
-- Chọn mục tiêu xếp loại rồi bấm **Gợi ý tự động**, hoặc tự nhập điểm dự kiến / chọn điểm chữ cho từng môn để xem biến động GPA theo thời gian thực.
+**Bảng điểm và kế hoạch GPA.**
 
-### 3. Trợ lý học tập AI
-- Bấm biểu tượng chat cạnh nút **GPA** để mở Trợ lý. Bạn có thể hỏi tự nhiên như: *"Ngày mai tôi học gì?"*, *"Ngành tôi tổng bao nhiêu tín chỉ, còn thiếu những môn nào?"*, *"Cải thiện môn X và môn Y lên B+ thì GPA được bao nhiêu?"*, *"Học lại thể dục có tính hạ bậc bằng không?"*, *"Điểm rèn luyện kỳ trước của tôi bao nhiêu?"*.
-- Bấm biểu tượng cài đặt để chuyển giữa **Server mặc định** và **API riêng** (OpenAI, Gemini, Groq, 9router hoặc Ollama chạy cục bộ), bấm **Kiểm tra kết nối** để xem trạng thái và ping (`ms`) ngay trên cùng dòng.
-- Công tắc **Cho phép AI đọc dữ liệu học vụ** cho phép bạn kiểm soát quyền gửi lịch/điểm; tắt đi thì AI chỉ tra cứu quy chế cục bộ. Mật khẩu, cookie và thông tin định danh cá nhân (họ tên, mã sinh viên, CCCD, SĐT, email...) không bao giờ được gửi đi.
+1. Bấm nút **GPA** trên thanh công cụ để xem điểm tích lũy, điểm từng kỳ và các môn đang chờ điểm.
+2. Bấm vào tên một môn để xem chi tiết. Ở dưới có máy tính điểm: môn lý thuyết hoặc kết hợp tính `0.4 × Quá trình + 0.6 × Thi`, môn thực hành tính trung bình cộng các đầu điểm.
+3. Chọn mục tiêu (**Xuất sắc ≥ 3.60**, **Giỏi ≥ 3.20**, **Khá ≥ 2.50**) rồi bấm **Gợi ý tự động**, hoặc tự chọn điểm chữ / gõ điểm hệ 10 cho từng môn. Bấm **Xóa điểm dự kiến** để quay về điểm thật.
+
+**Menu khay hệ thống.** Chuột phải vào icon để bật **Khởi động cùng Windows**, **Xóa dữ liệu lịch**, **Đăng xuất** (xóa sạch cookie, lịch, bảng điểm và lịch sử chat), **Xem nhật ký**, bật/tắt tự cập nhật hoặc **Thoát**.
+
+## Trợ lý học tập AI
+
+Bấm biểu tượng chat cạnh nút **GPA** để mở. Hỏi bằng tiếng Việt thường, có dấu hay không dấu đều được.
+
+| Bạn hỏi | Trợ lý làm gì |
+| --- | --- |
+| "Ngày mai tôi học gì?" | Đọc lịch đã lưu và liệt kê buổi học, phòng, tiết |
+| "Ngành tôi còn thiếu bao nhiêu tín chỉ?" | Đối chiếu tín chỉ đã tích lũy với chương trình khung đúng ngành, khóa của bạn |
+| "Cải thiện môn X và môn Y lên B+ thì GPA bao nhiêu?" | Mô phỏng gộp nhiều môn bằng công thức cố định, không để AI tự đoán số |
+| "Điểm rèn luyện kỳ trước của tôi?" | Lấy từ tổng kết học kỳ |
+| "Học lại thể dục có bị hạ bằng không?" | Tra quy chế đào tạo, trích điều khoản và số trang |
+
+- **Kết nối:** dùng server mặc định hoặc nhập **API riêng** (OpenAI, Gemini, Groq, 9router, Ollama chạy trên máy). Nút **Kiểm tra kết nối** hiện trạng thái và ping (ms) ngay cạnh nút.
+- **Lịch sử:** các đoạn chat lưu trên máy, mã hóa theo tài khoản, tự xóa khi đăng xuất hoặc đổi tài khoản.
+- **Số liệu:** mọi con số GPA, điểm, tín chỉ do công cụ tính ra rồi mới được đưa vào câu trả lời, câu nào lệch dữ liệu sẽ bị chặn.
+
+| AI nhận được | AI không bao giờ nhận |
+| --- | --- |
+| Câu hỏi của bạn | Mật khẩu, cookie đăng nhập |
+| Phần lịch, điểm cần cho câu hỏi (khi bạn bật chia sẻ) | Mã sinh viên, họ tên, CCCD, số điện thoại, email, địa chỉ |
+| Khóa, ngành, chuyên ngành, hệ đào tạo | Dữ liệu khi bạn tắt công tắc chia sẻ |
 
 > [!TIP]
-> Server AI mặc định dùng GPU chia sẻ theo hàng đợi nên có thể chậm khi đông người dùng. Nếu cần phản hồi 1-3 giây, bạn chuyển sang **API riêng** trong Cài đặt AI.
+> Server mặc định chạy trên GPU dùng chung và xử lý theo hàng đợi nên có lúc chậm. Muốn trả lời trong 1-3 giây thì chuyển sang API riêng trong Cài đặt AI.
 
-## FAQ & Xử lý sự cố
+## FAQ và xử lý sự cố
 
 <details>
-<summary><strong>Câu hỏi thường gặp (FAQ)</strong></summary>
+<summary><strong>Câu hỏi thường gặp</strong></summary>
 
-- **Ứng dụng có miễn phí không?** Có, miễn phí và mã nguồn mở theo giấy phép MIT.
-- **Có lưu mật khẩu không?** Không. Chỉ lưu cookie phiên mã hóa bằng Windows Credential Manager / Electron `safeStorage`.
-- **Trợ lý AI có gửi thông tin cá nhân không?** Không. Chỉ gửi câu hỏi và phần dữ liệu lịch/điểm cần thiết khi bạn bật chia sẻ; không gửi mật khẩu, cookie, mã sinh viên hay thông tin định danh cá nhân.
-- **Tại sao thỉnh thoảng phải đăng nhập lại?** Cookie phiên cổng UNETI có thời hạn; hết hạn thì đăng nhập lại để tiếp tục đồng bộ.
-- **Có dùng offline được không?** Có. Lịch đã lưu dùng được tối đa 30 ngày (quá 6 giờ sẽ có cảnh báo để bạn nhớ làm mới).
-- **Dữ liệu lưu ở đâu?** `%APPDATA%/uneti-schedule-widget/`. Cookie, API key và lịch sử chat đều được mã hóa bằng cơ chế của hệ điều hành.
+- **Có miễn phí không?** Có, mã nguồn mở theo giấy phép MIT.
+- **Có lưu mật khẩu không?** Không. Chỉ lưu cookie phiên đã mã hóa bằng Windows Credential Manager hoặc `safeStorage`.
+- **Sao thỉnh thoảng phải đăng nhập lại?** Cookie của cổng UNETI có thời hạn, hết hạn thì đăng nhập lại.
+- **Dùng offline được không?** Được. Lịch đã lưu dùng được tối đa 30 ngày, quá 6 giờ sẽ có cảnh báo để bạn nhớ làm mới.
+- **Dữ liệu lưu ở đâu?** `%APPDATA%/uneti-schedule-widget/`.
 
 </details>
 
 <details>
-<summary><strong>Xử lý sự cố thường gặp</strong></summary>
+<summary><strong>Xử lý sự cố</strong></summary>
 
-- **Không mở được cửa sổ đăng nhập**: Kiểm tra mạng, thử vào cổng UNETI trên trình duyệt, tắt hẳn app mở lại hoặc chuột phải tray -> **Đăng xuất** -> thử lại.
-- **Lịch hoặc điểm chưa khớp cổng trường**: Bấm **Làm mới** ở tab tương ứng. Nếu lịch vẫn lệch: chuột phải tray -> **Xoá dữ liệu lịch** -> làm mới lại, hoặc mở **Xem nhật ký** để kiểm tra.
-- **Chuyển tuần bị văng ra màn hình đăng nhập**: Cookie phiên đã hết hạn, chỉ cần đăng nhập lại.
-- **Thông báo "Bạn đang Offline" không tắt**: Chờ 5-10 giây rồi bấm **Làm mới**, hoặc chuột phải tray -> **Thoát** và mở lại.
-- **Không tự cập nhật được**: Tắt hẳn app, tải bản mới nhất từ [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases) rồi cài đè trực tiếp (không cần gỡ bản cũ).
-- **Không tự khởi động cùng Windows**: Chuột phải tray -> tắt **Khởi động cùng Windows**, đợi 2 giây rồi bật lại.
+- **Không mở được cửa sổ đăng nhập:** kiểm tra mạng, thử vào cổng sinh viên trên trình duyệt, tắt hẳn app rồi mở lại, hoặc chuột phải tray → **Đăng xuất** → thử lại.
+- **Lịch hoặc điểm chưa khớp với cổng trường:** bấm **Làm mới** ở tab tương ứng. Lịch vẫn lệch thì chuột phải tray → **Xóa dữ liệu lịch** → làm mới lại, hoặc mở **Xem nhật ký** để xem lỗi.
+- **Đổi tuần bị văng ra đăng nhập:** cookie hết hạn, đăng nhập lại là xong.
+- **Báo "Bạn đang Offline" mãi không tắt:** đợi 5-10 giây rồi bấm **Làm mới**, hoặc chuột phải tray → **Thoát** và mở lại.
+- **Không tự cập nhật được:** thoát hẳn app, tải bản mới ở [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases) rồi cài đè lên bản cũ.
+- **Không tự chạy cùng Windows:** chuột phải tray → tắt **Khởi động cùng Windows**, đợi 2 giây rồi bật lại.
 
-Nếu vẫn gặp lỗi, bạn có thể mở [issue](https://github.com/hoaug-tran/uneti-schedule-app/issues) trên GitHub hoặc gửi email cho mình.
+Vẫn lỗi thì mở [issue](https://github.com/hoaug-tran/uneti-schedule-app/issues) hoặc gửi email cho mình.
 
 </details>
 
 ## Phát triển
 
-Stack: Electron 44.x, JavaScript (ES Modules), JSON local store, Keytar + Electron `safeStorage`, Lucide Icons, Vanilla CSS.
+Electron 44.x, JavaScript (ES Modules), JSON để lưu dữ liệu cục bộ, Keytar và `safeStorage` để mã hóa, Lucide Icons, CSS thuần.
 
 ```bash
 git clone https://github.com/hoaug-tran/uneti-schedule-app.git
@@ -159,7 +146,7 @@ npm ci
 npm run dev
 ```
 
-Kiểm tra & build bộ cài (output tại `dist/`):
+Kiểm tra và build bộ cài (kết quả nằm trong `dist/`):
 
 ```bash
 npm run check
@@ -167,14 +154,16 @@ npm test
 npm run build -- --publish never
 ```
 
-Tài liệu khác: [CHANGELOG.md](CHANGELOG.md) | [Kiến trúc Trợ lý AI](docs/ai/ARCHITECTURE.md) | [Test máy chủ cập nhật cục bộ](docs/TEST_UPDATE_SERVER.md).
+Tài liệu thêm: [CHANGELOG](CHANGELOG.md) | [Kiến trúc Trợ lý AI](docs/ai/ARCHITECTURE.md) | [Thử máy chủ cập nhật cục bộ](docs/TEST_UPDATE_SERVER.md)
 
-## Giấy phép & Liên hệ
+## Giấy phép và liên hệ
 
 Phát hành theo [MIT License](LICENSE).
 
-**Trần Kính Hoàng (hoaug)** - GitHub: [@hoaug-tran](https://github.com/hoaug-tran) | Facebook: [hoaugtr](https://facebook.com/hoaugtr) | Email: hi@trkhoang.com
+**Trần Kính Hoàng (hoaug)** | [GitHub](https://github.com/hoaug-tran) | [Facebook](https://facebook.com/hoaugtr) | hi@trkhoang.com
 
----
+<div align="center">
 
-Made with ❤️ by Trần Kính Hoàng - Sinh viên Trường Đại học Kinh tế - Kỹ thuật Công nghiệp (UNETI).
+Made with ❤️ by Trần Kính Hoàng, Sinh viên / Nhân viên Trường Đại học Kinh tế - Kỹ thuật Công nghiệp (UNETI)
+
+</div>
