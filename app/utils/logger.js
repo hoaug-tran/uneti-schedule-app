@@ -15,11 +15,15 @@ const MAX_LOG_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 
 const SENSITIVE_KEY_REGEX =
-  /(password|passwd|pwd|access_?token|refresh_?token|token|cookies?|secret|student_?id|ma_?sinh_?vien|masv|credential|authorization)/i;
+  /(password|passwd|pwd|api_?key|access_?token|refresh_?token|token|cookies?|secret|student_?id|ma_?sinh_?vien|masv|credential|authorization)/i;
 
 function redactSensitiveText(text) {
   if (typeof text !== "string") return text;
   return text
+    .replace(
+      /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
+      "[REDACTED_KEY]"
+    )
     .replace(
       /(["']authorization["']\s*:\s*["'])[^"']*(["'])/gi,
       "$1[REDACTED]$2"
@@ -41,9 +45,13 @@ function redactSensitiveText(text) {
       /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*\b/g,
       "[REDACTED_JWT]"
     )
+    .replace(
+      /\b(?:sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,})\b/g,
+      "[REDACTED_KEY]"
+    )
     .replace(/(Bearer\s+)(?!\[REDACTED\])[^\s;\[\]]+/gi, "$1[REDACTED]")
     .replace(
-      /(["']?(?:password|passwd|pwd|token|access_token|refresh_token|cookie|cookies|studentId|student_id|maSinhVien|masv|secret|session)["']?\s*[:=]\s*["']?)(?!\[REDACTED(?:_JWT)?\])[^"',;\s}\[\]]+(["']?)/gi,
+      /(["']?(?:password|passwd|pwd|api_?key|token|access_token|refresh_token|cookie|cookies|studentId|student_id|maSinhVien|masv|secret|session)["']?\s*[:=]\s*["']?)(?!\[REDACTED(?:_JWT|_KEY)?\])[^"',;\s}\[\]]+(["']?)/gi,
       "$1[REDACTED]$2"
     );
 }
