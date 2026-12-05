@@ -110,51 +110,105 @@ Click the chat icon next to **GPA**. Questions in plain Vietnamese work, with or
 
 ## FAQ and Troubleshooting
 
-<details>
-<summary><strong>FAQ</strong></summary>
+### FAQ
 
-- **Is it free?** Yes, open-source under the MIT License.
-- **Does it store my password?** No. Only an encrypted session cookie, via Windows Credential Manager or `safeStorage`.
-- **Why do I sign in again sometimes?** UNETI cookies expire. Sign in again when that happens.
-- **Does it work offline?** Yes. Saved schedules work for up to 30 days, with a warning after 6 hours.
-- **Where is data stored?** `%APPDATA%/uneti-schedule-widget/`.
+**Is it free?**
+Yes, open-source under the MIT License.
 
-</details>
+**Does it store my password?**
+No. Only an encrypted session cookie, via Windows Credential Manager or `safeStorage`.
 
-<details>
-<summary><strong>Troubleshooting</strong></summary>
+**Why do I sign in again sometimes?**
+UNETI cookies expire. Sign in again when that happens.
 
-- **Login window does not open:** check your connection, try the student portal in a browser, restart the app, or right-click tray → **Logout** → try again.
-- **Schedule or grades do not match the portal:** click **Refresh** in that tab. If the schedule is still off, right-click tray → **Clear Schedule Data** → refresh, or open **View Logs**.
-- **Changing weeks sends you to login:** the cookie expired, sign in again.
-- **"You are Offline" will not go away:** wait 5-10 seconds and click **Refresh**, or right-click tray → **Exit** and reopen.
-- **Auto-update fails:** exit the app, download the latest installer from [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases) and install over the old version.
-- **Does not start with Windows:** right-click tray → turn off **Start with Windows**, wait 2 seconds, turn it on again.
+**Does it work offline?**
+Yes. Saved schedules work for up to 30 days, with a warning after 6 hours.
+
+**Where is data stored?**
+In `%APPDATA%/uneti-schedule-widget/`.
+
+### Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| Login window does not open | Check your connection, try the student portal in a browser, restart the app. Still failing: right-click tray, choose **Logout**, try again. |
+| Schedule or grades do not match the portal | Click **Refresh** in that tab. Schedule still off: right-click tray, choose **Clear Schedule Data** and refresh, or open **View Logs**. |
+| Changing weeks sends you to login | The cookie expired, sign in again. |
+| "You are Offline" will not go away | Wait 5-10 seconds and click **Refresh**. Otherwise right-click tray, choose **Exit** and reopen. |
+| Auto-update fails | Exit the app, download the latest installer from [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases) and install over the old version. |
+| Does not start with Windows | Right-click tray, turn off **Start with Windows**, wait 2 seconds, turn it on again. |
+| AI is slow or shows a connection error | Open settings in the assistant and use **Test connection** to see ping. If the default server is busy, switch to a Custom API. |
 
 Still stuck? Open an [issue](https://github.com/hoaug-tran/uneti-schedule-app/issues) or email me.
 
-</details>
-
 ## Development
 
-Electron 44.x, JavaScript (ES Modules), JSON local storage, Keytar and `safeStorage` for encryption, Lucide Icons, plain CSS.
+### Requirements
+
+- Windows 10/11 (64-bit)
+- Node.js 22.12 or newer
+- pnpm (recommended) or npm. The repo ships both `pnpm-lock.yaml` and `package-lock.json`, CI uses npm.
+
+### Run from source
 
 ```bash
 git clone https://github.com/hoaug-tran/uneti-schedule-app.git
 cd uneti-schedule-app
-npm ci
-npm run dev
+pnpm install
+pnpm dev
 ```
 
-Check and build the installer (output in `dist/`):
+With npm, use `npm ci` and `npm run dev` instead.
+
+### Commands
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Run the app in development mode |
+| `pnpm check` | Syntax-check all source files |
+| `pnpm test` | Run all unit tests (Node test runner) |
+| `pnpm build --publish never` | Build the NSIS installer into `dist/`, generate release notes from CHANGELOG and verify the installer afterwards |
+| `pnpm update-server` | Start a local update server at `http://localhost:8080` |
+| `pnpm release:notes` | Extract the current version's CHANGELOG section into `dist/release-notes.md` |
+
+Electron UI plus AI flow check (offline, uses mock data):
 
 ```bash
-npm run check
-npm test
-npm run build -- --publish never
+pnpm exec electron scripts/ai-ui-smoke.cjs
 ```
 
-More docs (Vietnamese): [CHANGELOG](CHANGELOG.md) | [AI Assistant architecture](docs/ai/ARCHITECTURE.md) | [Local update server testing](docs/TEST_UPDATE_SERVER.md)
+### Project layout
+
+```text
+app/        Renderer UI, GPA logic, UNETI portal fetchers, regulation knowledge
+main/       Electron main process, IPC, security, updater, all AI code
+scripts/    AI gateway, syntax check, release notes, build verification, smoke tests
+test/       Unit and regression tests
+training/   Dataset and Modelfile for the Ollama model
+docs/       Technical docs
+assets/     README images
+```
+
+### Running your own AI gateway
+
+The default AI server runs `scripts/ai-gateway.js` in front of Ollama and only allows the 10 read-only tools. To host your own:
+
+```bash
+ollama pull qwen3:8b
+node scripts/ai-gateway.js
+```
+
+Main environment variables: `UNETI_AI_PORT`, `UNETI_AI_MODEL`, `UNETI_AI_EMBED_MODEL`, `UNETI_AI_GATEWAY_TOKEN`, `OLLAMA_URL`. Then open AI Settings in the app, choose **Custom API** and enter the gateway address. Details are in [AI Assistant architecture](docs/ai/ARCHITECTURE.md).
+
+### Tech stack
+
+Electron 44.x, JavaScript (ES Modules), JSON local storage, Keytar and `safeStorage` for encryption, Lucide Icons, plain CSS.
+
+### More docs
+
+- [CHANGELOG](CHANGELOG.md)
+- [AI Assistant architecture](docs/ai/ARCHITECTURE.md) (Vietnamese)
+- [Local update server testing](docs/TEST_UPDATE_SERVER.md) (Vietnamese)
 
 ## License and Contact
 

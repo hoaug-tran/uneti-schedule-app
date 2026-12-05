@@ -110,51 +110,105 @@ Bấm biểu tượng chat cạnh nút **GPA** để mở. Hỏi bằng tiếng 
 
 ## FAQ và xử lý sự cố
 
-<details>
-<summary><strong>Câu hỏi thường gặp</strong></summary>
+### Câu hỏi thường gặp
 
-- **Có miễn phí không?** Có, mã nguồn mở theo giấy phép MIT.
-- **Có lưu mật khẩu không?** Không. Chỉ lưu cookie phiên đã mã hóa bằng Windows Credential Manager hoặc `safeStorage`.
-- **Sao thỉnh thoảng phải đăng nhập lại?** Cookie của cổng UNETI có thời hạn, hết hạn thì đăng nhập lại.
-- **Dùng offline được không?** Được. Lịch đã lưu dùng được tối đa 30 ngày, quá 6 giờ sẽ có cảnh báo để bạn nhớ làm mới.
-- **Dữ liệu lưu ở đâu?** `%APPDATA%/uneti-schedule-widget/`.
+**Có miễn phí không?**
+Có, mã nguồn mở theo giấy phép MIT.
 
-</details>
+**Có lưu mật khẩu không?**
+Không. Chỉ lưu cookie phiên đã mã hóa bằng Windows Credential Manager hoặc `safeStorage`.
 
-<details>
-<summary><strong>Xử lý sự cố</strong></summary>
+**Sao thỉnh thoảng phải đăng nhập lại?**
+Cookie của cổng UNETI có thời hạn, hết hạn thì đăng nhập lại.
 
-- **Không mở được cửa sổ đăng nhập:** kiểm tra mạng, thử vào cổng sinh viên trên trình duyệt, tắt hẳn app rồi mở lại, hoặc chuột phải tray → **Đăng xuất** → thử lại.
-- **Lịch hoặc điểm chưa khớp với cổng trường:** bấm **Làm mới** ở tab tương ứng. Lịch vẫn lệch thì chuột phải tray → **Xóa dữ liệu lịch** → làm mới lại, hoặc mở **Xem nhật ký** để xem lỗi.
-- **Đổi tuần bị văng ra đăng nhập:** cookie hết hạn, đăng nhập lại là xong.
-- **Báo "Bạn đang Offline" mãi không tắt:** đợi 5-10 giây rồi bấm **Làm mới**, hoặc chuột phải tray → **Thoát** và mở lại.
-- **Không tự cập nhật được:** thoát hẳn app, tải bản mới ở [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases) rồi cài đè lên bản cũ.
-- **Không tự chạy cùng Windows:** chuột phải tray → tắt **Khởi động cùng Windows**, đợi 2 giây rồi bật lại.
+**Dùng offline được không?**
+Được. Lịch đã lưu dùng được tối đa 30 ngày, quá 6 giờ sẽ có cảnh báo để bạn nhớ làm mới.
+
+**Dữ liệu lưu ở đâu?**
+Trong `%APPDATA%/uneti-schedule-widget/`.
+
+### Xử lý sự cố
+
+| Hiện tượng | Cách xử lý |
+| --- | --- |
+| Không mở được cửa sổ đăng nhập | Kiểm tra mạng, thử vào cổng sinh viên trên trình duyệt, tắt hẳn app rồi mở lại. Vẫn không được thì chuột phải tray, chọn **Đăng xuất** rồi thử lại. |
+| Lịch hoặc điểm chưa khớp với cổng trường | Bấm **Làm mới** ở tab tương ứng. Lịch vẫn lệch thì chuột phải tray, chọn **Xóa dữ liệu lịch** rồi làm mới lại, hoặc mở **Xem nhật ký** để xem lỗi. |
+| Đổi tuần bị văng ra đăng nhập | Cookie đã hết hạn, đăng nhập lại là xong. |
+| Báo "Bạn đang Offline" mãi không tắt | Đợi 5-10 giây rồi bấm **Làm mới**. Không hết thì chuột phải tray, chọn **Thoát** và mở lại. |
+| Không tự cập nhật được | Thoát hẳn app, tải bản mới ở [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases) rồi cài đè lên bản cũ. |
+| Không tự chạy cùng Windows | Chuột phải tray, tắt **Khởi động cùng Windows**, đợi 2 giây rồi bật lại. |
+| AI trả lời chậm hoặc báo lỗi kết nối | Bấm biểu tượng cài đặt trong Trợ lý, dùng **Kiểm tra kết nối** để xem ping. Server mặc định đông người thì chuyển sang API riêng. |
 
 Vẫn lỗi thì mở [issue](https://github.com/hoaug-tran/uneti-schedule-app/issues) hoặc gửi email cho mình.
 
-</details>
-
 ## Phát triển
 
-Electron 44.x, JavaScript (ES Modules), JSON để lưu dữ liệu cục bộ, Keytar và `safeStorage` để mã hóa, Lucide Icons, CSS thuần.
+### Yêu cầu
+
+- Windows 10/11 (64-bit)
+- Node.js 22.12 trở lên
+- pnpm (khuyến nghị) hoặc npm. Repo có sẵn `pnpm-lock.yaml` và `package-lock.json`, CI dùng npm.
+
+### Chạy từ source
 
 ```bash
 git clone https://github.com/hoaug-tran/uneti-schedule-app.git
 cd uneti-schedule-app
-npm ci
-npm run dev
+pnpm install
+pnpm dev
 ```
 
-Kiểm tra và build bộ cài (kết quả nằm trong `dist/`):
+Dùng npm thì thay bằng `npm ci` và `npm run dev`.
+
+### Các lệnh
+
+| Lệnh | Việc làm |
+| --- | --- |
+| `pnpm dev` | Chạy ứng dụng ở chế độ phát triển |
+| `pnpm check` | Kiểm tra cú pháp toàn bộ source |
+| `pnpm test` | Chạy toàn bộ unit test (Node test runner) |
+| `pnpm build --publish never` | Đóng gói bộ cài NSIS vào `dist/`, tự tạo release notes từ CHANGELOG và kiểm tra lại bộ cài sau build |
+| `pnpm update-server` | Mở máy chủ cập nhật cục bộ ở `http://localhost:8080` |
+| `pnpm release:notes` | Trích mục phiên bản hiện tại trong CHANGELOG ra `dist/release-notes.md` |
+
+Kiểm tra giao diện Electron cùng luồng AI (không cần mạng, dùng dữ liệu giả):
 
 ```bash
-npm run check
-npm test
-npm run build -- --publish never
+pnpm exec electron scripts/ai-ui-smoke.cjs
 ```
 
-Tài liệu thêm: [CHANGELOG](CHANGELOG.md) | [Kiến trúc Trợ lý AI](docs/ai/ARCHITECTURE.md) | [Thử máy chủ cập nhật cục bộ](docs/TEST_UPDATE_SERVER.md)
+### Cấu trúc thư mục
+
+```text
+app/        Giao diện (renderer), logic GPA, lấy dữ liệu từ cổng UNETI, kiến thức quy chế
+main/       Tiến trình chính Electron, IPC, bảo mật, cập nhật, toàn bộ phần AI
+scripts/    Gateway AI, kiểm tra cú pháp, tạo release notes, xác minh bản build, smoke test
+test/       Unit test và test hồi quy
+training/   Dữ liệu và Modelfile cho model chạy trên Ollama
+docs/       Tài liệu kỹ thuật
+assets/     Ảnh dùng trong README
+```
+
+### Chạy AI gateway riêng
+
+Server AI mặc định chạy qua `scripts/ai-gateway.js`, đứng trước Ollama và chỉ cho phép 10 công cụ chỉ đọc. Muốn tự dựng một cái:
+
+```bash
+ollama pull qwen3:8b
+node scripts/ai-gateway.js
+```
+
+Các biến môi trường chính: `UNETI_AI_PORT`, `UNETI_AI_MODEL`, `UNETI_AI_EMBED_MODEL`, `UNETI_AI_GATEWAY_TOKEN`, `OLLAMA_URL`. Sau đó vào Cài đặt AI trong app, chọn **API riêng** và nhập địa chỉ gateway. Chi tiết nằm ở [Kiến trúc Trợ lý AI](docs/ai/ARCHITECTURE.md).
+
+### Công nghệ
+
+Electron 44.x, JavaScript (ES Modules), JSON để lưu dữ liệu cục bộ, Keytar và `safeStorage` để mã hóa, Lucide Icons, CSS thuần.
+
+### Tài liệu thêm
+
+- [CHANGELOG](CHANGELOG.md)
+- [Kiến trúc Trợ lý AI](docs/ai/ARCHITECTURE.md)
+- [Thử máy chủ cập nhật cục bộ](docs/TEST_UPDATE_SERVER.md)
 
 ## Giấy phép và liên hệ
 
