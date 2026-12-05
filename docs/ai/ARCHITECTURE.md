@@ -1,79 +1,101 @@
 # Kiến trúc Trợ lý học tập AI
 
+Tài liệu này mô tả cách Trợ lý học tập xử lý một câu hỏi, các công cụ nó được phép gọi và những lớp bảo vệ dữ liệu của sinh viên. Dành cho người muốn đọc, sửa hoặc mở rộng phần AI.
+
+## Mục lục
+
+1. [Luồng xử lý](#1-luồng-xử-lý)
+2. [Thành phần chính](#2-thành-phần-chính)
+3. [Bộ công cụ chỉ đọc](#3-bộ-công-cụ-chỉ-đọc)
+4. [Dữ liệu gửi cho AI](#4-dữ-liệu-gửi-cho-ai)
+5. [Ràng buộc bảo mật](#5-ràng-buộc-bảo-mật)
+6. [File liên quan](#6-file-liên-quan)
+
 ## 1. Luồng xử lý
 
-Trợ lý học tập chạy theo pipeline 4 bước, tách biệt rõ tầng kiểm soát phạm vi, tầng gọi công cụ đọc dữ liệu học vụ và tầng đối chiếu số liệu:
-
-```
-[Câu hỏi người dùng]
-      |
-      v
-[1. Cổng kiểm tra đầu vào & quyền chia sẻ]
-      |-- validateAiQuestion: chặn chuỗi rỗng/quá dài, chặn mật khẩu & API key
-      |-- shareData = false: không đọc dữ liệu cá nhân, chỉ tra quy chế cục bộ
-      |
-      v
-[2. Phân loại phạm vi & Lập kế hoạch công cụ (main/aiAgent.js)]
-      |-- out_of_scope (code, bài tập, thời tiết, ngoài học vụ) -> chặn ngay (0 lần đọc dữ liệu)
-      |-- greeting                                              -> trả lời ngắn (0 lần đọc dữ liệu)
-      |-- call_tools -> hỗ trợ Native Tool Calling và Structured JSON fallback
-      |
-      v
-[3. 10 công cụ chỉ đọc được allowlist (main/aiTools.js)]
-      |-- Lịch: get_schedule, search_exams
-      |-- Điểm & tiến độ: get_academic_summary, find_courses, get_failed_or_pending_courses,
-      |                   get_curriculum_progress, get_learning_trend
-      |-- Tính toán GPA: simulate_gpa (đơn môn, nhiều môn, toàn kỳ), plan_gpa
-      |-- Quy chế: search_regulations (Hybrid RAG: BM25F + Cosine + Embedding RRF)
-      |
-      v
-[4. Tổng hợp phản hồi, kiểm tra số liệu & làm sạch hiển thị]
-      |-- Gắn <student_snapshot> (chỉ chứa thông tin học vụ không định danh PII)
-      |-- verifyAcademicNumbers (main/aiVerifier.js): kiểm tra GPA/điểm so với dữ kiện gốc
-      |-- Tự sửa 1 lượt nếu phát hiện sai số hoặc lẫn ngôn ngữ; fallback an toàn nếu vẫn lệch
-      |-- cleanAiText & renderFormattedAnswer: lọc ký tự thừa, chuẩn hóa ≥/≤, render DOM thuần
+```mermaid
+flowchart TD
+    Q[Câu hỏi người dùng] --> G[Kiểm tra đầu vào và quyền chia sẻ]
+    G -->|shareData tắt| R[Chỉ tra quy chế cục bộ]
+    G -->|hợp lệ| S[Phân loại phạm vi]
+    S -->|ngoài học vụ| B[Chặn, không đọc dữ liệu]
+    S -->|chào hỏi| H[Trả lời ngắn]
+    S -->|học vụ| P[Lập kế hoạch công cụ]
+    P --> T[Chạy công cụ chỉ đọc]
+    T --> Y[Tổng hợp câu trả lời]
+    Y --> V{Kiểm tra số liệu}
+    V -->|khớp| O[Hiển thị]
+    V -->|lệch| C[Tự sửa 1 lượt]
+    C -->|vẫn lệch| F[Dùng kết quả công cụ làm câu trả lời]
+    C -->|khớp| O
 ```
 
----
+1. **Kiểm tra đầu vào:** `validateAiQuestion` chặn câu rỗng, quá dài, có mật khẩu hoặc API key. Khi công tắc chia sẻ tắt, AI không đọc dữ liệu cá nhân.
+2. **Phân loại phạm vi:** model trả về JSON `study`, `greeting` hoặc `out_of_scope`. Yêu cầu ngoài học vụ (viết code, giải bài tập, thời tiết, ép bỏ quy tắc) bị chặn trước khi chạm vào dữ liệu.
+3. **Lập kế hoạch và gọi công cụ:** model chọn công cụ cần dùng, tối đa 3 bước. Ưu tiên `tool_calls` gốc của OpenAI/Ollama, nếu endpoint không hỗ trợ thì chuyển sang JSON có cấu trúc.
+4. **Tổng hợp và kiểm tra:** câu trả lời được đối chiếu với kết quả công cụ. Số nào không có trong dữ liệu sẽ bị chặn, lệch thì tự sửa một lần, vẫn lệch thì dùng kết quả công cụ.
 
 ## 2. Thành phần chính
 
-### 2.1. Agent & Điều phối (`main/aiAgent.js`, `main/aiAssistant.js`)
-- Dùng Structured JSON (`AI_SCOPE_SCHEMA`, `AI_AGENT_PLAN_SCHEMA`) để phân loại phạm vi và chọn công cụ thay cho regex routing.
-- Các yêu cầu ngoài học vụ (viết code, giải bài tập, thời tiết, prompt injection) bị chặn trước khi đọc cache học vụ.
-- Tương thích nhiều nhà cung cấp (OpenAI-compatible và Ollama): ưu tiên native `tools` / `tool_calls`, tự động chuyển sang chế độ JSON tool-calling nếu endpoint không hỗ trợ native tools.
+| Thành phần | File | Việc làm |
+| --- | --- | --- |
+| Agent | `main/aiAgent.js` | Phân loại phạm vi, lập kế hoạch, vòng lặp công cụ, tự sửa |
+| Điều phối | `main/aiAssistant.js` | Kiểm tra câu hỏi, làm sạch đầu ra, gọi agent |
+| Công cụ | `main/aiTools.js` | 10 công cụ chỉ đọc, loại bỏ thông tin định danh |
+| Kết nối model | `main/aiClient.js` | OpenAI-compatible và Ollama, `ping`, `health`, `chatTurn`, `embed` |
+| Gateway | `scripts/ai-gateway.js` | Lọc tool, chặn role `system` từ client, giới hạn hàng đợi và tốc độ |
+| Kiến thức quy chế | `main/aiKnowledge.js`, `app/knowledge/uneti.js` | Tra cứu quy chế QĐ 832 kèm nguồn và số trang |
+| Kiểm tra số liệu | `main/aiVerifier.js` | Đối chiếu số trong câu trả lời với dữ liệu gốc |
+| Lịch sử chat | `main/aiChatStore.js`, `main/aiMemory.js` | Lưu theo tài khoản, mã hóa, cô lập phiên |
+| Giao diện | `app/aiChat.js` | Khung chat, lịch sử, cài đặt, hiển thị Markdown bằng DOM thuần |
 
-### 2.2. Bộ 10 công cụ chỉ đọc (`main/aiTools.js`)
-Tất cả công cụ đều chỉ đọc, nằm trong danh sách trắng `AI_ALLOWED_TOOLS` và không trả về thông tin định danh cá nhân (họ tên, mã sinh viên, cookie, token):
-1. `get_schedule`: đọc lịch học/thi theo ngày tương đối (`today`, `tomorrow`, `this_week`, `next_week`...) hoặc khoảng ngày `from`/`to`; báo rõ khi chưa có cache tuần thay vì suy đoán được nghỉ.
-2. `search_exams`: tìm lịch thi trên toàn bộ các tuần đã lưu.
-3. `get_academic_summary`: tổng quan GPA chính thức/nội bộ, xếp loại, tín chỉ tích lũy, tín chỉ nợ, tín chỉ học lại, điểm rèn luyện mới nhất và thông tin ngành/khóa.
-4. `find_courses`: tìm học phần theo tên, mã, học kỳ hoặc trạng thái (`passed`, `failed`, `pending`, `excluded`).
-5. `get_failed_or_pending_courses`: liệt kê môn chưa đạt (`F`/`F+`) và môn đang chờ điểm.
-6. `simulate_gpa`: mô phỏng GPA hệ 4 cho 1 môn, nhiều môn cùng lúc (`courses[]`) hoặc toàn học kỳ hiện tại; nhận cả điểm hệ 10 và điểm chữ (`A`, `B+`, ...).
-7. `plan_gpa`: tính phương án đạt mục tiêu GPA hệ 4 cho kỳ hiện tại (GPA kỳ tối thiểu, số môn A cần đạt) và phương án cải thiện môn cũ.
-8. `get_curriculum_progress`: đối chiếu tín chỉ đã tích lũy và môn còn thiếu với chương trình khung của đúng ngành/chuyên ngành sinh viên, tách rõ tín chỉ tính GPA và tín chỉ không tính GPA (GDTC/GDQP).
-9. `get_learning_trend`: trả về diễn biến GPA và điểm rèn luyện qua các học kỳ.
-10. `search_regulations`: tra cứu quy chế QĐ 832 và tài liệu Phòng Đào tạo theo thuật toán kết hợp BM25F, subword cosine và dense embedding (RRF).
+### Tra cứu quy chế
 
-### 2.3. Client, Gateway & Lịch sử chat (`main/aiClient.js`, `scripts/ai-gateway.js`, `main/aiChatStore.js`)
-- `main/aiClient.js`: dùng session cách ly (không chia sẻ cookie đăng nhập cổng trường), hỗ trợ `ping`, `health` (đo độ trễ ms), `chatTurn` và `embed`. Server mặc định chạy tại `https://ai.trkhoang.com/v1` với model `qwen3:8b`.
-- `scripts/ai-gateway.js`: gateway chạy cạnh Ollama loopback (`127.0.0.1:11434`), kiểm tra danh sách trắng `AI_ALLOWED_TOOLS`, chặn role `system` chèn từ client, giới hạn hàng đợi/tốc độ gọi và che dữ liệu nhạy cảm trên stream SSE.
-- `main/aiChatStore.js` & `main/aiMemory.js`: lưu lịch sử đoạn chat cục bộ theo từng tài khoản, mã hóa bằng Electron `safeStorage` khi khả dụng, cô lập theo `owner` và tự xóa khi đăng xuất hoặc đổi tài khoản.
+Kết hợp ba cách xếp hạng rồi gộp bằng Reciprocal Rank Fusion: BM25F (tiêu đề > từ khóa > nội dung), cosine trên n-gram con của từ, và embedding (tùy chọn qua Ollama `/api/embed`). Không cộng điểm thủ công theo từ khóa. Mỗi đoạn kiến thức có nguồn, số trang và phạm vi áp dụng.
 
-### 2.4. Hiển thị an toàn (`app/aiChat.js`, `main/aiVerifier.js`)
-- `renderFormattedAnswer` tạo phần tử DOM trực tiếp (`document.createElement`, `document.createTextNode`) cho in đậm, code inline và danh sách, không dùng `innerHTML`.
-- Chuẩn hóa `>=`/`<=` thành `≥`/`≤` ở cả tầng xử lý đầu ra lẫn tầng hiển thị.
-- `verifyAcademicNumbers` đối chiếu số liệu trong câu trả lời với dữ kiện công cụ, cho phép các phép hiệu/tổng hợp lệ từ dữ kiện và ngưỡng xếp loại chuẩn, đồng thời chặn số liệu không có cơ sở.
+### Tương thích nhiều nhà cung cấp
 
----
+Cùng một vòng lặp chạy được với server mặc định, OpenAI, Gemini, Groq, 9router và Ollama. Client tự thử `tools`, `response_format` và `temperature`, nếu endpoint từ chối thì hạ cấp rồi nhớ lại cho lần sau.
 
-## 3. Ràng buộc bảo mật
+## 3. Bộ công cụ chỉ đọc
+
+Chỉ 10 công cụ này nằm trong `AI_ALLOWED_TOOLS`, ở cả client, agent lẫn gateway. Công cụ lạ (`exec`, `shell`...) bị từ chối.
+
+| Công cụ | Dùng để |
+| --- | --- |
+| `get_schedule` | Đọc lịch học, lịch thi theo ngày tương đối hoặc khoảng ngày. Báo rõ khi chưa có dữ liệu tuần đó thay vì kết luận được nghỉ |
+| `search_exams` | Tìm lịch thi trên các tuần đã lưu |
+| `get_academic_summary` | GPA, xếp loại, tín chỉ tích lũy, tín chỉ nợ, tín chỉ học lại, điểm rèn luyện, thông tin ngành và khóa |
+| `find_courses` | Tìm môn theo tên, mã, học kỳ hoặc trạng thái |
+| `get_failed_or_pending_courses` | Môn chưa đạt và môn chờ điểm |
+| `simulate_gpa` | Mô phỏng GPA cho một môn, nhiều môn cùng lúc hoặc cả kỳ, nhận điểm hệ 10 và điểm chữ |
+| `plan_gpa` | Điểm cần đạt để lên mục tiêu GPA, cho kỳ hiện tại và phương án cải thiện môn cũ |
+| `get_curriculum_progress` | Đối chiếu với chương trình khung đúng ngành, chuyên ngành. Tách tín chỉ tính GPA và không tính GPA (GDTC, GDQP) |
+| `get_learning_trend` | Diễn biến GPA và điểm rèn luyện qua các kỳ |
+| `search_regulations` | Tra quy chế QĐ 832 và tài liệu Phòng Đào tạo |
+
+## 4. Dữ liệu gửi cho AI
+
+`extractSafeStudentProfile` chỉ giữ 8 trường học vụ ngay khi nhận dữ liệu từ cổng: khóa, khoa, ngành, chuyên ngành, bậc đào tạo, loại hình đào tạo, cơ sở, trạng thái học tập. Họ tên, mã sinh viên, CCCD, số điện thoại, email, địa chỉ, số tài khoản bị loại bỏ ngay từ đầu, không đi tiếp vào bất kỳ tầng nào.
+
+Khối `<student_snapshot>` đưa vào ngữ cảnh chỉ gồm GPA, tín chỉ, môn chờ điểm và thông tin ngành/khóa ở trên, và chỉ được tạo sau khi đã xác nhận câu hỏi thuộc phạm vi học vụ.
+
+Các khái niệm tín chỉ được tách riêng để AI không nhầm: `registeredCredits` (đã đăng ký), `accumulatedCredits` (đã tích lũy), tổng tín chỉ tính GPA của chương trình và tổng tín chỉ toàn chương trình (có GDTC, GDQP).
+
+## 5. Ràng buộc bảo mật
 
 | Tầng | Cơ chế |
-|---|---|
-| **IPC** | `isTrustedSender` xác thực đúng `mainFrame` và file entry cục bộ; `validateIpc` kiểm tra kiểu dữ liệu và chặn prototype pollution. |
-| **API cổng UNETI** | `supportApi.js` chỉ cho phép các endpoint HTTPS nằm trong danh sách trắng, `redirect: "error"`, không ghi log query hay nội dung phản hồi thô. |
-| **Dữ liệu sinh viên** | `extractSafeStudentProfile` chỉ giữ 8 trường học vụ (khóa, khoa, ngành, chuyên ngành, bậc, loại hình, cơ sở, trạng thái học tập), loại bỏ toàn bộ PII ngay khi nhận dữ liệu. |
-| **Lưu trữ cục bộ** | API key và lịch sử chat mã hóa bằng `safeStorage`; cookie dùng Windows Credential Manager / `safeStorage`. |
-| **Quyền chia sẻ** | Công tắc `shareData` kiểm soát việc đọc lịch/điểm; tắt đi sẽ chặn mọi truy vấn vào dữ liệu cá nhân. |
+| --- | --- |
+| IPC | `isTrustedSender` xác thực đúng main frame và file entry, `validateIpc` kiểm tra kiểu dữ liệu, chặn prototype pollution |
+| API cổng UNETI | Chỉ endpoint HTTPS nằm trong danh sách trắng, `redirect: "error"`, không ghi log query hay nội dung phản hồi thô |
+| Quyền chia sẻ | Công tắc `shareData` kiểm soát việc đọc lịch và điểm, tắt là chặn hoàn toàn |
+| Lưu trữ | API key và lịch sử chat mã hóa bằng `safeStorage`, cookie dùng Windows Credential Manager |
+| Hiển thị | Markdown dựng bằng `createElement`/`createTextNode`, không dùng `innerHTML`, HTML trong câu trả lời chỉ hiện dạng chữ |
+| Đầu ra | Che chuỗi giống token/API key, xóa thẻ `<think>`, chuẩn hóa `≥`, `≤` |
+| Tài nguyên | `num_ctx: 8192`, `OUTPUT_TOKENS: 512`, `AGENT_MAX_STEPS: 3`, hàng đợi và giới hạn tốc độ ở gateway |
+
+## 6. File liên quan
+
+- Kiểm thử: `test/ai*.test.js`, `scripts/ai-ui-smoke.cjs` (Electron), `scripts/ai-smoke.js`
+- Cấu hình giới hạn và prompt: `app/constants.js`
+- Chuỗi giao diện song ngữ: `app/utils/i18n.js`
