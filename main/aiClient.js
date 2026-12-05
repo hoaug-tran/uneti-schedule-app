@@ -2,6 +2,7 @@ import { AI_CONFIG } from "../app/config.js";
 import { AI_LIMITS, AI_HTTP_ERRORS } from "../app/constants.js";
 import { i18nInstance as i18n } from "../app/utils/i18n.js";
 import { readAiStream } from "./aiStream.js";
+
 export const defaultAiSettings = Object.freeze({
   provider: AI_CONFIG.PROVIDER,
   endpoint: AI_CONFIG.ENDPOINT,
@@ -33,7 +34,12 @@ export function validateAiSettings(value) {
       /[\x00-\x1f\x7f]/.test(value.apiKey))
   )
     throw new Error(i18n.t("aiInvalidKey"));
-  const url = new URL(value.endpoint.trim());
+  let url;
+  try {
+    url = new URL(value.endpoint.trim());
+  } catch {
+    throw new Error(i18n.t("aiInvalidConnection"));
+  }
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
   if (
     url.username ||
@@ -112,10 +118,105 @@ async function readLimitedJson(response, signal) {
   }
 }
 
+function normalizeToolsForWire(tools) {
+  if (!Array.isArray(tools) || !tools.length) return undefined;
+  return tools.map((tool) =>
+    tool.type === "function" && tool.function
+      ? tool
+      : {
+          type: "function",
+          function: {
+            name: tool.name,
+            description: tool.description,
+            parameters: tool.parameters || { type: "object", properties: {} },
+          },
+        }
+  );
+}
+
+function parseWireToolCalls(rawCalls) {
+  if (!Array.isArray(rawCalls) || !rawCalls.length) return [];
+  const calls = [];
+  for (let i = 0; i < rawCalls.length; i++) {
+    const item = rawCalls[i];
+    const fn = item?.function;
+    if (!fn || typeof fn.name !== "string" || !fn.name.trim()) continue;
+    let args = {};
+    if (typeof fn.arguments === "string") {
+      try {
+        args = fn.arguments.trim() ? JSON.parse(fn.arguments) : {};
+      } catch {
+        args = {};
+      }
+    } else if (fn.arguments && typeof fn.arguments === "object") {
+      args = fn.arguments;
+    }
+    calls.push({
+      id: item.id || `call_${i + 1}`,
+      name: fn.name.trim(),
+      arguments: args,
+    });
+  }
+  return calls;
+}
+
+function safeParseArgs(raw) {
+  if (typeof raw === "string") {
+    try {
+      const parsed = raw.trim() ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed
+        : {};
+    } catch {
+      return {};
+    }
+  }
+  return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+}
+
+function convertMessagesForNativeOllama(messages) {
+  return messages.map((msg) => {
+    if (msg.role === "assistant" && Array.isArray(msg.tool_calls)) {
+      return {
+        role: "assistant",
+        content: msg.content || "",
+        tool_calls: msg.tool_calls.map((tc) => ({
+          function: {
+            name: tc.function?.name || tc.name,
+            arguments: safeParseArgs(tc.function?.arguments ?? tc.arguments),
+          },
+        })),
+      };
+    }
+    if (msg.role === "tool") {
+      return {
+        role: "tool",
+        content: String(msg.content ?? ""),
+        ...(msg.name ? { tool_name: msg.name } : {}),
+      };
+    }
+    return { role: msg.role, content: String(msg.content ?? "") };
+  });
+}
+
+function stripThinkingTags(text) {
+  if (typeof text !== "string") return "";
+  return text
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/<think>[\s\S]*$/gi, "")
+    .trim();
+}
+
 export function createAiClient(settings, fetchImpl = fetch) {
   const config = validateAiSettings(settings);
   const native = config.provider === "ollama";
   const send = fetchImpl;
+  let nativeToolsCapable = true;
+  let jsonModeCapable = true;
+  let temperatureCapable = true;
+  let embeddingsCapable = config.endpoint === defaultAiSettings.endpoint;
+  const cacheKey = `${config.provider}|${config.endpoint}|${config.model}`;
+
   async function sendRequest(url, options) {
     const attempts =
       config.endpoint === defaultAiSettings.endpoint || options.method === "GET"
@@ -152,6 +253,9 @@ export function createAiClient(settings, fetchImpl = fetch) {
         method: body ? "POST" : "GET",
         headers: {
           ...(body ? { "Content-Type": "application/json" } : {}),
+          ...(config.endpoint === defaultAiSettings.endpoint
+            ? { "X-Uneti-Client": "uneti-schedule-desktop" }
+            : {}),
           ...(config.apiKey
             ? { Authorization: `Bearer ${config.apiKey}` }
             : {}),
@@ -162,7 +266,7 @@ export function createAiClient(settings, fetchImpl = fetch) {
       });
       if (!response.ok) return await readLimitedJson(response, combined);
       const contentType = response.headers.get("content-type") || "";
-      if (body?.stream && /event-stream|ndjson/.test(contentType)) {
+      if (body?.stream && /event-stream|ndjson/i.test(contentType)) {
         return {
           streamedText: await readAiStream(response, {
             native,
@@ -182,7 +286,9 @@ export function createAiClient(settings, fetchImpl = fetch) {
     }
   }
   return {
+    cacheKey,
     async health(signal) {
+      const started = Date.now();
       const result = await request(
         native ? "/api/tags" : "/models",
         null,
@@ -198,49 +304,112 @@ export function createAiClient(settings, fetchImpl = fetch) {
         model: config.model,
         models,
         listed: models.includes(config.model),
+        latencyMs: Date.now() - started,
       };
     },
-    async chat(
+    async embed(inputs, { signal } = {}) {
+      if (!embeddingsCapable) return null;
+      const list = Array.isArray(inputs) ? inputs : [inputs];
+      if (!list.length) return [];
+      try {
+        const result = await request(
+          native ? "/api/embed" : "/embeddings",
+          { model: config.model, input: list },
+          signal,
+          AI_LIMITS.HEALTH_TIMEOUT_MS
+        );
+        const vectors = native
+          ? result?.embeddings
+          : result?.data?.map((row) => row.embedding);
+        if (
+          !Array.isArray(vectors) ||
+          vectors.length !== list.length ||
+          vectors.some((v) => !Array.isArray(v) || !v.length)
+        ) {
+          embeddingsCapable = false;
+          return null;
+        }
+        return vectors;
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        if ([400, 404, 405, 422, 501].includes(error.status)) {
+          embeddingsCapable = false;
+        }
+        return null;
+      }
+    },
+    async chatTurn(
       messages,
       {
+        tools,
         signal,
         schema,
+        jsonMode = false,
         maxTokens = AI_LIMITS.OUTPUT_TOKENS,
+        temperature,
         onDelta,
         onProgress,
       } = {}
     ) {
-      let result;
-      const stream = Boolean(onDelta) && !schema;
+      const wireTools = normalizeToolsForWire(tools);
+      const useTools = Boolean(wireTools && nativeToolsCapable);
+      const stream = Boolean(onDelta) && !schema && !jsonMode && !useTools;
       const progress = { onDelta, onProgress };
-      if (native)
-        result = await request(
-          "/api/chat",
-          {
-            model: config.model,
-            messages,
-            stream,
-            keep_alive: AI_CONFIG.KEEP_ALIVE,
-            options: {
-              temperature: 0,
-              num_ctx: AI_LIMITS.CONTEXT_TOKENS,
-              num_predict: maxTokens,
+      let result;
+      if (native) {
+        try {
+          result = await request(
+            "/api/chat",
+            {
+              model: config.model,
+              messages: convertMessagesForNativeOllama(messages),
+              stream,
+              keep_alive: AI_CONFIG.KEEP_ALIVE,
+              options: {
+                temperature:
+                  temperature !== undefined
+                    ? temperature
+                    : schema || jsonMode || useTools
+                      ? 0
+                      : 0.15,
+                num_ctx: AI_LIMITS.CONTEXT_TOKENS,
+                num_predict: maxTokens,
+              },
+              ...(schema ? { format: schema } : jsonMode ? { format: "json" } : {}),
+              ...(useTools ? { tools: wireTools } : {}),
             },
-            ...(schema ? { format: schema } : {}),
-          },
-          signal,
-          AI_LIMITS.REQUEST_TIMEOUT_MS,
-          progress
-        );
-      else {
+            signal,
+            AI_LIMITS.REQUEST_TIMEOUT_MS,
+            progress
+          );
+        } catch (error) {
+          if (useTools && [400, 422].includes(error.status)) {
+            nativeToolsCapable = false;
+            return {
+              content: "",
+              toolCalls: [],
+              nativeToolsSupported: false,
+            };
+          }
+          throw error;
+        }
+      } else {
         const payload = { model: config.model, messages, stream };
         if (config.endpoint === defaultAiSettings.endpoint)
           payload.max_tokens = maxTokens;
+        else if (temperature !== undefined && temperatureCapable)
+          payload.temperature = temperature;
         if (schema)
           payload.response_format = {
             type: "json_schema",
-            json_schema: { name: "study_assistant", strict: true, schema },
+            json_schema: { name: "study_assistant", strict: false, schema },
           };
+        else if (jsonMode && jsonModeCapable)
+          payload.response_format = { type: "json_object" };
+        if (useTools) {
+          payload.tools = wireTools;
+          payload.tool_choice = "auto";
+        }
         try {
           result = await request(
             "/chat/completions",
@@ -250,46 +419,109 @@ export function createAiClient(settings, fetchImpl = fetch) {
             progress
           );
         } catch (error) {
-          if (!schema || ![400, 422].includes(error.status)) throw error;
-          delete payload.response_format;
-          payload.messages = [
-            {
-              role: "system",
-              content: `Return one JSON object matching this schema, without Markdown: ${JSON.stringify(schema)}`,
-            },
-            ...messages,
-          ];
-          result = await request(
-            "/chat/completions",
-            payload,
-            signal,
-            AI_LIMITS.REQUEST_TIMEOUT_MS,
-            progress
-          );
+          if (useTools && [400, 422].includes(error.status)) {
+            nativeToolsCapable = false;
+            return {
+              content: "",
+              toolCalls: [],
+              nativeToolsSupported: false,
+            };
+          }
+          if (
+            payload.temperature !== undefined &&
+            [400, 422].includes(error.status) &&
+            !schema &&
+            !jsonMode
+          ) {
+            temperatureCapable = false;
+            delete payload.temperature;
+            result = await request(
+              "/chat/completions",
+              payload,
+              signal,
+              AI_LIMITS.REQUEST_TIMEOUT_MS,
+              progress
+            );
+          } else {
+            if ((!schema && !jsonMode) || ![400, 422].includes(error.status))
+              throw error;
+            if (jsonMode && !schema) jsonModeCapable = false;
+            delete payload.response_format;
+            delete payload.temperature;
+            payload.messages = [
+              {
+                role: "system",
+                content: schema
+                  ? `Return one JSON object matching this schema, without Markdown: ${JSON.stringify(schema)}`
+                  : "Return one valid JSON object only, without Markdown.",
+              },
+              ...messages,
+            ];
+            result = await request(
+              "/chat/completions",
+              payload,
+              signal,
+              AI_LIMITS.REQUEST_TIMEOUT_MS,
+              progress
+            );
+          }
         }
       }
       if (typeof result.streamedText === "string") {
-        if (!result.streamedText.trim())
-          throw new Error(i18n.t("aiEmptyResponse"));
-        return result.streamedText.trim();
+        return {
+          content: stripThinkingTags(result.streamedText),
+          toolCalls: [],
+          nativeToolsSupported: nativeToolsCapable,
+        };
       }
       const message = native ? result.message : result.choices?.[0]?.message;
-      const content = Array.isArray(message?.content)
+      const toolCalls = parseWireToolCalls(message?.tool_calls);
+      const rawContent = Array.isArray(message?.content)
         ? message.content
             .filter((part) => part.type === "text")
             .map((part) => part.text)
             .join("\n")
-        : message?.content;
-      if (typeof content !== "string" || !content.trim())
-        throw new Error(i18n.t("aiEmptyModel"));
-      if (onDelta) {
+        : typeof message?.content === "string"
+          ? message.content
+          : "";
+      const cleaned = stripThinkingTags(rawContent);
+      const fenced =
+        (schema || jsonMode) &&
+        /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(cleaned);
+      const content = fenced ? fenced[1].trim() : cleaned;
+      if (onDelta && content && !toolCalls.length) {
         onProgress?.("generating");
         onDelta(content);
       }
-      const trimmed = content.trim();
-      const fenced =
-        schema && /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
-      return fenced ? fenced[1].trim() : trimmed;
+      return {
+        content,
+        toolCalls,
+        nativeToolsSupported: nativeToolsCapable,
+      };
+    },
+    async chat(
+      messages,
+      {
+        signal,
+        schema,
+        maxTokens = AI_LIMITS.OUTPUT_TOKENS,
+        temperature,
+        onDelta,
+        onProgress,
+      } = {}
+    ) {
+      const turn = await this.chatTurn(messages, {
+        signal,
+        schema,
+        maxTokens,
+        temperature,
+        onDelta,
+        onProgress,
+      });
+      if (!turn.content) {
+        throw new Error(i18n.t(onDelta ? "aiEmptyResponse" : "aiEmptyModel"));
+      }
+      return turn.content;
     },
   };
 }

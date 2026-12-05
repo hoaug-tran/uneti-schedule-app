@@ -66,10 +66,17 @@ import { createUpdateScheduler } from "./updateScheduler.js";
 import { flushJsonWrites } from "../app/fetcher/jsonStore.js";
 import {
   askAi,
+  abortAiRequest,
   getAiSettings,
   setAiSettings,
   checkAiConnection,
+  pingAiConnection,
   clearAiConversation,
+  eraseAiUserData,
+  listAiThreads,
+  loadAiThread,
+  deleteAiThread,
+  clearAllAiThreads,
 } from "./aiService.js";
 const isDev = !app.isPackaged;
 const ipcMain = {
@@ -82,7 +89,11 @@ const ipcMain = {
       validateIpc(channel, args);
       const snapshot = captureSession();
       return Promise.resolve(handler(event, ...args)).then((result) => {
-        if (/^(ai:ask|gpa:|academic:|schedule:load-file)/.test(channel))
+        if (
+          /^(ai:ask|ai:(?:list|load|delete|clear)-threads|gpa:|academic:|schedule:load-file)/.test(
+            channel
+          )
+        )
           assertSession(snapshot);
         return result;
       });
@@ -286,6 +297,11 @@ for (const [channel, action] of Object.entries({
   "ai:settings": () => getAiSettings(),
   "ai:configure": (_, settings) => setAiSettings(settings),
   "ai:health": (_, draft) => checkAiConnection(draft),
+  "ai:ping": () => pingAiConnection(),
+  "ai:list-threads": () => listAiThreads(),
+  "ai:load-thread": (_, threadId) => loadAiThread(threadId),
+  "ai:delete-thread": (_, threadId) => deleteAiThread(threadId),
+  "ai:clear-threads": () => clearAllAiThreads(),
   "ai:ask": (_, request) =>
     askAi(
       request,
@@ -300,6 +316,10 @@ for (const [channel, action] of Object.entries({
           ...progress,
         })
     ),
+  "ai:abort": () => {
+    abortAiRequest();
+    return true;
+  },
   "ai:clear": () => {
     clearAiConversation();
     return true;
@@ -534,6 +554,7 @@ async function logoutAndErase() {
     const { clearAcademicResults } = await import(
       "../app/fetcher/academicDb.js"
     );
+    await eraseAiUserData().catch(() => {});
     const results = await Promise.allSettled([
       clearAllCookies(),
       clearAllSchedules(),
@@ -966,13 +987,6 @@ function createWindow() {
     }, CONFIG.WINDOW_BLUR_HIDE_DELAY_MS);
   });
 
-  win.webContents.on("before-input-event", (event, input) => {
-    if (input.type === "keyDown" && input.key === "Escape") {
-      event.preventDefault();
-      if (win.isVisible()) win.hide();
-    }
-  });
-
   return win;
 }
 
@@ -1325,12 +1339,21 @@ process.on("unhandledRejection", (reason, promise) => {
   logger.error(`[UNHANDLED REJECTION] ${reason}`, { promise: String(promise) });
 });
 
+function lockDownSessionPermissions(sess) {
+  if (!sess) return;
+  sess.setPermissionRequestHandler((_wc, _permission, callback) =>
+    callback(false)
+  );
+  sess.setPermissionCheckHandler(() => false);
+}
+
 let updaterScheduler;
 function startBackgroundServices() {
-  session.defaultSession.setPermissionRequestHandler(
-    (_wc, _permission, callback) => callback(false)
+  lockDownSessionPermissions(session.defaultSession);
+  lockDownSessionPermissions(session.fromPartition("persist:uneti-session"));
+  lockDownSessionPermissions(
+    session.fromPartition("ai-network", { cache: false })
   );
-  session.defaultSession.setPermissionCheckHandler(() => false);
   updaterScheduler = createUpdateScheduler({
     enabled: () => !isDev && store.get("autoUpdate", true),
     check: async () => {

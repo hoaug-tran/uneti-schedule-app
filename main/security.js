@@ -19,14 +19,29 @@ export function isTrustedSender(event, window, entryPath) {
     return false;
   }
 }
+const ALLOWED_EXTERNAL_HOSTS = new Set([
+  "uneti.edu.vn",
+  "github.com",
+  "meet.google.com",
+  "zoom.us",
+  "teams.microsoft.com",
+]);
+
+function isAllowedExternalHost(hostname) {
+  const host = String(hostname || "").toLowerCase();
+  if (ALLOWED_EXTERNAL_HOSTS.has(host)) return true;
+  return host.endsWith(".uneti.edu.vn") || host.endsWith(".zoom.us");
+}
+
 export function externalUrl(value) {
   if (typeof value !== "string" || value.length > 2048)
     throw new Error("Invalid external URL");
   const url = new URL(value);
   if (
-    !["https:", "http:"].includes(url.protocol) ||
+    url.protocol !== "https:" ||
     url.username ||
-    url.password
+    url.password ||
+    !isAllowedExternalHost(url.hostname)
   )
     throw new Error("Invalid external URL");
   return url.href;
@@ -38,6 +53,23 @@ export function validateIpc(channel, args) {
     (channel === "ai:health" && args[0] !== undefined)
   )
     validateAiConfiguration(args[0]);
+  if (
+    [
+      "ai:ping",
+      "ai:list-threads",
+      "ai:clear-threads",
+      "ai:settings",
+      "ai:clear",
+      "ai:abort",
+    ].includes(channel) &&
+    args.length > 0
+  )
+    throw new Error("Invalid parameters");
+  if (channel === "ai:load-thread" || channel === "ai:delete-thread") {
+    const id = args[0];
+    if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{4,64}$/.test(id))
+      throw new Error("Invalid thread ID");
+  }
   const date = (value) => {
     if (
       value !== undefined &&

@@ -23,6 +23,7 @@ class SessionMemoryManager {
           activeTargetGpa: null,
           activeIntent: null,
           lastQuestion: null,
+          lastToolSummary: null,
         },
         createdAt: Date.now(),
       };
@@ -34,13 +35,20 @@ class SessionMemoryManager {
   recordTurn(owner, generation, userMessage, assistantReply, metadata = {}) {
     const session = this.get(owner, generation);
     session.history.push(
-      { role: "user", content: String(userMessage).slice(0, AI_LIMITS.QUESTION_CHARS) },
-      { role: "assistant", content: String(assistantReply).slice(0, AI_LIMITS.HISTORY_REPLY_CHARS) }
+      {
+        role: "user",
+        content: String(userMessage).slice(0, AI_LIMITS.QUESTION_CHARS),
+      },
+      {
+        role: "assistant",
+        content: String(assistantReply).slice(0, AI_LIMITS.HISTORY_REPLY_CHARS),
+      }
     );
 
     while (
       session.history.length > AI_LIMITS.HISTORY_MESSAGES ||
-      session.history.reduce((sum, m) => sum + m.content.length, 0) > AI_LIMITS.HISTORY_CHARS
+      session.history.reduce((sum, m) => sum + m.content.length, 0) >
+        AI_LIMITS.HISTORY_CHARS
     ) {
       session.history.splice(0, 2);
     }
@@ -51,8 +59,15 @@ class SessionMemoryManager {
     if (metadata.course) session.entities.activeCourse = metadata.course;
     if (metadata.subject) session.entities.activeCourse = metadata.subject;
     if (metadata.semester) session.entities.activeSemester = metadata.semester;
-    if (metadata.score !== undefined) session.entities.activeScore = metadata.score;
-    if (metadata.target !== undefined) session.entities.activeTargetGpa = metadata.target;
+    if (metadata.score !== undefined)
+      session.entities.activeScore = metadata.score;
+    if (metadata.target !== undefined)
+      session.entities.activeTargetGpa = metadata.target;
+    if (metadata.toolSummary)
+      session.entities.lastToolSummary = String(metadata.toolSummary).slice(
+        0,
+        500
+      );
   }
 
   clear(owner, generation) {
@@ -74,4 +89,3 @@ class SessionMemoryManager {
 }
 
 export const memoryManager = new SessionMemoryManager();
-

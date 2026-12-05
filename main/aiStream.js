@@ -8,11 +8,57 @@ export async function readAiStream(
   const decoder = new TextDecoder();
   let buffer = "",
     content = "",
+    thinkBuf = "",
+    inThink = false,
     bytes = 0,
     done = false,
     event = "",
     data = [],
     generating = false;
+
+  function emitSafe(chunk) {
+    if (!chunk) return;
+    if (content.length + chunk.length > AI_LIMITS.RESPONSE_CHARS)
+      throw new Error(i18n.t("aiAnswerLimit"));
+    if (!generating) {
+      generating = true;
+      onProgress?.("generating");
+    }
+    content += chunk;
+    onDelta?.(chunk);
+  }
+
+  function pushDelta(raw) {
+    thinkBuf += raw;
+    while (thinkBuf.length > 0) {
+      if (inThink) {
+        const endIdx = thinkBuf.search(/<\/think>/i);
+        if (endIdx >= 0) {
+          thinkBuf = thinkBuf.slice(endIdx + 8);
+          inThink = false;
+          continue;
+        }
+        if (thinkBuf.length > 16) thinkBuf = thinkBuf.slice(-16);
+        return;
+      }
+      const startIdx = thinkBuf.search(/<think>/i);
+      if (startIdx >= 0) {
+        if (startIdx > 0) emitSafe(thinkBuf.slice(0, startIdx));
+        thinkBuf = thinkBuf.slice(startIdx + 7);
+        inThink = true;
+        continue;
+      }
+      const partial = thinkBuf.lastIndexOf("<");
+      if (partial >= 0 && thinkBuf.length - partial < 8) {
+        if (partial > 0) emitSafe(thinkBuf.slice(0, partial));
+        thinkBuf = thinkBuf.slice(partial);
+        return;
+      }
+      emitSafe(thinkBuf);
+      thinkBuf = "";
+    }
+  }
+
   function accept(payload) {
     if (payload.error) throw new Error(i18n.t("aiIncomplete"));
     if (["queued", "processing"].includes(payload.phase))
@@ -21,14 +67,7 @@ export async function readAiStream(
       ? payload.message?.content
       : payload.choices?.[0]?.delta?.content;
     if (typeof delta === "string" && delta) {
-      if (content.length + delta.length > AI_LIMITS.RESPONSE_CHARS)
-        throw new Error(i18n.t("aiAnswerLimit"));
-      if (!generating) {
-        generating = true;
-        onProgress?.("generating");
-      }
-      content += delta;
-      onDelta?.(delta);
+      pushDelta(delta);
     }
     if (
       native
@@ -37,6 +76,7 @@ export async function readAiStream(
     )
       done = true;
   }
+
   function dispatch() {
     if (!data.length) {
       event = "";
@@ -52,10 +92,12 @@ export async function readAiStream(
       } catch {
         throw new Error(i18n.t("aiInvalidStream"));
       }
+      if (event === "error") throw new Error(i18n.t("aiIncomplete"));
       if (!event || event === "message" || event === "status") accept(payload);
     }
     event = "";
   }
+
   function line(value) {
     const text = value.replace(/\r$/, "");
     if (native) {
@@ -74,6 +116,7 @@ export async function readAiStream(
     else if (text.startsWith("event:")) event = text.slice(6).trim();
     else if (text.startsWith("data:")) data.push(text.slice(5).trimStart());
   }
+
   for await (const chunk of response.body) {
     signal?.throwIfAborted();
     bytes += chunk.length;
@@ -91,6 +134,10 @@ export async function readAiStream(
   buffer += decoder.decode();
   if (buffer) line(buffer);
   if (!native) dispatch();
+  if (!inThink && thinkBuf) {
+    emitSafe(thinkBuf);
+    thinkBuf = "";
+  }
   if (!done) throw new Error(i18n.t("aiDisconnected"));
   return content;
 }

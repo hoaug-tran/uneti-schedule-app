@@ -9,16 +9,13 @@ export const fold = (value) =>
     .replaceAll("Đ", "D")
     .toLowerCase();
 
-const stop = new Set(
-  "la va cua thi cho toi minh tao ban mot nhung cac co khong the nao bao nhieu truong uneti voi ve duoc hay xin hoi".split(
+const STOP_WORDS = new Set(
+  "la va cua cho toi minh tao ban mot nhung cac co khong the nao bao nhieu truong uneti voi ve duoc hay xin hoi sao bi nhu nay kia trong khi neu ma de tu den".split(
     " "
   )
 );
 
-const tokens = (text) =>
-  [...new Set(fold(text).match(/[a-z0-9+%]+/g) ?? [])].filter(
-    (t) => t.length > 1 && !stop.has(t)
-  );
+const cleanText = (str) => String(str ?? "").replace(/[\u2022\u00B7\u2014\u2013]/g, "-");
 
 export function normalizeQuery(value) {
   return AI_QUERY_TERMS.reduce(
@@ -27,32 +24,77 @@ export function normalizeQuery(value) {
   );
 }
 
-const indexedDocs = knowledge.map((entry) => {
-  const docTokens = [
-    ...tokens(entry.title),
-    ...tokens(entry.title),
-    ...tokens(entry.keywords),
-    ...tokens(entry.text),
-  ];
-  const freq = {};
-  for (const t of docTokens) {
+function extractWords(text) {
+  return (fold(text).match(/[a-z0-9+%]+/g) ?? []).filter(
+    (t) => t.length > 1 && !STOP_WORDS.has(t)
+  );
+}
+
+function extractLexicalTerms(text) {
+  const words = extractWords(text);
+  const terms = [...words];
+  for (let i = 0; i < words.length - 1; i++) {
+    terms.push(`${words[i]}_${words[i + 1]}`);
+  }
+  return terms;
+}
+
+function buildFieldFreq(terms) {
+  const freq = Object.create(null);
+  for (const t of terms) {
     freq[t] = (freq[t] || 0) + 1;
   }
+  return freq;
+}
+
+function extractCharNgrams(text) {
+  const cleaned = ` ${fold(text).replace(/[^a-z0-9+%]+/g, " ").trim()} `;
+  const grams = new Map();
+  for (const n of [3, 4]) {
+    for (let i = 0; i <= cleaned.length - n; i++) {
+      const g = cleaned.slice(i, i + n);
+      if (g.trim().length >= 2) {
+        grams.set(g, (grams.get(g) || 0) + 1);
+      }
+    }
+  }
+  return grams;
+}
+
+const indexedDocs = knowledge.map((entry) => {
+  const combinedText = `${entry.title} ${entry.keywords} ${entry.text}`;
+  const titleTerms = extractLexicalTerms(entry.title);
+  const keywordTerms = extractLexicalTerms(entry.keywords);
+  const bodyTerms = extractLexicalTerms(entry.text);
+  const termSet = new Set([...titleTerms, ...keywordTerms, ...bodyTerms]);
+  const ngrams = extractCharNgrams(combinedText);
   return {
     entry,
-    len: docTokens.length,
-    freq,
-    tokenSet: new Set(docTokens),
+    combinedText,
+    titleFreq: buildFieldFreq(titleTerms),
+    titleLen: titleTerms.length || 1,
+    keywordFreq: buildFieldFreq(keywordTerms),
+    keywordLen: keywordTerms.length || 1,
+    bodyFreq: buildFieldFreq(bodyTerms),
+    bodyLen: bodyTerms.length || 1,
+    termSet,
+    ngrams,
+    ngramNorm: 0,
+    ngramWeights: new Map(),
   };
 });
 
-const CORPUS_SIZE = indexedDocs.length;
-const AVG_DOC_LEN =
-  indexedDocs.reduce((sum, d) => sum + d.len, 0) / (CORPUS_SIZE || 1);
+const CORPUS_SIZE = indexedDocs.length || 1;
+const AVG_TITLE_LEN =
+  indexedDocs.reduce((sum, d) => sum + d.titleLen, 0) / CORPUS_SIZE;
+const AVG_KEYWORD_LEN =
+  indexedDocs.reduce((sum, d) => sum + d.keywordLen, 0) / CORPUS_SIZE;
+const AVG_BODY_LEN =
+  indexedDocs.reduce((sum, d) => sum + d.bodyLen, 0) / CORPUS_SIZE;
 
-const idfTable = {};
-for (const d of indexedDocs) {
-  for (const t of d.tokenSet) {
+const idfTable = Object.create(null);
+for (const doc of indexedDocs) {
+  for (const t of doc.termSet) {
     idfTable[t] = (idfTable[t] || 0) + 1;
   }
 }
@@ -61,60 +103,201 @@ for (const t of Object.keys(idfTable)) {
   idfTable[t] = Math.log(1 + (CORPUS_SIZE - df + 0.5) / (df + 0.5));
 }
 
-function computeBm25(doc, queryTokens) {
+const ngramDf = new Map();
+for (const doc of indexedDocs) {
+  for (const g of doc.ngrams.keys()) {
+    ngramDf.set(g, (ngramDf.get(g) || 0) + 1);
+  }
+}
+for (const doc of indexedDocs) {
+  let sq = 0;
+  for (const [g, count] of doc.ngrams) {
+    const df = ngramDf.get(g) || 1;
+    const idf = Math.log(1 + CORPUS_SIZE / df);
+    const w = (1 + Math.log(count)) * idf;
+    doc.ngramWeights.set(g, w);
+    sq += w * w;
+  }
+  doc.ngramNorm = Math.sqrt(sq) || 1;
+}
+
+const CORPUS_VOCAB = new Set(Object.keys(idfTable));
+
+function computeBm25F(doc, queryTerms) {
   let score = 0;
-  for (const t of queryTokens) {
-    const tf = doc.freq[t] || 0;
-    if (tf > 0) {
-      const idf = idfTable[t] || 0.5;
-      score +=
-        idf *
-        ((tf * 2.2) /
-          (tf + 1.2 * (0.25 + 0.75 * (doc.len / AVG_DOC_LEN))));
-    }
+  const seen = new Set();
+  const k1 = 1.2;
+  for (const t of queryTerms) {
+    if (seen.has(t)) continue;
+    seen.add(t);
+    const idf = idfTable[t];
+    if (!idf) continue;
+    const tfTitle = doc.titleFreq[t] || 0;
+    const tfKey = doc.keywordFreq[t] || 0;
+    const tfBody = doc.bodyFreq[t] || 0;
+    if (!tfTitle && !tfKey && !tfBody) continue;
+    const pseudoTf =
+      (tfTitle * 3.2) / (1 - 0.35 + 0.35 * (doc.titleLen / AVG_TITLE_LEN)) +
+      (tfKey * 2.0) / (1 - 0.35 + 0.35 * (doc.keywordLen / AVG_KEYWORD_LEN)) +
+      (tfBody * 1.0) / (1 - 0.45 + 0.45 * (doc.bodyLen / AVG_BODY_LEN));
+    const phraseBoost = t.includes("_") ? 1.8 : 1.0;
+    score += phraseBoost * idf * ((pseudoTf * (k1 + 1)) / (pseudoTf + k1));
   }
   return score;
 }
 
-export function searchKnowledge(query, limit = 3) {
-  query = normalizeQuery(query);
-  if (
-    /hoc phi|ren luyen|bao hiem|ky tuc xa|mien giam|tuyen sinh|hoc bong cu the|hoc bong bao nhieu/.test(
-      fold(query)
-    )
-  )
-    return [];
+function computeSubwordCosine(doc, queryNgrams) {
+  let dot = 0;
+  let qSq = 0;
+  for (const [g, count] of queryNgrams) {
+    const df = ngramDf.get(g);
+    if (!df) continue;
+    const idf = Math.log(1 + CORPUS_SIZE / df);
+    const qw = (1 + Math.log(count)) * idf;
+    qSq += qw * qw;
+    const dw = doc.ngramWeights.get(g);
+    if (dw) dot += qw * dw;
+  }
+  if (!dot || !qSq) return 0;
+  return dot / (Math.sqrt(qSq) * doc.ngramNorm);
+}
 
-  const terms = tokens(query);
-  if (!terms.length) return [];
+function cosineSimilarity(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return 0;
+  let dot = 0,
+    na = 0,
+    nb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  return na && nb ? dot / (Math.sqrt(na) * Math.sqrt(nb)) : 0;
+}
 
+function fuseRanks(bm25Scores, vecScores, denseScores = null) {
+  const rankMap = (scores) => {
+    const order = scores
+      .map((s, idx) => ({ s, idx }))
+      .filter((x) => x.s > 0)
+      .sort((a, b) => b.s - a.s);
+    const ranks = new Map();
+    order.forEach((item, pos) => ranks.set(item.idx, pos + 1));
+    return ranks;
+  };
+  const rBm25 = rankMap(bm25Scores);
+  const rVec = rankMap(vecScores);
+  const rDense = denseScores ? rankMap(denseScores) : null;
+  const k = 20;
+  return indexedDocs.map((doc, idx) => {
+    const bScore = bm25Scores[idx];
+    const vScore = vecScores[idx];
+    const dScore = denseScores ? denseScores[idx] : 0;
+    const hasSignal = bScore >= 2.2 || vScore >= 0.18 || dScore >= 0.55;
+    if (!hasSignal) return { doc, score: 0, bScore, vScore, dScore };
+    let rrf = 0;
+    if (rBm25.has(idx)) rrf += 1.6 / (k + rBm25.get(idx));
+    if (rVec.has(idx)) rrf += 1.0 / (k + rVec.get(idx));
+    if (rDense && rDense.has(idx) && dScore >= 0.45)
+      rrf += 2.0 / (k + rDense.get(idx));
+    const combined = rrf * 100 + bScore * 0.65 + vScore * 12 + dScore * 10;
+    return { doc, score: combined, bScore, vScore, dScore };
+  });
+}
+
+function formatEntry(doc, score) {
+  return {
+    ...doc.entry,
+    title: cleanText(doc.entry.title),
+    text: cleanText(doc.entry.text),
+    source: cleanText(doc.entry.source),
+    scope: cleanText(doc.entry.scope),
+    score,
+  };
+}
+
+function isOutOfCorpusTopic(query) {
   const q = fold(query);
+  if (
+    /\b(hoc phi|mien giam hoc phi|ky tuc xa|bao hiem y te|diem ren luyen|tuyen sinh)\b/.test(
+      q
+    )
+  ) {
+    return true;
+  }
+  const words = extractWords(q);
+  if (!words.length) return true;
+  const matchedWords = words.filter((w) => CORPUS_VOCAB.has(w));
+  return matchedWords.length === 0 && words.length > 0;
+}
 
-  return indexedDocs
-    .map((doc) => {
-      let score = computeBm25(doc, terms);
-      if (/ha (bac|hang)|5%/.test(q) && doc.entry.id === "degree-rank") score += 35;
-      if (/canh bao|thoi hoc/.test(q) && doc.entry.id === "warning") score += 30;
-      if (/hoc bong/.test(q) && doc.entry.id === "gpa") score += 25;
-      if (
-        /diem qua trinh|diem thi|40.*60|tinh diem hoc phan/.test(q) &&
-        doc.entry.id === "course-score"
-      )
-        score += 25;
+export function searchKnowledge(query, limit = 3) {
+  const normalized = normalizeQuery(query);
+  if (!normalized.trim() || isOutOfCorpusTopic(normalized)) return [];
+  const queryTerms = extractLexicalTerms(normalized);
+  if (!queryTerms.length) return [];
+  const queryNgrams = extractCharNgrams(normalized);
 
-      const cleanText = (str) =>
-        String(str ?? "").replace(/[•·—–]/g, "-");
+  const bm25Scores = indexedDocs.map((doc) => computeBm25F(doc, queryTerms));
+  const vecScores = indexedDocs.map((doc) =>
+    computeSubwordCosine(doc, queryNgrams)
+  );
+  const fused = fuseRanks(bm25Scores, vecScores, null);
 
-      return {
-        ...doc.entry,
-        title: cleanText(doc.entry.title),
-        text: cleanText(doc.entry.text),
-        source: cleanText(doc.entry.source),
-        scope: cleanText(doc.entry.scope),
-        score,
-      };
-    })
-    .filter((entry) => entry.score >= 4)
+  return fused
+    .filter((item) => item.score >= 8.5)
     .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
+    .slice(0, limit)
+    .map((item) => formatEntry(item.doc, item.score));
+}
+
+let cachedDenseVectors = null;
+let cachedEmbedKey = null;
+
+export async function searchKnowledgeHybrid(
+  query,
+  { limit = 3, embedFn = null, embedKey = null, signal = null } = {}
+) {
+  const normalized = normalizeQuery(query);
+  if (!normalized.trim() || isOutOfCorpusTopic(normalized)) return [];
+  const queryTerms = extractLexicalTerms(normalized);
+  const queryNgrams = extractCharNgrams(normalized);
+  const bm25Scores = indexedDocs.map((doc) => computeBm25F(doc, queryTerms));
+  const vecScores = indexedDocs.map((doc) =>
+    computeSubwordCosine(doc, queryNgrams)
+  );
+
+  let denseScores = null;
+  if (typeof embedFn === "function") {
+    try {
+      const key = embedKey || embedFn;
+      if (!cachedDenseVectors || cachedEmbedKey !== key) {
+        const vectors = await embedFn(
+          indexedDocs.map((d) => d.combinedText),
+          { signal }
+        );
+        if (Array.isArray(vectors) && vectors.length === indexedDocs.length) {
+          cachedDenseVectors = vectors;
+          cachedEmbedKey = key;
+        }
+      }
+      if (cachedDenseVectors) {
+        const qVecs = await embedFn([normalized], { signal });
+        if (Array.isArray(qVecs) && Array.isArray(qVecs[0])) {
+          denseScores = cachedDenseVectors.map((dv) =>
+            cosineSimilarity(qVecs[0], dv)
+          );
+        }
+      }
+    } catch {
+      denseScores = null;
+    }
+  }
+
+  const fused = fuseRanks(bm25Scores, vecScores, denseScores);
+  return fused
+    .filter((item) => item.score >= 8.5)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((item) => formatEntry(item.doc, item.score));
 }

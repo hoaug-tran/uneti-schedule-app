@@ -1,70 +1,136 @@
-export function verifyAcademicNumbers(answerText, context = {}) {
-  const numbers = (text) =>
-    (String(text).match(/\d+(?:[.,]\d+)?/g) ?? []).map((number) =>
-      String(Number(number.replace(",", ".")))
-    );
+function extractNumberTokens(text) {
+  return (String(text).match(/\d+(?:[.,]\d+)?/g) ?? []).map((raw) => ({
+    raw,
+    value: Number(raw.replace(",", ".")),
+  }));
+}
 
-  const evidenceText = [
+function normalizeNumKey(n) {
+  if (!Number.isFinite(n)) return "";
+  return String(Number(n.toFixed(2)));
+}
+
+function buildDerivedNumbers(baseNums) {
+  const derived = new Set();
+  const capped = baseNums
+    .filter((n) => Number.isFinite(n) && Math.abs(n) <= 500)
+    .slice(0, 48);
+  for (let i = 0; i < capped.length; i++) {
+    const a = capped[i];
+    derived.add(normalizeNumKey(a));
+    derived.add(normalizeNumKey(Math.round(a)));
+    derived.add(normalizeNumKey(a * 0.05));
+    for (let j = i + 1; j < capped.length; j++) {
+      const b = capped[j];
+      derived.add(normalizeNumKey(Math.abs(a - b)));
+      derived.add(normalizeNumKey(a + b));
+      if (Math.abs(a * b) <= 1000) derived.add(normalizeNumKey(a * b));
+      if (Math.abs(b) >= 0.5) derived.add(normalizeNumKey(a / b));
+      if (Math.abs(a) >= 0.5) derived.add(normalizeNumKey(b / a));
+    }
+  }
+  return derived;
+}
+
+const RANK_THRESHOLDS = new Set([1, 2, 2.2, 2.5, 3.2, 3.6, 4]);
+
+export function verifyAcademicNumbers(answerText, context = {}) {
+  const evidenceParts = [
     context?.question || "",
     context?.previousQuestion || "",
+    context?.today || "",
+    context?.studentSnapshot || "",
+    ...(context?.historyText || []),
     ...(context?.facts || []),
-    ...(context?.sources || []).map((s) => `${s.title || ""} ${s.text || ""}`),
-  ].join(" ");
-  const rawEvidenceNumbers = numbers(evidenceText);
-  const evidenceNumbers = new Set(
-    rawEvidenceNumbers.length
-      ? rawEvidenceNumbers
-      : numbers(JSON.stringify(context || {}))
-  );
+    ...(context?.toolResultsText || []),
+    ...(context?.sources || []).map(
+      (s) => `${s.title || ""} ${s.text || ""} ${s.page || ""}`
+    ),
+  ];
+  const evidenceText = evidenceParts.join(" ");
+  let rawTokens = extractNumberTokens(evidenceText);
+  if (!rawTokens.length) {
+    rawTokens = extractNumberTokens(JSON.stringify(context || {}));
+  }
+  const baseValues = rawTokens.map((t) => t.value);
+  const exactEvidence = new Set(baseValues.map(normalizeNumKey));
+  const derivedEvidence = buildDerivedNumbers(baseValues);
 
-  const textNumbers = numbers(answerText);
-  if (!textNumbers.length) return { ok: true };
+  const textTokens = extractNumberTokens(answerText);
+  if (!textTokens.length) return { ok: true };
 
-  const isSafeContextNumber = (numStr, text) => {
-    const n = Number(numStr);
-    if (!Number.isFinite(n)) return false;
+  const isSafeToken = ({ raw, value: n }, text) => {
+    const key = normalizeNumKey(n);
+    if (!key) return false;
+    const escapedRaw = raw.replace(/[.,]/g, "[.,]");
+    const escapedKey = key.replace(".", "[.,]");
 
-    const gpaPattern = new RegExp(
-      `(?:gpa|cpa|điểm trung bình|tích lũy|tbc)[^0-9\\n\\r]{0,35}?${numStr.replace(".", "[.,]")}`,
+    const gpaAssertion = new RegExp(
+      `(?:gpa|cpa|điểm trung bình|tích lũy|tbc)[^0-9\\n\\r]{0,35}?(?:${escapedRaw}|${escapedKey}0?)(?![0-9]|[.,][0-9])`,
       "i"
     );
-    if (gpaPattern.test(text)) {
-      return evidenceNumbers.has(numStr);
+    if (gpaAssertion.test(text)) {
+      if (exactEvidence.has(key)) return true;
+      const deltaContext = new RegExp(
+        `(?:tăng|giảm|chênh|thiếu|thêm|cách|diff|increase|decrease|need)[^0-9\\n\\r]{0,20}?(?:${escapedRaw}|${escapedKey})`,
+        "i"
+      );
+      if (deltaContext.test(text) && derivedEvidence.has(key)) return true;
+      if (RANK_THRESHOLDS.has(n)) {
+        const thresholdContext = new RegExp(
+          `(?:ngưỡng|mức|loại|thang|hệ|tối đa|xuất sắc|giỏi|khá|trung bình|scale|đạt)[^0-9\\n\\r]{0,25}?(?:${escapedRaw}|${escapedKey}0?)`,
+          "i"
+        );
+        if (thresholdContext.test(text)) return true;
+      }
+      return false;
     }
 
-    if ([832, 2021, 2022, 2023, 2024, 2025, 2026, 2027].includes(n)) {
+    if (exactEvidence.has(key)) return true;
+    if (derivedEvidence.has(key)) return true;
+
+    if (RANK_THRESHOLDS.has(n)) {
+      const rankWords = "(?:ngưỡng|xếp loại|loại|xuất sắc|giỏi|khá|trung bình|thang|hệ|mốc)";
+      const numPat = `(?:${escapedRaw}|${escapedKey}0?)`;
+      const rankBefore = new RegExp(`${rankWords}[^0-9\\n\\r]{0,25}?${numPat}`, "i");
+      const rankAfter = new RegExp(`${numPat}[^0-9\\n\\r]{0,25}?${rankWords}`, "i");
+      if (rankBefore.test(text) || rankAfter.test(text)) return true;
+    }
+
+    if (n === 832 || (Number.isInteger(n) && n >= 2015 && n <= 2040)) {
       return true;
     }
 
     const safePatterns = [
-      new RegExp(`(?:^|[\\n\\r])\\s*${numStr}\\s*[.)]`, "i"),
-      new RegExp(`(?:Điều|Khoản|QĐ|Nghị định|Trang)\\s*${numStr}`, "i"),
-      new RegExp(`${numStr}\\s*%`, "i"),
-      new RegExp(`(?:hệ|thang|thang điểm)\\s*${numStr}`, "i"),
-      new RegExp(`(?:lúc|vào|tiết|ca|ngày|năm|tháng)\\s*${numStr}`, "i"),
-      new RegExp(`\\b${numStr}\\s*(?:h|giờ|phút|tiết|bước|lý do|môn|buổi)`, "i"),
+      new RegExp(`(?:^|[\\n\\r])\\s*${escapedRaw}\\s*[.)]`, "i"),
+      new RegExp(
+        `(?:Điều|Khoản|QĐ|Nghị định|Trang|Article|Page)\\s*${escapedRaw}`,
+        "i"
+      ),
+      new RegExp(`(?:hệ|thang|thang điểm|scale)\\s*${escapedRaw}`, "i"),
+      new RegExp(`(?:lúc|vào|tiết|ca|ngày|năm|tháng|thứ)\\s*${escapedRaw}`, "i"),
+      new RegExp(`\\b${escapedRaw}\\s*(?:h|giờ|phút|bước|lý do)`, "i"),
     ];
-
     if (safePatterns.some((pattern) => pattern.test(text))) {
       return true;
     }
 
-    if (
-      [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 10].includes(n) &&
-      !gpaPattern.test(text)
-    ) {
+    if ([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 10].includes(n)) {
       return true;
     }
 
     return false;
   };
 
-  const extraNumbers = textNumbers.filter(
-    (num) => !evidenceNumbers.has(num) && !isSafeContextNumber(num, answerText)
-  );
+  const extraNumbers = [];
+  for (const token of textTokens) {
+    if (!isSafeToken(token, answerText)) {
+      extraNumbers.push(normalizeNumKey(token.value));
+    }
+  }
 
   if (extraNumbers.length > 0) {
-    return { ok: false, unsupportedNumbers: extraNumbers };
+    return { ok: false, unsupportedNumbers: [...new Set(extraNumbers)] };
   }
   return { ok: true };
 }

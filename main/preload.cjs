@@ -4,8 +4,14 @@ contextBridge.exposeInMainWorld("aiAPI", {
   settings: () => ipcRenderer.invoke("ai:settings"),
   configure: (settings) => ipcRenderer.invoke("ai:configure", settings),
   health: (draft) => ipcRenderer.invoke("ai:health", draft),
+  ping: () => ipcRenderer.invoke("ai:ping"),
   ask: (request) => ipcRenderer.invoke("ai:ask", request),
+  abort: () => ipcRenderer.invoke("ai:abort"),
   clear: () => ipcRenderer.invoke("ai:clear"),
+  listThreads: () => ipcRenderer.invoke("ai:list-threads"),
+  loadThread: (threadId) => ipcRenderer.invoke("ai:load-thread", threadId),
+  deleteThread: (threadId) => ipcRenderer.invoke("ai:delete-thread", threadId),
+  clearThreads: () => ipcRenderer.invoke("ai:clear-threads"),
   onEvidence: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on("ai:evidence", listener);
