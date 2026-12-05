@@ -1,6 +1,8 @@
 # Widget Lịch học UNETI
 
-UNETI Schedule Widget là một ứng dụng desktop giúp sinh viên UNETI xem lịch học nhanh chóng và tiện lợi.
+Tiếng Việt | [English](README.en.md)
+
+UNETI Schedule Widget là ứng dụng desktop giúp sinh viên UNETI xem lịch học, tra bảng điểm, tính GPA và hỏi nhanh quy chế đào tạo ngay trên Windows.
 
 ![Phiên bản](https://img.shields.io/github/package-json/v/hoaug-tran/uneti-schedule-app?label=Phiên%20bản&style=for-the-badge&color=16a34a)
 ![Nền tảng](https://img.shields.io/badge/platform-Windows-2563eb?label=Nền%20tảng&style=for-the-badge)
@@ -9,18 +11,16 @@ UNETI Schedule Widget là một ứng dụng desktop giúp sinh viên UNETI xem 
 
 ## Giới thiệu
 
-Widget này mình viết để theo dõi lịch học UNETI cho tiện. Thay vì phải mở trình duyệt, đăng nhập vào trang lịch của trường rồi thao tác nhiều bước mỗi lần muốn xem - và đôi khi website còn không truy cập được - thì giờ chỉ cần click vào tray icon là xong.
+Widget này mình viết để theo dõi lịch học và điểm số ở UNETI cho tiện. Thay vì phải mở trình duyệt, đăng nhập vào cổng sinh viên rồi bấm qua nhiều bước mỗi lần cần xem - và đôi khi trang web trường còn chậm hoặc lỗi - thì giờ chỉ cần bấm vào tray icon là xong.
 
-Ứng dụng hỗ trợ xem offline, nên ngay cả khi server trường gặp sự cố hoặc mất kết nối internet, bạn vẫn có thể xem lịch đã lưu.
+Ứng dụng lưu dữ liệu cục bộ để xem được khi offline, nên kể cả mất mạng hay cổng trường bảo trì, bạn vẫn mở lại lịch và bảng điểm đã tải trước đó. Khi đang chạy, có mạng và phiên đăng nhập còn hiệu lực, widget tự làm mới tuần hiện tại mỗi 1 giờ và tuần kế tiếp mỗi 6 giờ. Ngoài ra bạn có thể bấm Làm mới bất cứ lúc nào.
 
-Ứng dụng tự động làm mới tuần hiện tại mỗi giờ và tuần sau mỗi 6 giờ khi đang chạy, có kết nối và phiên đăng nhập còn hiệu lực. Ngoài ra, bạn cũng có thể bấm Làm mới thủ công bất cứ lúc nào khi cần.
-
-## Một số hình ảnh của Widget
+## Hình ảnh giao diện
 
 <p align="center">
   <img src="assets/img/regular.png" width="100%" />
 </p>
-<p align="center"><i>Lịch học thường</i></p>
+<p align="center"><i>Lịch học theo tuần</i></p>
 
 <p align="center">
   <img src="assets/img/exam.png" width="100%" />
@@ -30,28 +30,42 @@ Widget này mình viết để theo dõi lịch học UNETI cho tiện. Thay vì
 <p align="center">
   <img src="assets/img/gpa.png" width="100%" />
 </p>
-<p align="center"><i>Bảng điểm và GPA</i></p>
+<p align="center"><i>Bảng điểm và tổng kết GPA</i></p>
+
+<p align="center">
+  <img src="assets/img/course-detail.png" width="100%" />
+</p>
+<p align="center"><i>Chi tiết điểm thành phần và máy tính điểm dự kiến</i></p>
 
 <p align="center">
   <img src="assets/img/aim.png" width="100%" />
 </p>
-<p align="center"><i>Mô phỏng điểm GPA & biến động xếp loại</i></p>
+<p align="center"><i>Mô phỏng điểm GPA và biến động xếp loại</i></p>
 
 <p align="center">
   <img src="assets/img/suggest.png" width="100%" />
 </p>
-<p align="center"><i>Gợi ý môn cần cải thiện điểm số để đạt mục tiêu</i></p>
+<p align="center"><i>Gợi ý môn cần cải thiện để đạt mục tiêu</i></p>
+
+<p align="center">
+  <img src="assets/img/ai-assistant.png" width="100%" />
+</p>
+<p align="center"><i>Trợ lý học tập AI kèm lịch sử đoạn chat</i></p>
+
+<p align="center">
+  <img src="assets/img/ai-settings.png" width="100%" />
+</p>
+<p align="center"><i>Cài đặt kết nối AI và quyền chia sẻ dữ liệu</i></p>
 
 ## Tính năng chính
 
-- Hiển thị lịch học theo tuần
-- Tự động làm mới: tuần hiện tại mỗi 1 giờ, tuần sau mỗi 6 giờ
-- Hoạt động offline (dùng lịch đã lưu)
-- Xem bảng điểm, tính GPA hệ 4 và hệ 10, mô phỏng điểm dự kiến và lập kế hoạch cải thiện GPA. Các môn không tính GPA được phân loại riêng.
-- Dark/Light theme
-- Tiếng Việt/English
-- Tray icon để truy cập nhanh
-- Tự động kiểm tra cập nhật mỗi 6 giờ
+- Xem lịch học, lịch thi theo tuần kèm nhắc lịch theo giờ Việt Nam
+- Tự động làm mới: tuần hiện tại mỗi 1 giờ, tuần sau mỗi 6 giờ; hỗ trợ xem offline từ dữ liệu đã lưu
+- Xem bảng điểm và tính GPA hệ 4, hệ 10 theo từng học kỳ và tích lũy; tự gộp môn học lại, môn cải thiện theo điểm cao nhất (QĐ 832) và tách riêng môn không tính GPA (GDTC, GDQP...)
+- Bấm vào từng môn để xem bảng điểm thành phần, lịch sử các lần học trước và tính điểm dự kiến riêng cho môn lý thuyết/kết hợp (`40/60`) hoặc môn thực hành (trung bình cộng hệ số 1)
+- Mô phỏng GPA 2 chiều (chọn điểm chữ hoặc gõ điểm hệ 10) và tự động gợi ý số môn ít nhất cần cải thiện để đạt mục tiêu (Xuất sắc, Giỏi, Khá)
+- Trợ lý học tập AI tra cứu lịch học, lịch thi, điểm số, điểm rèn luyện, tiến độ chương trình khung, mô phỏng/lập kế hoạch GPA và hỏi đáp quy chế UNETI (QĐ 832); hỗ trợ server mặc định hoặc API riêng (OpenAI-compatible, Gemini, Groq, 9router, Ollama) và lưu lịch sử chat mã hóa cục bộ
+- Giao diện Dark/Light, song ngữ Tiếng Việt/English, truy cập nhanh từ khay hệ thống và tự kiểm tra cập nhật mỗi 6 giờ
 
 ## Cài đặt
 
@@ -63,168 +77,147 @@ Widget này mình viết để theo dõi lịch học UNETI cho tiện. Thay vì
 
 1. Tải file `.exe` từ [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases)
 2. Chạy installer
-3. Mở ứng dụng và đăng nhập bằng tài khoản UNETI
+3. Mở ứng dụng và đăng nhập bằng tài khoản sinh viên UNETI
 
 > [!IMPORTANT]
-> Lần đầu cần internet để đăng nhập. Sau đó ứng dụng vẫn chạy được khi offline.
+> Lần đầu cần có mạng để đăng nhập và tải dữ liệu. Sau đó bạn vẫn mở xem được khi offline.
 
 ## Lưu ý & Từ chối trách nhiệm
 
 > [!IMPORTANT]
 > **TỪ CHỐI TRÁCH NHIỆM**
 >
-> Dự án này là một sáng kiến mã nguồn mở độc lập và **KHÔNG** trực thuộc, được ủy quyền hay liên kết với **Trường Đại học Kinh tế - Kỹ thuật Công nghiệp (UNETI)**.
+> Dự án này là một dự án mã nguồn mở độc lập, **KHÔNG** trực thuộc, không được ủy quyền hay liên kết với **Trường Đại học Kinh tế - Kỹ thuật Công nghiệp (UNETI)**.
 >
-> Ứng dụng hoạt động bằng cách truy cập cổng thông tin sinh viên public dưới danh nghĩa người dùng đã đăng nhập để tải dữ liệu lịch. Người dùng tự chịu trách nhiệm khi sử dụng. Tác giả không chịu trách nhiệm về bất kỳ lỗi hiển thị, lỡ lịch học/thi hay các vấn đề khác phát sinh từ việc sử dụng phần mềm.
+> Ứng dụng truy cập cổng thông tin sinh viên dưới phiên đăng nhập của chính người dùng để tải dữ liệu lịch và điểm. Người dùng tự chịu trách nhiệm khi sử dụng. Tác giả không chịu trách nhiệm về các sai lệch hiển thị, lỡ lịch học/thi hay vấn đề phát sinh khác.
 
 > [!NOTE]
-> Bộ cài hiện chưa có chữ ký số nên Windows có thể hiển thị tên nhà phát hành là "Unknown Publisher". Chỉ tải từ trang Releases của project và kiểm tra đúng phiên bản trước khi cài.
+> Bộ cài hiện chưa có chữ ký số nên Windows có thể báo "Unknown Publisher". Chỉ tải file từ trang Releases của repo này và kiểm tra đúng phiên bản trước khi cài.
 
 ## Sử dụng
 
 ### Đăng nhập
 
-Mở ứng dụng lần đầu sẽ hiện cửa sổ đăng nhập. Nhập tài khoản / mật khẩu trang sinh viên UNETI như bình thường.
+Mở ứng dụng lần đầu sẽ hiện cửa sổ đăng nhập cổng sinh viên UNETI. Bạn nhập tài khoản và mật khẩu trực tiếp trên trang của trường.
 
 > [!NOTE]
-> Bạn nhập mật khẩu trên trang đăng nhập UNETI. Ứng dụng lưu cookie phiên bằng Windows Credential Manager hoặc cơ chế mã hóa của hệ điều hành để truy cập dữ liệu theo tài khoản của bạn.
+> Ứng dụng không lưu mật khẩu. Chỉ lưu cookie phiên đã mã hóa bằng Windows Credential Manager hoặc cơ chế bảo vệ của hệ điều hành để tải dữ liệu cho tài khoản của bạn.
 
 ### Xem lịch
 
-Sau khi đăng nhập, lịch sẽ tự động hiển thị. Dùng nút "← Trước" và "Sau →" để chuyển tuần.
+Sau khi đăng nhập, lịch tuần hiện tại sẽ tự hiển thị. Dùng nút "Trước" và "Sau" để chuyển tuần, hoặc bấm "Hôm nay" để quay lại tuần hiện tại.
 
-### Xem & Lập kế hoạch GPA
+### Xem bảng điểm, chi tiết môn và lập kế hoạch GPA
 
-1. Click vào nút **GPA** trên thanh điều hướng.
-2. Hệ thống sẽ tự động load kết quả học tập chính thức từ trang sinh viên UNETI và tính toán GPA hệ 4, hệ 10 (theo kỳ và toàn khóa). Kỳ đang học được tự động nhận diện và hiển thị số tín chỉ đăng ký cùng danh sách môn chờ điểm thi.
-3. **Chọn mục tiêu**: Chọn xếp loại mong muốn (**Xuất sắc $\ge 3.60$**, **Giỏi $\ge 3.20$**, **Khá $\ge 2.50$**).
-4. **Gợi ý tự động**: Bấm nút **Gợi ý tự động** (✨), hệ thống sẽ phân tích và tự động chọn số môn ít nhất cần nâng lên điểm A để đạt xếp loại mục tiêu.
-5. **Mô phỏng tùy chỉnh**: Bạn có thể tự chọn mục tiêu (A, B+, B, C, D) cho từng môn ở cột **Mục tiêu**, hoặc gõ thẳng điểm số vào ô **Dự kiến ✎**. Cả hai sẽ tự đồng bộ 2 chiều theo thời gian thực và cập nhật ngay lập tức bảng tổng kết GPA bên trên. Bấm **Đặt lại** để quay về điểm thực tế ban đầu bất cứ lúc nào.
-6. Các môn không tính GPA (như Thể dục, Quốc phòng, kiểm tra Tiếng Anh đầu vào TOEIC...) được nhận diện và tự phân loại riêng, không ảnh hưởng đến điểm tích lũy.
+1. Bấm nút **GPA** trên thanh công cụ.
+2. Widget tự tải bảng điểm, tổng kết học kỳ và chương trình khung từ cổng UNETI để tính GPA hệ 4 và hệ 10. Các môn học lại hoặc học cải thiện được tự động gộp theo điểm cao nhất (Điều 11 QĐ 832), đồng thời hiển thị thanh tóm tắt tín chỉ nợ, môn đã cải thiện và tỷ lệ học lại theo Điều 25.
+3. **Xem chi tiết môn học**: Bấm trực tiếp vào tên bất kỳ môn nào để xem điểm chuyên cần, hệ số 1, hệ số 2, thực hành, điểm thi, tổng kết và lịch sử các lần học trước (nếu có).
+4. **Tính điểm dự kiến cho từng môn**: Ngay trong trang chi tiết môn, bạn có thể nhập thử điểm để biết cần tối thiểu bao nhiêu điểm thi (công thức `0.4 × Quá trình + 0.6 × Thi` cho môn lý thuyết/kết hợp) hoặc điểm bài thực hành tiếp theo (trung bình cộng hệ số 1 cho môn thực hành) để đạt các mốc `D`, `C`, `B`, `B+`, `A`.
+5. **Lập kế hoạch & mô phỏng GPA**: Chọn mục tiêu (**Xuất sắc ≥ 3.60**, **Giỏi ≥ 3.20**, **Khá ≥ 2.50**), bấm **Gợi ý tự động** để tìm ít môn nhất cần cải thiện, hoặc tự chọn điểm chữ / gõ điểm hệ 10 vào từng môn để xem GPA và xếp loại thay đổi ngay lập tức. Bấm **Xóa điểm dự kiến** để quay về điểm gốc.
+6. Các học phần không tính GPA (Giáo dục thể chất, Giáo dục quốc phòng, chuẩn đầu ra...) được tự động tách riêng, không ảnh hưởng tới điểm tích lũy.
 
-### Trợ lý học tập
+### Trợ lý học tập AI
 
-Bấm biểu tượng chat cạnh nút **GPA** để mở Trợ lý học tập trực tiếp ngay trong widget:
-- **Tra cứu thông tin học tập**: Hỏi nhanh lịch học, lịch thi, tra cứu điểm số các môn, danh sách môn nợ hoặc các môn đang chờ điểm.
-- **Tư vấn GPA & Quy chế**: Hỗ trợ giải đáp quy chế đào tạo UNETI (QĐ 832), mô phỏng điểm số học kỳ hoặc gợi ý kế hoạch cải thiện điểm để nâng hạng học lực.
-- **Tùy biến kết nối AI**: Hỗ trợ sử dụng máy chủ AI mặc định hoặc cấu hình API riêng (tương thích chuẩn OpenAI hoặc Ollama chạy cục bộ).
-- **An toàn & Riêng tư**: API key được mã hóa bảo vệ bởi hệ điều hành. Chỉ gửi dữ liệu học tập khi người dùng bật chia sẻ ngữ cảnh; không bao giờ gửi thông tin tài khoản hay mật khẩu đăng nhập.
+Bấm biểu tượng chat cạnh nút **GPA** để mở Trợ lý học tập ngay trong cửa sổ widget:
 
-### Làm mới lịch
-
-Click nút "Làm mới" để tải lịch mới nhất từ server. Nên làm mới trước những ngày quan trọng (thi, nộp đồ án...).
+- **Tra cứu dữ liệu học vụ**: Hỏi lịch học theo ngày/tuần, tìm lịch thi, xem điểm từng môn, điểm rèn luyện, danh sách môn nợ/chờ điểm và tiến độ tín chỉ theo chương trình khung của đúng ngành và khóa bạn đang học.
+- **Mô phỏng GPA & hỏi quy chế**: Mô phỏng gộp nhiều môn cùng lúc (ví dụ nâng 2 môn cũ lên B+ xem GPA đạt bao nhiêu), lập kế hoạch đạt mục tiêu GPA và tra cứu quy chế đào tạo UNETI (QĐ 832) kèm trích dẫn điều khoản và số trang.
+- **Tùy chọn kết nối AI**: Dùng luôn server mặc định có sẵn, hoặc chuyển sang **API riêng** (hỗ trợ OpenAI-compatible như OpenAI, Gemini, Groq, 9router hoặc Ollama chạy trên máy). Nút **Kiểm tra kết nối** hiển thị trực tiếp trạng thái và độ trễ (ms) trước khi lưu.
+- **Lịch sử & quyền riêng tư**: Lịch sử đoạn chat được lưu cục bộ trên máy, mã hóa theo tài khoản và tự xóa khi bạn đăng xuất hoặc đổi tài khoản. Bạn có thể bật/tắt quyền cho phép AI đọc dữ liệu học vụ bất cứ lúc nào trong phần Cài đặt; ứng dụng không bao giờ gửi mật khẩu, cookie hay mã sinh viên.
 
 > [!TIP]
-> Ứng dụng tự động làm mới mỗi giờ, nhưng bạn vẫn nên bấm "Làm mới" thủ công trước ngày thi để chắc chắn.
+> Server mặc định dùng GPU chia sẻ và xử lý theo hàng đợi nên có thể phản hồi chậm hơn khi nhiều người dùng cùng lúc. Nếu muốn phản hồi nhanh 1-3 giây, bạn có thể nhập API riêng trong Cài đặt AI.
+
+### Làm mới dữ liệu
+
+Bấm nút "Làm mới" để tải lại lịch học hoặc bảng điểm mới nhất từ cổng trường. Nên làm mới thủ công trước ngày thi hoặc đợt đăng ký học phần.
 
 ### Menu ở khay hệ thống
 
 Chuột phải vào tray icon để mở menu:
 
-- **Khởi động cùng Windows**: Tự động chạy khi khởi động máy
-- **Xoá dữ liệu lịch**: Xoá lịch đã lưu (dùng khi lịch bị lỗi)
-- **Đăng xuất**: Đăng xuất tài khoản và xoá hoàn toàn dữ liệu người dùng
-- **Xem nhật ký**: Xem file log (để debug khi có lỗi)
-- **Giới thiệu**: Xem version của ứng dụng, thông tin của dev
-- **Tự động kiểm tra cập nhật**: Tự động kiểm tra cập nhật khi có phiên bản mới (mặc định bật)
-- **Thoát**: Thoát ứng dụng
+- **Khởi động cùng Windows**: Tự chạy khi mở máy
+- **Xoá dữ liệu lịch**: Xoá lịch đã lưu (dùng khi lịch bị lệch)
+- **Đăng xuất**: Đăng xuất và xóa toàn bộ cookie, lịch, bảng điểm, lịch sử chat của tài khoản
+- **Xem nhật ký**: Mở file log để kiểm tra khi gặp lỗi
+- **Giới thiệu**: Xem phiên bản và thông tin tác giả
+- **Tự động kiểm tra cập nhật**: Bật/tắt tự kiểm tra bản mới (mặc định bật)
+- **Thoát**: Đóng hẳn ứng dụng
 
 ## FAQ
 
 **Q: Ứng dụng có miễn phí không?**  
-A: Có, hoàn toàn miễn phí và open-source.
+A: Có, miễn phí và mã nguồn mở theo giấy phép MIT.
 
 **Q: Ứng dụng có lưu mật khẩu không?**  
-A: Không. Ứng dụng chỉ lưu cookie session được mã hóa tại máy của bạn, không lưu mật khẩu.
+A: Không. Ứng dụng chỉ lưu cookie phiên được mã hóa trên máy của bạn, không lưu mật khẩu.
 
-**Q: Tại sao nhiều khi phải đăng nhập lại?**  
-A: Cookie của trường (UNETI) với mỗi tài khoản của sinh viên có thời hạn. Khi hết hạn thì phải đăng nhập lại.
+**Q: Trợ lý học tập AI có gửi thông tin cá nhân hay mật khẩu không?**  
+A: Không. Ứng dụng chỉ gửi câu hỏi và phần lịch/điểm cần thiết khi bạn bật chia sẻ dữ liệu học vụ. Mật khẩu, cookie, mã sinh viên và thông tin định danh cá nhân (họ tên, CCCD, số điện thoại, email...) không được gửi đi.
 
-**Q: Lịch có chính xác không?**  
-A: Lịch được lấy từ UNETI. Khi mất mạng hoặc không tải được dữ liệu mới, lịch đã lưu có thể chưa phản ánh thay đổi của trường; hãy đối chiếu cổng sinh viên khi cần.
+**Q: Tại sao thỉnh thoảng phải đăng nhập lại?**  
+A: Cookie phiên của cổng sinh viên UNETI có thời hạn. Khi phiên hết hạn thì cần đăng nhập lại để tải dữ liệu mới.
 
-**Q: Ứng dụng có hoạt động offline không?**  
-A: Có. Ứng dụng có thể dùng lịch đã lưu trong tối đa 30 ngày; lịch quá 6 giờ sẽ có cảnh báo. Khi có mạng và phiên đăng nhập còn hiệu lực, ứng dụng sẽ thử tải dữ liệu mới.
+**Q: Server AI mặc định phản hồi hơi chậm thì làm sao?**  
+A: Server mặc định dùng tài nguyên GPU chia sẻ nên xử lý tuần tự theo hàng đợi. Bạn có thể bấm biểu tượng cài đặt trong màn hình Trợ lý và chuyển sang dùng API riêng (OpenAI, Gemini, Groq, 9router hoặc Ollama chạy cục bộ) để phản hồi nhanh hơn.
+
+**Q: Ứng dụng có dùng offline được không?**  
+A: Có. Lịch đã lưu dùng được trong tối đa 30 ngày (quá 6 giờ sẽ hiện cảnh báo để bạn nhớ làm mới). Khi có mạng lại và phiên còn hạn, app sẽ tự tải mới.
 
 **Q: Dữ liệu lưu ở đâu?**  
-A: `%APPDATA%/uneti-schedule-widget/`. Cookie được lưu qua Windows Credential Manager hoặc mã hóa bằng cơ chế của hệ điều hành.
+A: `%APPDATA%/uneti-schedule-widget/`. Cookie, API key và lịch sử chat được bảo vệ bằng Windows Credential Manager hoặc cơ chế mã hóa `safeStorage` của hệ điều hành.
 
 ## Xử lý sự cố
 
 ### Không đăng nhập được
 
-**Mô tả lỗi**: Click nút Đăng nhập nhưng không mở cửa sổ đăng nhập.
+**Hiện tượng**: Bấm Đăng nhập nhưng không mở cửa sổ đăng nhập.
 
-**Thử các cách sau**:
+**Cách xử lý**:
 
 1. Kiểm tra kết nối internet
-2. Kiểm tra xem cổng sinh viên UNETI có đăng nhập được trên trình duyệt không
-3. Tắt ứng dụng đi và mở lại
-4. Chuột phải tray → Đăng xuất → Thử lại
+2. Thử mở cổng sinh viên UNETI trên trình duyệt xem trang trường có vào được không
+3. Tắt hẳn ứng dụng rồi mở lại
+4. Chuột phải tray → Đăng xuất → Đăng nhập lại
 
-### Lịch bị sai hoặc thiếu
+### Lịch hoặc điểm bị sai / thiếu
 
-**Mô tả lỗi**: Lịch không khớp với trang web UNETI.
+**Hiện tượng**: Dữ liệu trong widget chưa khớp với cổng UNETI.
 
-**Thử các cách sau**:
+**Cách xử lý**:
 
-1. Click nút "Làm mới"
-2. Nếu vẫn sai: Chuột phải tray → Xoá dữ liệu lịch → Thử lại
-3. Kiểm tra log: Chuột phải biểu tượng khay hệ thống → Xem nhật ký
+1. Bấm nút "Làm mới" ở màn hình tương ứng (Lịch hoặc GPA)
+2. Nếu lịch vẫn sai: Chuột phải tray → Xoá dữ liệu lịch → Làm mới lại
+3. Kiểm tra log: Chuột phải tray → Xem nhật ký
 
 ### Chuyển tuần bị văng ra đăng nhập
 
-**Mô tả lỗi**: Khi chuyển tuần click vào nút Trước/Sau bị chuyển hướng về màn hình đăng nhập.
-
-**Nguyên nhân**: Cookie hết hạn.
-
-**Giải pháp**: Đăng nhập lại.
+**Nguyên nhân**: Cookie phiên đã hết hạn. Đăng nhập lại là dùng tiếp bình thường.
 
 ### Thông báo "Bạn đang Offline" không biến mất
 
-**Mô tả lỗi**: Dù đã có mạng nhưng vẫn hiện thông báo offline.
+1. Đợi 5-10 giây để ứng dụng nhận lại kết nối
+2. Bấm nút "Làm mới"
+3. Nếu vẫn còn, chuột phải tray → Thoát → Mở lại ứng dụng
 
-**Thử các cách sau**:
+### Không tự cập nhật được
 
-1. Đợi 5-10 giây
-2. Click nút "Làm mới"
-3. Khởi động lại ứng dụng
-4. Nếu vẫn bị, chuột phải vào icon tray → Thoát → Mở lại ứng dụng
+**Nguyên nhân thường gặp**: mạng chập chờn, Windows Defender/antivirus chặn ghi file hoặc bộ cài tải về bị gián đoạn.
 
-### Ứng dụng không tự cập nhật / không thể cập nhật
+**Cách xử lý**:
 
-**Mô tả lỗi**: Ứng dụng không tự cập nhật phiên bản mới, hoặc đơn giản là không thể tự động cập nhật.
+1. Thoát hẳn ứng dụng
+2. Tải bản mới nhất từ trang [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases)
+3. Chạy bộ cài đè lên bản cũ (không cần gỡ trước)
 
-**Nguyên nhân có thể**:
+### Không tự khởi động cùng Windows
 
-- Kết nối mạng không ổn định
-- Quyền ghi file bị chặn bởi antivirus / Windows Defender
-- File update bị xóa trong quá trình tải
-- Lỗi trong ứng dụng hoặc bộ cài; xem nhật ký để xác định nguyên nhân
-
-**Giải pháp**:
-
-1. Thoát hoàn toàn ứng dụng
-2. Truy cập trang [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases)
-3. Tải và cài đặt **phiên bản mới nhất**
-4. Ghi đè lên bản cũ (không cần gỡ cài đặt trước)
-
-> [!NOTE]
-> Sau khi nâng cấp, ứng dụng có thể yêu cầu đăng nhập lại nếu phiên đã hết hạn hoặc định dạng dữ liệu lưu thay đổi.
-
-### Ứng dụng không tự động khởi động
-
-**Mô tả lỗi**: Dù đã bật "Khởi động cùng Windows" nhưng không tự khởi động.
-
-**Thử các cách sau**:
-
-1. Chuột phải vào tray icon → Tắt "Khởi động cùng Windows"
-2. Đợi 2 giây
-3. Chuột phải vào tray icon → Bật lại
-4. Restart máy để test
+1. Chuột phải tray → Tắt "Khởi động cùng Windows"
+2. Đợi 2 giây rồi bật lại
+3. Khởi động lại máy để kiểm tra
 
 > [!WARNING]
-> Nếu vẫn gặp lỗi, vui lòng mở [issue](https://github.com/hoaug-tran/uneti-schedule-app/issues) trên GitHub hoặc liên hệ qua email.
+> Nếu vẫn gặp lỗi, bạn có thể mở [issue](https://github.com/hoaug-tran/uneti-schedule-app/issues) trên GitHub hoặc gửi email cho mình.
 
 ## Phát triển
 
@@ -232,8 +225,8 @@ A: `%APPDATA%/uneti-schedule-widget/`. Cookie được lưu qua Windows Credenti
 
 - Electron 44.x
 - JavaScript (ES Modules)
-- JSON để lưu lịch và kết quả học tập
-- Keytar và Electron safeStorage để bảo vệ cookie
+- JSON để lưu lịch học, bảng điểm và cấu hình cục bộ
+- Keytar và Electron `safeStorage` để mã hóa cookie, API key và lịch sử chat
 - Lucide Icons & Vanilla CSS
 
 ### Chạy từ source
@@ -245,17 +238,19 @@ npm ci
 npm run dev
 ```
 
-### Build
+### Kiểm thử và Build
 
 ```bash
+npm run check
+npm test
 npm run build -- --publish never
 ```
 
-Bộ cài nằm trong `dist/`. Chạy `npm run check` và `npm test` trước khi build.
+Bộ cài nằm trong `dist/`. Nội dung GitHub Release được tự trích xuất từ mục khớp version trong [CHANGELOG.md](CHANGELOG.md).
 
-Nội dung GitHub Release được lấy tự động từ mục khớp version trong [CHANGELOG.md](CHANGELOG.md). Hướng dẫn thử máy chủ cập nhật: [TEST_UPDATE_SERVER.md](docs/TEST_UPDATE_SERVER.md).
-
-
+Tài liệu kỹ thuật bổ sung:
+- Kiến trúc Trợ lý học tập AI: [ARCHITECTURE.md](docs/ai/ARCHITECTURE.md)
+- Kiểm tra máy chủ cập nhật cục bộ: [TEST_UPDATE_SERVER.md](docs/TEST_UPDATE_SERVER.md)
 
 ## Giấy phép
 

@@ -3,6 +3,32 @@
 Các thay đổi được ghi theo phiên bản. Mô tả trên GitHub Release chỉ sử dụng nội
 dung của phiên bản tương ứng trong file này.
 
+## [Unreleased]
+
+### Trợ lý học tập AI
+
+- Thêm Trợ lý học tập ngay trong widget để tra cứu lịch học, lịch thi, bảng điểm, điểm rèn luyện, tiến độ chương trình khung, mô phỏng/lập kế hoạch GPA và quy chế đào tạo UNETI (QĐ 832).
+- Chạy định tuyến theo 10 công cụ chỉ đọc (lịch học, lịch thi, tổng quan học tập, tìm môn, môn nợ/chờ điểm, mô phỏng đơn/nhiều môn, lập kế hoạch GPA, tiến độ chương trình khung, xu hướng học kỳ, tra cứu quy chế) kết hợp giới hạn phạm vi ngoài học vụ và bộ kiểm tra số liệu phản hồi.
+- Tích hợp tra cứu quy chế QĐ 832 kết hợp BM25F, cosine và embedding (RRF), kèm trích dẫn nguồn và số trang.
+- Hỗ trợ kết nối máy chủ AI mặc định hoặc API riêng (OpenAI-compatible / Ollama), tự động kiểm tra trạng thái kết nối, hiển thị độ trễ khi thử kết nối và lưu lịch sử đoạn chat cục bộ theo tài khoản.
+- Hiển thị định dạng Markdown trong chat bằng DOM thuần (không dùng `innerHTML`) và chuẩn hóa ký hiệu `≥`, `≤`.
+
+### Điểm và kế hoạch GPA
+
+- Thêm trang chi tiết điểm học phần khi bấm vào tên môn: hiển thị điểm thành phần, công thức tính riêng cho môn lý thuyết/kết hợp (`40/60`) và môn thực hành (trung bình cộng hệ số 1), máy tính điểm dự kiến và lịch sử các lần học trước.
+- Gộp các môn học lại và học cải thiện theo kết quả cao nhất (QĐ 832 Điều 11) khỏi bảng GPA chính, bổ sung thanh theo dõi tín chỉ nợ, số môn đã cải thiện và tỷ lệ tín chỉ học lại theo Điều 25.
+- Đồng bộ chương trình khung (`ChuongTrinhKhung_MonTuongDuong_Load_ByMaSinhVien`) và hồ sơ học vụ không chứa thông tin định danh cá nhân từ cổng UNETI; tách riêng tín chỉ tính GPA và tín chỉ không tính GPA (GDTC/GDQP) theo ngành, khóa và chuyên ngành của sinh viên.
+
+### Bảo mật và dữ liệu
+
+- Thêm công tắc bật/tắt chia sẻ dữ liệu học vụ cho AI; chặn câu hỏi chứa thông tin đăng nhập hoặc API key và che dữ liệu nhạy cảm trong phản hồi.
+- Mã hóa API key và lịch sử chat theo từng tài khoản bằng `safeStorage`; cô lập phiên trò chuyện và xóa lịch sử khi đổi tài khoản hoặc đăng xuất.
+- Bổ sung kiểm tra tham số IPC cho các kênh AI, danh sách trắng endpoint HTTPS cổng UNETI và gateway loopback cho Ollama cục bộ.
+
+### Kiểm thử và tài liệu
+
+- Thêm bộ unit test, kiểm thử hội thoại, kiểm thử giao diện Electron và tài liệu kiến trúc trợ lý học tập.
+
 ## [1.9.5] - 2026-10-23
 
 ### Bảo mật và cập nhật
