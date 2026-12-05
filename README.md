@@ -6,8 +6,8 @@ Xem lịch học, lịch thi, bảng điểm và GPA ngay trên Windows, kèm tr
 
 ![Phiên bản](https://img.shields.io/github/package-json/v/hoaug-tran/uneti-schedule-app?label=Phi%C3%AAn%20b%E1%BA%A3n&style=for-the-badge&color=16a34a)
 ![Nền tảng](https://img.shields.io/badge/N%E1%BB%81n%20t%E1%BA%A3ng-Windows%2010%2F11-2563eb?style=for-the-badge)
-![Ngôn ngữ](https://img.shields.io/badge/Ng%C3%B4n%20ng%E1%BB%AF-JavaScript-f7df1e?style=for-the-badge&logo=javascript&logoColor=black)
-![Electron](https://img.shields.io/badge/Electron-44.x-47848f?style=for-the-badge&logo=electron&logoColor=white)
+![Ngôn ngữ](https://img.shields.io/badge/Ng%C3%B4n%20ng%E1%BB%AF-JavaScript-f7df1e?style=for-the-badge)
+![Electron](https://img.shields.io/badge/Electron-44.x-47848f?style=for-the-badge)
 ![Giấy phép](https://img.shields.io/badge/Gi%E1%BA%A5y%20ph%C3%A9p-MIT-22c55e?style=for-the-badge)
 
 [Tính năng](#tính-năng) | [Giao diện](#giao-diện) | [Cài đặt](#cài-đặt) | [Hướng dẫn](#hướng-dẫn-sử-dụng) | [Trợ lý AI](#trợ-lý-học-tập-ai) | [FAQ](#faq-và-xử-lý-sự-cố) | [English](README.en.md)
@@ -112,20 +112,16 @@ Bấm biểu tượng chat cạnh nút **GPA** để mở. Hỏi bằng tiếng 
 
 ### Câu hỏi thường gặp
 
-**Có miễn phí không?**
-Có, mã nguồn mở theo giấy phép MIT.
-
-**Có lưu mật khẩu không?**
-Không. Chỉ lưu cookie phiên đã mã hóa bằng Windows Credential Manager hoặc `safeStorage`.
-
-**Sao thỉnh thoảng phải đăng nhập lại?**
-Cookie của cổng UNETI có thời hạn, hết hạn thì đăng nhập lại.
-
-**Dùng offline được không?**
-Được. Lịch đã lưu dùng được tối đa 30 ngày, quá 6 giờ sẽ có cảnh báo để bạn nhớ làm mới.
-
-**Dữ liệu lưu ở đâu?**
-Trong `%APPDATA%/uneti-schedule-widget/`.
+| Câu hỏi | Trả lời |
+| --- | --- |
+| Có miễn phí không? | Có, mã nguồn mở theo giấy phép MIT. |
+| Có lưu mật khẩu không? | Không. Chỉ lưu cookie phiên, mã hóa bằng Windows Credential Manager hoặc `safeStorage`. |
+| Sao thỉnh thoảng phải đăng nhập lại? | Cookie của cổng UNETI có thời hạn, hết hạn thì đăng nhập lại. |
+| Dùng offline được không? | Được. Lịch đã lưu dùng được tối đa 30 ngày, quá 6 giờ sẽ có cảnh báo để bạn nhớ làm mới. |
+| Dữ liệu lưu ở đâu? | Trong `%APPDATA%/uneti-schedule-widget/`. Đăng xuất sẽ xóa sạch cookie, lịch, bảng điểm và lịch sử chat. |
+| Trợ lý AI có đọc được mật khẩu, mã sinh viên của mình không? | Không. Chỉ gửi câu hỏi và phần lịch, điểm cần thiết, và chỉ khi bạn bật chia sẻ. Bảng chi tiết ở mục [Trợ lý học tập AI](#trợ-lý-học-tập-ai). |
+| Dùng API riêng có mất phí không? | Do nhà cung cấp bạn chọn quyết định. Server mặc định và Ollama chạy trên máy thì không tính phí. |
+| Có bản cho macOS hay Linux không? | Chưa, hiện chỉ hỗ trợ Windows 10/11 (64-bit). |
 
 ### Xử lý sự cố
 
@@ -137,9 +133,10 @@ Trong `%APPDATA%/uneti-schedule-widget/`.
 | Báo "Bạn đang Offline" mãi không tắt | Đợi 5-10 giây rồi bấm **Làm mới**. Không hết thì chuột phải tray, chọn **Thoát** và mở lại. |
 | Không tự cập nhật được | Thoát hẳn app, tải bản mới ở [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases) rồi cài đè lên bản cũ. |
 | Không tự chạy cùng Windows | Chuột phải tray, tắt **Khởi động cùng Windows**, đợi 2 giây rồi bật lại. |
-| AI trả lời chậm hoặc báo lỗi kết nối | Bấm biểu tượng cài đặt trong Trợ lý, dùng **Kiểm tra kết nối** để xem ping. Server mặc định đông người thì chuyển sang API riêng. |
+| AI trả lời chậm hoặc báo lỗi kết nối | Vào cài đặt trong Trợ lý, bấm **Kiểm tra kết nối** để xem ping. Server mặc định đông người thì chuyển sang API riêng. |
 
-Vẫn lỗi thì mở [issue](https://github.com/hoaug-tran/uneti-schedule-app/issues) hoặc gửi email cho mình.
+> [!TIP]
+> Vẫn lỗi thì mở [issue](https://github.com/hoaug-tran/uneti-schedule-app/issues) hoặc gửi email cho mình, nhớ đính kèm nội dung từ **Xem nhật ký** (log đã được che thông tin nhạy cảm).
 
 ## Phát triển
 

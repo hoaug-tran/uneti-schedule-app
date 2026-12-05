@@ -6,8 +6,8 @@ Class schedule, exams, transcript and GPA on Windows, plus an AI assistant for q
 
 ![Version](https://img.shields.io/github/package-json/v/hoaug-tran/uneti-schedule-app?label=Version&style=for-the-badge&color=16a34a)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-2563eb?style=for-the-badge)
-![Language](https://img.shields.io/badge/Language-JavaScript-f7df1e?style=for-the-badge&logo=javascript&logoColor=black)
-![Electron](https://img.shields.io/badge/Electron-44.x-47848f?style=for-the-badge&logo=electron&logoColor=white)
+![Language](https://img.shields.io/badge/Language-JavaScript-f7df1e?style=for-the-badge)
+![Electron](https://img.shields.io/badge/Electron-44.x-47848f?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge)
 
 [Features](#features) | [Screenshots](#screenshots) | [Install](#installation) | [Usage](#usage) | [AI Assistant](#ai-study-assistant) | [FAQ](#faq-and-troubleshooting) | [Tiếng Việt](README.md)
@@ -112,20 +112,16 @@ Click the chat icon next to **GPA**. Questions in plain Vietnamese work, with or
 
 ### FAQ
 
-**Is it free?**
-Yes, open-source under the MIT License.
-
-**Does it store my password?**
-No. Only an encrypted session cookie, via Windows Credential Manager or `safeStorage`.
-
-**Why do I sign in again sometimes?**
-UNETI cookies expire. Sign in again when that happens.
-
-**Does it work offline?**
-Yes. Saved schedules work for up to 30 days, with a warning after 6 hours.
-
-**Where is data stored?**
-In `%APPDATA%/uneti-schedule-widget/`.
+| Question | Answer |
+| --- | --- |
+| Is it free? | Yes, open-source under the MIT License. |
+| Does it store my password? | No. Only a session cookie, encrypted with Windows Credential Manager or `safeStorage`. |
+| Why do I sign in again sometimes? | UNETI cookies expire. Sign in again when that happens. |
+| Does it work offline? | Yes. Saved schedules work for up to 30 days, with a warning after 6 hours. |
+| Where is data stored? | In `%APPDATA%/uneti-schedule-widget/`. Logging out wipes cookies, schedule, grades and chat history. |
+| Can the AI assistant see my password or student ID? | No. Only your question and the schedule/grade facts needed are sent, and only when sharing is on. See [AI Study Assistant](#ai-study-assistant) for the full table. |
+| Does a Custom API cost money? | That depends on the provider you pick. The default server and Ollama on your own machine are free. |
+| Is there a macOS or Linux build? | Not yet, Windows 10/11 (64-bit) only. |
 
 ### Troubleshooting
 
@@ -139,7 +135,8 @@ In `%APPDATA%/uneti-schedule-widget/`.
 | Does not start with Windows | Right-click tray, turn off **Start with Windows**, wait 2 seconds, turn it on again. |
 | AI is slow or shows a connection error | Open settings in the assistant and use **Test connection** to see ping. If the default server is busy, switch to a Custom API. |
 
-Still stuck? Open an [issue](https://github.com/hoaug-tran/uneti-schedule-app/issues) or email me.
+> [!TIP]
+> Still stuck? Open an [issue](https://github.com/hoaug-tran/uneti-schedule-app/issues) or email me, and attach the output of **View Logs** (logs are already scrubbed of sensitive data).
 
 ## Development
 
