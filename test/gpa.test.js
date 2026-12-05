@@ -11,6 +11,16 @@ import {
   gradeOfScore10,
   gradePointOf,
   isGpaSubject,
+  parseSemesterOrder,
+  extractCourseScoreDetails,
+  resolveCourseRecords,
+  estimateProcessScore,
+  computeCourseFinalScore,
+  requiredExamScoreForTarget,
+  detectCourseGradingMode,
+  extractPracticeComponents,
+  computePracticeAverage,
+  requiredPracticeScoreForTarget,
   validateOverrides,
   validateSubjects,
   validateTargetGradeOverrides,
@@ -339,4 +349,240 @@ it("upstream administrative letters preserve numeric GPA and ungraded statuses r
     calculateGpa([{ courseId: "status", credits: 3, letter: "Miễn" }]).credits,
     0
   );
+});
+
+describe("UNETI QD 832 retake, grade improvement, semester ordering, and detail extraction", () => {
+  it("orders summer semesters (Hockyphu) after HK2 of the same academic year", () => {
+    assert.ok(
+      parseSemesterOrder("Hockyphu (2025 - 2026)") >
+        parseSemesterOrder("2 (2025 - 2026)")
+    );
+    assert.ok(
+      parseSemesterOrder("1 (2026 - 2027)") >
+        parseSemesterOrder("Hockyphu (2025 - 2026)")
+    );
+  });
+
+  it("extracts full UNETI component scores from raw payload", () => {
+    const details = extractCourseScoreDetails({
+      courseId: "LAW101",
+      subjectName: "Pháp luật đại cương",
+      credits: 2,
+      semester: "Hockyphu (2025 - 2026)",
+      finalScore: 9.5,
+      gradePoint: 4.0,
+      letter: "A",
+      raw: {
+        TC_SV_KetQuaHocTap_DiemChuyenCan_LyThuyet: 10,
+        TC_SV_KetQuaHocTap_DiemHeSo11: 9.0,
+        TC_SV_KetQuaHocTap_DiemHeSo12: 9.5,
+        TC_SV_KetQuaHocTap_DiemHeSo21: 9.0,
+        TC_SV_KetQuaHocTap_DiemTBThuongKy: 9.2,
+        TC_SV_KetQuaHocTap_DiemThi1: 9.5,
+        TC_SV_KetQuaHocTap_DiemTongKet1: 9.5,
+        TC_SV_KetQuaHocTap_TenLoaiMonHoc: "Lý thuyết",
+        TC_SV_KetQuaHocTap_VangThi: false,
+        TC_SV_KetQuaHocTap_GhiChu1: "",
+      },
+    });
+    assert.equal(details.attendance.theory, 10);
+    assert.equal(details.coef1.length, 2);
+    assert.equal(details.coef2.length, 1);
+    assert.equal(details.avgProcess, 9.2);
+    assert.equal(details.exam1, 9.5);
+    assert.equal(details.final1, 9.5);
+    assert.equal(details.courseType, "Lý thuyết");
+    assert.equal(details.absent, false);
+  });
+
+  it("resolves improved, retaken, lower-retake, tie-breaker, and pending-retake courses per QD 832", () => {
+    const subjects = [
+      {
+        courseId: "LAW01",
+        subjectName: "Pháp luật đại cương",
+        credits: 2,
+        semester: "2 (2023 - 2024)",
+        finalScore: 4.7,
+        gradePoint: 1.0,
+        letter: "D",
+      },
+      {
+        courseId: "LAW01",
+        subjectName: "Pháp luật đại cương",
+        credits: 2,
+        semester: "Hockyphu (2025 - 2026)",
+        finalScore: 9.5,
+        gradePoint: 4.0,
+        letter: "A",
+      },
+      {
+        courseId: "ALG01",
+        subjectName: "Đại số tuyến tính",
+        credits: 3,
+        semester: "2 (2023 - 2024)",
+        finalScore: 3.4,
+        gradePoint: 0.5,
+        letter: "F+",
+      },
+      {
+        courseId: "ALG01",
+        subjectName: "Đại số tuyến tính",
+        credits: 3,
+        semester: "1 (2024 - 2025)",
+        finalScore: 4.1,
+        gradePoint: 1.0,
+        letter: "D",
+      },
+      {
+        courseId: "TIE01",
+        subjectName: "Kỹ thuật số",
+        credits: 3,
+        semester: "1 (2023 - 2024)",
+        finalScore: 7.1,
+        gradePoint: 3.0,
+        letter: "B",
+      },
+      {
+        courseId: "TIE01",
+        subjectName: "Kỹ thuật số",
+        credits: 3,
+        semester: "2 (2023 - 2024)",
+        finalScore: 7.6,
+        gradePoint: 3.0,
+        letter: "B",
+      },
+      {
+        courseId: "PEND_RET",
+        subjectName: "Xác suất thống kê",
+        credits: 3,
+        semester: "2 (2023 - 2024)",
+        finalScore: 2.5,
+        gradePoint: 0.0,
+        letter: "F",
+      },
+      {
+        courseId: "PEND_RET",
+        subjectName: "Xác suất thống kê",
+        credits: 3,
+        semester: "1 (2026 - 2027)",
+        finalScore: null,
+        gradePoint: null,
+        letter: "",
+        isPending: true,
+      },
+    ];
+
+    const resolved = resolveCourseRecords(subjects);
+    assert.equal(resolved.courses.length, 4);
+
+    const law = resolved.byKey.get("law01");
+    assert.equal(law.resolution, "improved");
+    assert.equal(law.letter, "A");
+    assert.equal(law.semester, "Hockyphu (2025 - 2026)");
+    assert.equal(law.previousAttempts.length, 1);
+    assert.equal(law.previousAttempts[0].letter, "D");
+
+    const alg = resolved.byKey.get("alg01");
+    assert.equal(alg.resolution, "retaken_passed");
+    assert.equal(alg.letter, "D");
+    assert.equal(alg.previousAttempts.length, 1);
+    assert.equal(alg.previousAttempts[0].letter, "F+");
+
+    const tie = resolved.byKey.get("tie01");
+    assert.equal(tie.finalScore, 7.6);
+
+    const pendRet = resolved.byKey.get("pend_ret");
+    assert.equal(pendRet.resolution, "retaking");
+    assert.equal(pendRet.isPending, true);
+    assert.equal(pendRet.previousAttempts.length, 1);
+    assert.equal(pendRet.previousAttempts[0].letter, "F");
+
+    assert.equal(resolved.stats.improvedCount, 2);
+    assert.equal(resolved.stats.retakenPassedCount, 1);
+    assert.equal(resolved.stats.retakeCredits, 6);
+    assert.equal(resolved.stats.failedCredits, 3);
+  });
+
+  it("computes UNETI 40/60 process score, final grade, and minimum required exam scores accurately", () => {
+    const est = estimateProcessScore({
+      credits: 3,
+      avgProcess: null,
+      attendance: { theory: 10, practice: null, rollCall: 0 },
+      coef1: [{ index: 1, value: 10 }],
+      coef2: [
+        { index: 1, value: 10 },
+        { index: 2, value: 9 },
+        { index: 3, value: 9 },
+      ],
+      practice: [],
+      avgPractice: null,
+    });
+    assert.equal(est.source, "estimated");
+    assert.equal(est.value, 9.6);
+
+    const calc = computeCourseFinalScore(8.0, 9.0, 0.4);
+    assert.equal(calc.finalScore, 8.6);
+    assert.equal(calc.letter, "A");
+    assert.equal(calc.point, 4.0);
+    assert.equal(calc.passed, true);
+
+    const reqA = requiredExamScoreForTarget(8.0, 8.5, 0.4);
+    assert.equal(reqA.achievable, true);
+    assert.equal(reqA.examScore, 8.8);
+
+    const reqImp = requiredExamScoreForTarget(2.0, 8.5, 0.4);
+    assert.equal(reqImp.achievable, false);
+  });
+
+  it("detects practice vs hybrid 40/60 courses and computes UNETI equal-weight practice averages", () => {
+    const purePractice = {
+      courseType: "Thực hành",
+      avgProcess: null,
+      avgPractice: 9.0,
+      attendance: { theory: null, practice: 10, rollCall: null },
+      coef1: [],
+      coef2: [],
+      practice: [
+        { index: 1, value: 9 },
+        { index: 2, value: 9 },
+        { index: 3, value: 8 },
+        { index: 4, value: 9 },
+      ],
+      exam1: null,
+      exam2: null,
+      examFinal: null,
+    };
+    assert.equal(detectCourseGradingMode(purePractice), "practice");
+    const comps = extractPracticeComponents(purePractice);
+    assert.deepEqual(comps, [10, 9, 9, 8, 9]);
+    const avg = computePracticeAverage(comps);
+    assert.equal(avg.finalScore, 9.0);
+    assert.equal(avg.letter, "A");
+    assert.equal(avg.point, 4.0);
+
+    const reqA = requiredPracticeScoreForTarget([10, 8, 8], 8.5);
+    assert.equal(reqA.achievable, true);
+    assert.equal(reqA.score, 7.8);
+
+    const hybridPractice = {
+      courseType: "Thực hành",
+      avgProcess: null,
+      avgPractice: null,
+      attendance: { theory: 9, practice: null, rollCall: null },
+      coef1: [{ index: 1, value: 8 }],
+      coef2: [{ index: 1, value: 8 }],
+      practice: [],
+      exam1: 7.5,
+      exam2: null,
+      examFinal: 7.5,
+    };
+    assert.equal(detectCourseGradingMode(hybridPractice), "theory_40_60");
+
+    const estNoOfficial = estimateProcessScore({
+      ...purePractice,
+      avgPractice: null,
+    });
+    assert.equal(estNoOfficial.source, "estimated");
+    assert.equal(estNoOfficial.value, 9.0);
+  });
 });

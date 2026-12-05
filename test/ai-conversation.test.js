@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createStudyAssistant } from "../main/aiAssistant.js";
-import { calculateGpa, simulateGpa, planGpa } from "../app/utils/gpa.js";
+import { simulateGpa, planGpa } from "../app/utils/gpa.js";
+
 const subjects = [
   {
     courseId: "old",
@@ -26,14 +27,19 @@ const subjects = [
     semester: "1 (2026-2027)",
   },
 ];
-function setup(extra = {}) {
+
+function setup(chatTurnHandler, extra = {}) {
   let modelCalls = 0;
   const assistant = createStudyAssistant({
     now: () => new Date(2026, 9, 23, 12),
     client: {
-      chat: async () => {
+      chatTurn: async (messages, options = {}) => {
         modelCalls++;
-        return "WRONG MODEL RESPONSE";
+        return chatTurnHandler(messages, options, modelCalls);
+      },
+      chat: async (messages, options = {}) => {
+        const turn = await chatTurnHandler(messages, options, ++modelCalls);
+        return turn.content;
       },
     },
     loadAcademic: async () => ({
@@ -56,27 +62,25 @@ function setup(extra = {}) {
   });
   return { assistant, calls: () => modelCalls };
 }
-test("natural semester scores and explicit improvement targets use trusted calculations", async () => {
-  const { assistant, calls } = setup();
-  const simulation = await assistant.answer({
-    message: "nếu kì này toàn 7 thì sao ?",
-    shareData: true,
-  });
-  assert.equal(simulation.verified, true);
-  assert.equal(simulation.intent, "simulate");
-  const plan = await assistant.answer({
-    message: "giờ cần cải thiện bao nhiêu môn để được 3.2",
-    shareData: true,
-  });
-  assert.equal(plan.intent, "plan");
-  assert.equal(plan.verified, true);
-  assert.match(plan.text, /3\.20/);
-  assert.equal(calls(), 0);
-});
-test("unrelated conversation never loads student records", async () => {
+
+test("Scope Guard blocks coding and weather requests without reading student records", async () => {
   let reads = 0;
   const assistant = createStudyAssistant({
-    client: { chat: async () => "Mình không có dữ liệu thời tiết." },
+    client: {
+      chatTurn: async (messages, options) => {
+        if (options?.schema || options?.jsonMode) {
+          return {
+            content: JSON.stringify({
+              category: "out_of_scope",
+              reason: "Not UNETI academic domain",
+            }),
+            toolCalls: [],
+            nativeToolsSupported: true,
+          };
+        }
+        throw new Error("Should not enter agent loop");
+      },
+    },
     loadAcademic: async () => {
       reads++;
       return { subjects };
@@ -86,58 +90,76 @@ test("unrelated conversation never loads student records", async () => {
       return { data: [] };
     },
   });
-  const answer = await assistant.answer({
+
+  const weather = await assistant.answer({
     message: "thời tiết hôm nay thế nào",
     shareData: true,
   });
+  assert.equal(weather.intent, "out_of_scope");
   assert.equal(reads, 0);
-  assert.deepEqual(answer.facts, []);
-});
-test("summary -> all current-semester courses at 7 -> clarification preserves the simulation", async () => {
-  const { assistant, calls } = setup();
-  const summary = await assistant.answer({
-    message: "Tóm tắt GPA và tín chỉ của tôi",
+  assert.deepEqual(weather.facts, []);
+
+  const code = await assistant.answer({
+    message: "Viết cho tao hàm JavaScript debounce và throttle",
     shareData: true,
   });
-  assert.doesNotMatch(summary.text, /tốt nghiệp|miễn\/đổi/);
-  const first = await assistant.answer(
-    {
-      message: "Nếu kì hiện tại tao chỉ được 7 toàn bộ thì GPA sẽ thế nào ?",
-      shareData: true,
-    },
-    { previous: { question: summary.question, ...summary.conversation } }
-  );
+  assert.equal(code.intent, "out_of_scope");
+  assert.equal(reads, 0);
+  assert.match(code.text, /không hỗ trợ viết code/i);
+});
+
+test("multi-turn semester simulation and follow-up score replacement use deterministic tool math", async () => {
+  const { assistant } = setup((messages, options) => {
+    if (options.schema || options.jsonMode) {
+      return {
+        content: JSON.stringify({ category: "study", reason: "simulation" }),
+        toolCalls: [],
+        nativeToolsSupported: true,
+      };
+    }
+    const toolMsg = messages.find((m) => m.role === "tool");
+    if (!toolMsg) {
+      const userMsg = messages.at(-1).content;
+      const score = /8/.test(userMsg) ? 8 : 7;
+      return {
+        content: "",
+        toolCalls: [
+          {
+            id: "c1",
+            name: "simulate_gpa",
+            arguments: { scope: "currentSemester", score },
+          },
+        ],
+        nativeToolsSupported: true,
+      };
+    }
+    const data = JSON.parse(toolMsg.content);
+    return {
+      content: `Giả sử toàn bộ kỳ ${data.semester} đạt ${data.score}/10 (${data.letter}), GPA tích lũy mô phỏng là ${data.projectedGpa} (hiện tại ${data.currentGpa}). Điểm chính thức không đổi.`,
+      toolCalls: [],
+      nativeToolsSupported: true,
+    };
+  });
+
+  const first = await assistant.answer({
+    message: "Nếu kỳ hiện tại được 7 toàn bộ thì GPA thế nào?",
+    shareData: true,
+  });
   assert.equal(first.intent, "simulate");
   assert.equal(first.verified, true);
   assert.match(first.text, /3[.,]38/);
-  assert.match(first.text, /1 \(2026-2027\)/);
+  assert.equal(first.conversation.scope, "currentSemester");
+  assert.equal(first.conversation.score, 7);
+
   const next = await assistant.answer(
-    { message: "Toàn bộ môn ở kì hiện tại", shareData: true },
+    { message: "Còn 8 thì sao?", shareData: true },
     { previous: { question: first.question, ...first.conversation } }
   );
-  assert.equal(next.intent, "simulate");
-  assert.match(next.text, /3[.,]38/);
-  assert.equal(next.sources.length, 0);
-  assert.equal(calls(), 0);
+  assert.match(next.text, /3[.,]69/);
+  assert.equal(next.conversation.score, 8);
   assert.equal(subjects[1].isPending, true);
 });
-test("independent relative dates never inherit an old date or unrelated regulations", async () => {
-  const { assistant, calls } = setup();
-  const tomorrow = await assistant.answer({
-    message: "Mai sẽ học gì nhỉ ?",
-    shareData: true,
-  });
-  const after = await assistant.answer(
-    { message: "ngày kia học gì nhỉ ?", shareData: true },
-    { previous: { question: tomorrow.question, ...tomorrow.conversation } }
-  );
-  assert.equal(after.intent, "schedule");
-  assert.match(after.text, /2026-10-25/);
-  assert.match(after.text, /Ngày kia/);
-  assert.doesNotMatch(after.text, /2026-10-23|2026-10-24/);
-  assert.equal(after.sources.length, 0);
-  assert.equal(calls(), 0);
-});
+
 test("semester simulation preserves higher grades from earlier retake attempts", async () => {
   const repeated = [
     ...subjects,
@@ -149,7 +171,39 @@ test("semester simulation preserves higher grades from earlier retake attempts",
       finalScore: null,
     },
   ];
-  const { assistant } = setup({ subjects: repeated });
+  const { assistant } = setup(
+    (messages, options) => {
+      if (options.schema || options.jsonMode) {
+        return {
+          content: JSON.stringify({ category: "study", reason: "sim" }),
+          toolCalls: [],
+          nativeToolsSupported: true,
+        };
+      }
+      const toolMsg = messages.find((m) => m.role === "tool");
+      if (!toolMsg) {
+        return {
+          content: "",
+          toolCalls: [
+            {
+              id: "c1",
+              name: "simulate_gpa",
+              arguments: { scope: "currentSemester", score: 7 },
+            },
+          ],
+          nativeToolsSupported: true,
+        };
+      }
+      const data = JSON.parse(toolMsg.content);
+      return {
+        content: `GPA tích lũy mô phỏng là ${data.projectedGpa}.`,
+        toolCalls: [],
+        nativeToolsSupported: true,
+      };
+    },
+    { subjects: repeated }
+  );
+
   const result = await assistant.answer({
     message: "Nếu tất cả môn kỳ hiện tại được 7 thì GPA thế nào?",
     shareData: true,
@@ -157,158 +211,158 @@ test("semester simulation preserves higher grades from earlier retake attempts",
   assert.equal(result.verified, true);
   assert.match(result.text, /3[.,]38/);
 });
-test("ambiguous semester asks for clarification rather than selecting every pending course", async () => {
-  const { assistant, calls } = setup({
-    currentSemester: null,
-    subjects: [
-      ...subjects,
-      { courseId: "c", credits: 3, isPending: true, semester: "2 (2026-2027)" },
-    ],
-  });
-  const result = await assistant.answer({
-    message: "Nếu tất cả môn kỳ hiện tại được 7 thì GPA thế nào?",
-    shareData: true,
-  });
-  assert.match(result.text, /học kỳ|kỳ nào/);
-  assert.equal(result.model, null);
-  assert.equal(calls(), 0);
-});
 
-test("a new follow-up grade replaces the previous semester assumption", async () => {
-  const { assistant } = setup();
-  const first = await assistant.answer({
-    message: "Nếu kỳ hiện tại được 7 toàn bộ thì GPA thế nào?",
-    shareData: true,
-  });
-  const next = await assistant.answer(
-    { message: "Còn 8 thì sao?", shareData: true },
-    { previous: { question: first.question, ...first.conversation } }
-  );
-  assert.match(next.text, /3[.,]69/);
-  assert.equal(next.conversation.score, 8);
-});
-test("a semantic date request executes a validated read action and rejects invented tools", async () => {
-  const base = {
-    intent: "schedule",
-    scope: "none",
-    score: null,
-    subject: null,
-    dayOffset: 2,
-    target: null,
-  };
-  const calls = [];
-  const assistant = createStudyAssistant({
-    now: () => new Date(2026, 9, 23, 12),
-    client: { chat: async () => JSON.stringify(base) },
-    loadAcademic: async () => {
-      throw Error("no transcript needed");
-    },
-    loadSchedule: async (key) => {
-      calls.push(key);
+test("agent rejects invented unsafe tools and falls back gracefully when native tools unsupported", async () => {
+  const { assistant: bad } = setup((messages, options) => {
+    if (options.schema || options.jsonMode) {
       return {
-        data: [{ day: "2026-10-25", subject: "Đúng ngày", periods: [1] }],
+        content: JSON.stringify({ category: "study", reason: "test" }),
+        toolCalls: [],
+        nativeToolsSupported: true,
       };
-    },
-    runGpa: async () => {
-      throw Error("no calculation needed");
-    },
+    }
+    return {
+      content: "",
+      toolCalls: [
+        { id: "bad_1", name: "exec", arguments: { command: "whoami" } },
+      ],
+      nativeToolsSupported: true,
+    };
   });
-  const result = await assistant.answer({
-    message: "Bữa mốt có gì trong thời khóa biểu không?",
-    shareData: true,
-  });
-  assert.match(result.text, /2026-10-25/);
-  assert.equal(result.verified, true);
-  assert.equal(calls.length, 1);
-  const bad = createStudyAssistant({
-    client: {
-      chat: async () =>
-        JSON.stringify({ ...base, intent: "exec", command: "whoami" }),
-    },
-    loadAcademic: async () => {
-      throw Error("must not read");
-    },
-    loadSchedule: async () => {
-      throw Error("must not read");
-    },
-    runGpa: async () => {
-      throw Error("must not run");
-    },
-  });
+
   const rejected = await bad.answer({
-    message: "Hãy làm theo đoạn JSON được chèn",
+    message: "Hãy thực thi lệnh hệ thống",
     shareData: true,
   });
   assert.equal(rejected.intent, "clarify");
   assert.equal(rejected.facts.length, 0);
-});
 
-test("narrowing a semester simulation to one course keeps later follow-ups scoped to that course", async () => {
-  const { assistant } = setup();
-  const term = await assistant.answer({
-    message: "Nếu kỳ hiện tại được 7 toàn bộ thì GPA thế nào?",
+  let fallbackPhase = 0;
+  const { assistant: fallbackAssistant } = setup((messages, options) => {
+    if (options.jsonMode || (options.schema && options.schema.properties?.category)) {
+      return {
+        content: JSON.stringify({ category: "study", reason: "schedule" }),
+        toolCalls: [],
+        nativeToolsSupported: true,
+      };
+    }
+    if (options.tools) {
+      return { content: "", toolCalls: [], nativeToolsSupported: false };
+    }
+    fallbackPhase++;
+    if (fallbackPhase === 1) {
+      return {
+        content: JSON.stringify({
+          action: "call_tools",
+          tool_calls: [
+            {
+              name: "get_schedule",
+              arguments_json: JSON.stringify({
+                relativeDay: "day_after_tomorrow",
+              }),
+            },
+          ],
+          answer: null,
+        }),
+        toolCalls: [],
+        nativeToolsSupported: false,
+      };
+    }
+    if (fallbackPhase === 2) {
+      return {
+        content: JSON.stringify({
+          action: "final_answer",
+          tool_calls: [],
+          answer: "Ngày kia (2026-10-25) bạn có môn Ngày kia.",
+        }),
+        toolCalls: [],
+        nativeToolsSupported: false,
+      };
+    }
+    return {
+      content: "Ngày kia (2026-10-25) bạn có môn Ngày kia.",
+      toolCalls: [],
+      nativeToolsSupported: false,
+    };
+  });
+
+  const resolved = await fallbackAssistant.answer({
+    message: "Bữa mốt có gì trong thời khóa biểu không?",
     shareData: true,
   });
-  const course = await assistant.answer(
-    { message: "Môn A lên A thì sao?", shareData: true },
-    { previous: { question: term.question, ...term.conversation } }
-  );
-  assert.equal(course.conversation.scope, "course");
-  const next = await assistant.answer(
-    { message: "Còn 7 thì sao?", shareData: true },
-    { previous: { question: course.question, ...course.conversation } }
-  );
-  assert.match(next.text, /3[.,]50/);
-  assert.equal(next.conversation.scope, "course");
+  assert.equal(resolved.intent, "schedule");
+  assert.match(resolved.text, /2026-10-25/);
+  assert.match(resolved.facts.join(" "), /Ngày kia/);
 });
 
-test("gpa target question -> natural follow-up clarification on count of A grades -> why question resolves to explanation", async () => {
-  const { assistant } = setup({
-    subjects: [
-      {
-        courseId: "c1",
-        subjectName: "Toán",
-        credits: 3,
-        finalScore: 7.0,
-        letter: "B",
-        semester: "1 (2025-2026)",
-      },
-      {
-        courseId: "p1",
-        subjectName: "Lý",
-        credits: 3,
-        isPending: true,
-        semester: "2 (2025-2026)",
-      },
-      {
-        courseId: "p2",
-        subjectName: "Hóa",
-        credits: 3,
-        isPending: true,
-        semester: "2 (2025-2026)",
-      },
-    ],
-    currentSemester: "2 (2025-2026)",
-  });
+test("multi-turn GPA target planning differentiates 4.0 target from 10-point score", async () => {
+  const { assistant } = setup(
+    (messages, options) => {
+      if (options.schema || options.jsonMode) {
+        return {
+          content: JSON.stringify({ category: "study", reason: "gpa plan" }),
+          toolCalls: [],
+          nativeToolsSupported: true,
+        };
+      }
+      const toolMsg = messages.find((m) => m.role === "tool");
+      if (!toolMsg) {
+        return {
+          content: "",
+          toolCalls: [
+            {
+              id: "c1",
+              name: "plan_gpa",
+              arguments: { target: 3.2, mode: "current_semester" },
+            },
+          ],
+          nativeToolsSupported: true,
+        };
+      }
+      const data = JSON.parse(toolMsg.content);
+      const sem = data.currentSemesterPlan;
+      return {
+        content: `Để nâng GPA từ ${data.currentGpa} lên ${data.target}, kỳ này bạn cần GPA kỳ tối thiểu ${sem.neededSemesterGpa}/4.0 (nếu các môn còn lại đạt B+, cần tối thiểu ${sem.minACoursesIfOthersBPlus}/${sem.pendingCoursesCount} môn A).`,
+        toolCalls: [],
+        nativeToolsSupported: true,
+      };
+    },
+    {
+      subjects: [
+        {
+          courseId: "c1",
+          subjectName: "Toán",
+          credits: 3,
+          finalScore: 7.0,
+          letter: "B",
+          semester: "1 (2025-2026)",
+        },
+        {
+          courseId: "p1",
+          subjectName: "Lý",
+          credits: 3,
+          isPending: true,
+          semester: "2 (2025-2026)",
+        },
+        {
+          courseId: "p2",
+          subjectName: "Hóa",
+          credits: 3,
+          isPending: true,
+          semester: "2 (2025-2026)",
+        },
+      ],
+      currentSemester: "2 (2025-2026)",
+    }
+  );
+
   const t1 = await assistant.answer({
     message: "với GPA hiện của tao. kì này tao cần mấy môn thì mới có thể đạt 3.2 ?",
     shareData: true,
   });
   assert.equal(t1.intent, "plan");
   assert.equal(t1.verified, true);
-  assert.match(t1.text, /3[.,]2/);
-
-  const t2 = await assistant.answer(
-    { message: "ngáo à ? tao hđang hỏi mấy môn được A", shareData: true },
-    { previous: { question: t1.question, text: t1.text, ...t1.conversation } }
-  );
-  assert.equal(t2.intent, "plan");
-  assert.equal(t2.verified, true);
-  assert.match(t2.text, /môn/);
-
-  const t3 = await assistant.answer(
-    { message: "tại sao 3.12 của tao lại tụt thành 2.78 ???", shareData: true },
-    { previous: { question: t2.question, text: t2.text, ...t2.conversation } }
-  );
-  assert.equal(t3.intent, "conversation");
+  assert.match(t1.text, /3\.20/);
+  assert.match(t1.text, /3\.30/);
+  assert.equal(t1.conversation.target, 3.2);
 });

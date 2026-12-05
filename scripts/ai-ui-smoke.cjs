@@ -13,7 +13,10 @@ app
   .whenReady()
   .then(async () => {
     const { createStudyAssistant } = await import("../main/aiAssistant.js");
-    const { simulateGpa, planGpa } = await import("../app/utils/gpa.js");
+    const { createAiChatStore } = await import("../main/aiChatStore.js");
+    const { simulateGpa, planGpa, solveCustomGpaPlan } = await import(
+      "../app/utils/gpa.js"
+    );
     const { knowledgeSources, knowledgeVersion } = await import(
       "../app/knowledge/uneti.js"
     );
@@ -31,47 +34,148 @@ app
     };
     const data = {
       updated_at: Date.now(),
+      summary: {
+        cumGpa4: 3.0,
+        cumGpa10: 7.0,
+        accumulatedCredits: 6,
+        debtCredits: 0,
+        academicRank: "Khá",
+      },
+      curriculum: { totalRequiredCredits: 150 },
       subjects: [
         {
           courseId: "demo-db",
           subjectName: "Cơ sở dữ liệu",
           credits: 3,
+          semester: "2 (2024 - 2025)",
           finalScore: 5.5,
+          gradePoint: 2.0,
           letter: "C",
+          raw: {
+            TC_SV_KetQuaHocTap_DiemChuyenCan_LyThuyet: 9,
+            TC_SV_KetQuaHocTap_DiemHeSo11: 6.5,
+            TC_SV_KetQuaHocTap_DiemHeSo21: 6.0,
+            TC_SV_KetQuaHocTap_DiemTBThuongKy: 6.4,
+            TC_SV_KetQuaHocTap_DiemThi1: 5.0,
+            TC_SV_KetQuaHocTap_DiemTongKet1: 5.5,
+            TC_SV_KetQuaHocTap_TenLoaiMonHoc: "Lý thuyết",
+          },
         },
         {
           courseId: "demo-web",
+          classSectionId: "2025_WEB_02",
           subjectName: "Lập trình web",
           credits: 3,
+          semester: "Hockyphu (2025 - 2026)",
           finalScore: 8.5,
+          gradePoint: 4.0,
           letter: "A",
+          raw: {
+            TC_SV_KetQuaHocTap_DiemChuyenCan_LyThuyet: 10,
+            TC_SV_KetQuaHocTap_DiemHeSo11: 8.5,
+            TC_SV_KetQuaHocTap_DiemHeSo12: 9.0,
+            TC_SV_KetQuaHocTap_DiemHeSo21: 8.5,
+            TC_SV_KetQuaHocTap_DiemTBThuongKy: 8.8,
+            TC_SV_KetQuaHocTap_DiemThi1: 8.3,
+            TC_SV_KetQuaHocTap_DiemTongKet1: 8.5,
+            TC_SV_KetQuaHocTap_TenLoaiMonHoc: "Lý thuyết",
+          },
+        },
+        {
+          courseId: "demo-web",
+          classSectionId: "2023_WEB_01",
+          subjectName: "Lập trình web",
+          credits: 3,
+          semester: "2 (2023 - 2024)",
+          finalScore: 4.5,
+          gradePoint: 1.0,
+          letter: "D",
+          raw: {
+            TC_SV_KetQuaHocTap_DiemTBThuongKy: 5.5,
+            TC_SV_KetQuaHocTap_DiemThi1: 3.8,
+            TC_SV_KetQuaHocTap_DiemTongKet1: 4.5,
+            TC_SV_KetQuaHocTap_TenLoaiMonHoc: "Lý thuyết",
+          },
+        },
+        {
+          courseId: "demo-lab",
+          classSectionId: "2025_LAB_01",
+          subjectName: "Thực hành mạng máy tính",
+          credits: 2,
+          semester: "1 (2025 - 2026)",
+          finalScore: 9.0,
+          gradePoint: 4.0,
+          letter: "A",
+          raw: {
+            TC_SV_KetQuaHocTap_DiemChuyenCan_ThucHanh: 10,
+            TC_SV_KetQuaHocTap_DiemThucHanh1: 9,
+            TC_SV_KetQuaHocTap_DiemThucHanh2: 9,
+            TC_SV_KetQuaHocTap_DiemThucHanh3: 8,
+            TC_SV_KetQuaHocTap_DiemThucHanh4: 9,
+            TC_SV_KetQuaHocTap_DiemTBThucHanh: 9.0,
+            TC_SV_KetQuaHocTap_DiemTongKet1: 9.0,
+            TC_SV_KetQuaHocTap_TenLoaiMonHoc: "Thực hành",
+          },
         },
       ],
     };
+    const memMap = new Map();
+    const chatStore = createAiChatStore({
+      store: {
+        get: (k) => memMap.get(k),
+        set: (k, v) => memMap.set(k, v),
+      },
+      encryption: { isSafeStorageAvailable: () => false },
+    });
+    const ownerId = "smoke-student-001";
     let modelCalls = 0;
     const assistant = createStudyAssistant({
       client: {
-        chat: async (_, options) => {
+        cacheKey: "smoke-client",
+        chatTurn: async (_, options = {}) => {
           modelCalls++;
+          if (options.jsonMode) {
+            return {
+              content: JSON.stringify({
+                category: "call_tools",
+                tool_calls: [
+                  {
+                    name: "simulate_gpa",
+                    arguments: {
+                      courseQuery: "Cơ sở dữ liệu",
+                      letterGrade: "B+",
+                    },
+                  },
+                ],
+              }),
+            };
+          }
           options.onProgress?.("processing");
           await new Promise((resolve) => setTimeout(resolve, 150));
-          options.onDelta?.("Đang viết từ model");
-          await new Promise((resolve) => setTimeout(resolve, 250));
-          return "Đây là kết quả mô phỏng. Điểm chính thức không thay đổi. <img src=x onerror=alert()>";
+          options.onProgress?.("generating");
+          options.onDelta?.("Theo giả định này, ");
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          return {
+            content:
+              "Theo giả định này, GPA tăng từ 3.25 lên **3.81** (điều kiện >= 3.60 để Xuất sắc).\n\n- Môn Cơ sở dữ liệu: đạt **B+**\n\nĐây là mô phỏng; điểm chính thức không thay đổi. <img src=x onerror=alert()>",
+          };
         },
       },
       loadAcademic: async () => data,
       loadSchedule: async () => ({ data: [], updated_at: Date.now() }),
+      loadAllSchedules: async () => ({}),
       runGpa: async (op, ...args) =>
         ({ simulate: simulateGpa, plan: planGpa })[op](...args),
     });
     let lastHealthDraft;
+    let activeThreadId = null;
     const handlers = {
       "ai:settings": () => ({
         ok: true,
         data: {
           ...defaultAiSettings,
           mode: "server",
+          historyProtected: true,
           custom: {
             provider: "openai",
             endpoint: "http://localhost:20128/v1",
@@ -81,45 +185,105 @@ app
           sources: knowledgeSources,
         },
       }),
+      "ai:ping": () => ({
+        ok: true,
+        data: {
+          state: "ready",
+          mode: "server",
+          model: defaultAiSettings.model,
+          latencyMs: 42,
+          listed: true,
+        },
+      }),
       "ai:health": (_, draft) => {
         lastHealthDraft = draft;
         return {
           ok: true,
           data: {
-            model: draft?.model || "qwen2.5:3b",
+            model: draft?.model || defaultAiSettings.model,
             models: ["ag/gemini-3.8-flash-high"],
             listed: true,
+            latencyMs: 55,
           },
         };
       },
-      "ai:clear": () => ({ ok: true, data: true }),
+      "ai:clear": () => {
+        activeThreadId = null;
+        return { ok: true, data: true };
+      },
+      "ai:abort": () => ({ ok: true, data: true }),
       "ai:configure": () => ({ ok: true, data: true }),
-      "ai:ask": async (_, request) => ({
+      "ai:list-threads": () => ({
         ok: true,
-        data: {
-          ...(await assistant.answer(request, {
-            onEvidence: (evidence) =>
-              win.webContents.send("ai:evidence", {
-                requestId: request.requestId,
-                evidence,
-              }),
-            onProgress: (phase) =>
-              win.webContents.send("ai:progress", {
-                requestId: request.requestId,
-                phase,
-              }),
-            onDelta: (text) =>
-              win.webContents.send("ai:progress", {
-                requestId: request.requestId,
-                text,
-              }),
-          })),
-          model: "Dữ liệu giả - model test",
-        },
+        data: chatStore.listThreads(ownerId),
       }),
+      "ai:load-thread": (_, threadId) => {
+        const thread = chatStore.getThread(ownerId, threadId);
+        if (!thread) return { ok: false, error: "Not found" };
+        activeThreadId = thread.id;
+        return { ok: true, data: thread };
+      },
+      "ai:delete-thread": (_, threadId) => {
+        const deleted = chatStore.deleteThread(ownerId, threadId);
+        if (activeThreadId === threadId) activeThreadId = null;
+        return { ok: true, data: deleted };
+      },
+      "ai:clear-threads": () => {
+        chatStore.clearOwner(ownerId);
+        activeThreadId = null;
+        return { ok: true, data: true };
+      },
+      "ai:ask": async (_, request) => {
+        const res = await assistant.answer(request, {
+          onEvidence: (evidence) =>
+            win.webContents.send("ai:evidence", {
+              requestId: request.requestId,
+              evidence,
+            }),
+          onProgress: (phase) =>
+            win.webContents.send("ai:progress", {
+              requestId: request.requestId,
+              phase,
+            }),
+          onDelta: (text) =>
+            win.webContents.send("ai:progress", {
+              requestId: request.requestId,
+              text,
+            }),
+        });
+        const saved = chatStore.appendTurn(
+          ownerId,
+          request.threadId || activeThreadId,
+          request.message,
+          res,
+          { intent: res.intent }
+        );
+        activeThreadId = saved?.id || activeThreadId;
+        return {
+          ok: true,
+          data: {
+            ...res,
+            threadId: activeThreadId,
+            model: "Dữ liệu giả - model test",
+          },
+        };
+      },
       "schedule:load-file": () => schedule,
       "schedule:cookies-exists": () => true,
       "academic:load-file": () => data,
+      "academic:refresh": () => ({ ok: true, data }),
+      "gpa:plan": (_, target) => ({
+        ok: true,
+        data: planGpa(data.subjects, target),
+      }),
+      "gpa:simulate": (_, overrides) => ({
+        ok: true,
+        data: simulateGpa(data.subjects, overrides),
+      }),
+      "gpa:custom-plan": (_, target, keys, gradeOv) => ({
+        ok: true,
+        data: solveCustomGpaPlan(data.subjects, target, keys, gradeOv),
+      }),
       "app:get-version": () => "1.9.5",
       "widget:fetch-week": () => schedule,
       "window:resize-height": () => true,
@@ -181,41 +345,67 @@ app
       ),
       "none"
     );
-    await fs.mkdir(path.join(root, "tmp/ai"), { recursive: true });
-    await new Promise((resolve) => setTimeout(resolve, 180));
-    await fs.writeFile(
-      path.join(root, "tmp/ai/chat-welcome.png"),
-      (await win.webContents.capturePage()).toPNG()
+    await js(
+      `new Promise(resolve => { const id = setInterval(() => { if (document.querySelector('.ai-connection')?.dataset.state === 'ready') { clearInterval(id); resolve(); } }, 20); })`
     );
+    const connRect = await js(
+      `(() => { const r = document.querySelector('.ai-connection').getBoundingClientRect(); return { h: r.height }; })()`
+    );
+    assert.ok(
+      connRect.h <= 24,
+      `Connection heartbeat pill must stay compact (<=24px), got ${connRect.h}`
+    );
+
     await js(
       `document.querySelector('.ai-compose textarea').value = 'Giải thích mô phỏng môn Cơ sở dữ liệu lên B+ thì GPA bao nhiêu?'; document.querySelector('.ai-compose').requestSubmit()`
     );
     await js(
-      `new Promise(resolve => { const id = setInterval(() => { if (document.querySelector('.ai-facts')) { clearInterval(id); resolve(); } }, 10); })`
+      `new Promise(resolve => { const id = setInterval(() => { if (document.querySelector('.ai-assistant[data-evidence-ready="1"]')) { clearInterval(id); resolve(); } }, 10); })`
     );
     assert.equal(
       await js(`document.querySelector('[aria-label="Dừng trả lời"]').hidden`),
       false,
-      "Facts must arrive while AI is still working"
+      "Evidence must arrive while AI is still working"
+    );
+    assert.ok(
+      await js(`Boolean(document.querySelector('.ai-dots'))`),
+      "Animated bouncing dots thinking indicator must render"
     );
     assert.equal(
-      await js(`document.querySelector('.ai-draft') !== null`),
+      await js(`document.querySelector('.ai-facts') !== null`),
       false,
-      "Unverified explanation must not be shown before validation"
+      "Raw tool facts must not clutter chat bubble"
     );
     await js(
-      `new Promise(resolve => { const id = setInterval(() => { if (document.querySelector('.ai-thinking')?.textContent.includes('đang soạn')) { clearInterval(id); resolve(); } }, 10); })`
+      `new Promise(resolve => { const id = setInterval(() => { if (document.querySelector('.ai-answer') && document.querySelector('[aria-label="Dừng trả lời"]').hidden) { clearInterval(id); resolve(); } }, 30); })`
     );
     assert.match(
-      await js(`document.querySelector('.ai-thinking').textContent`),
-      /đang soạn/
+      await js(`document.querySelector('.ai-answer').textContent`),
+      /3\.81/
     );
-    await js(
-      `new Promise(resolve => { const id = setInterval(() => { if (document.querySelector('.ai-facts') && document.querySelector('[aria-label="Dừng trả lời"]').hidden) { clearInterval(id); resolve(); } }, 30); })`
+    assert.equal(
+      await js(`document.querySelector('.ai-answer strong')?.textContent`),
+      "3.81",
+      "Markdown **bold** must render as <strong>"
+    );
+    assert.equal(
+      await js(`document.querySelectorAll('.ai-answer ul.ai-md-list li').length`),
+      1,
+      "Markdown list must render as <ul><li>"
+    );
+    assert.equal(
+      await js(`document.querySelector('.ai-answer').textContent.includes('**')`),
+      false,
+      "Raw ** markdown tokens must not leak into rendered chat text"
+    );
+    assert.equal(
+      await js(`document.querySelector('.ai-answer').textContent.includes('>=')`),
+      false,
+      "Raw ASCII >= must be converted to ≥ in AI chat"
     );
     assert.match(
-      await js(`document.querySelector('.ai-facts').textContent`),
-      /3.75/
+      await js(`document.querySelector('.ai-answer').textContent`),
+      /≥ 3\.60/
     );
     assert.equal(
       await js(`document.querySelector('.ai-answer img') !== null`),
@@ -226,37 +416,135 @@ app
       await js(`document.querySelector('.ai-answer').textContent`),
       /<img/
     );
-    await js(
-      `document.querySelector('.ai-answer').textContent = 'Theo giả định này, GPA tăng từ 3.00 lên 3.75. Đây là mô phỏng; điểm chính thức không thay đổi.'`
+    assert.ok(
+      await js(`Boolean(document.querySelector('.ai-copy-btn'))`),
+      "Copy button must render on assistant response"
     );
-    await fs.mkdir(path.join(root, "tmp/ai"), { recursive: true });
+
+    await js(`document.querySelector('[aria-label="Lịch sử đoạn chat"]').click()`);
+    await js(
+      `new Promise(resolve => { const id = setInterval(() => { if (document.querySelector('.ai-history-item')) { clearInterval(id); resolve(); } }, 20); })`
+    );
+    assert.equal(
+      await js(`document.querySelector('.ai-history-drawer').hidden`),
+      false,
+      "History drawer must open and display saved threads"
+    );
+    const sidebarGap = await js(`(() => {
+      const drawer = document.querySelector('.ai-history-drawer').getBoundingClientRect();
+      const compose = document.querySelector('.ai-compose').getBoundingClientRect();
+      return Math.round(compose.left - drawer.right);
+    })()`);
+    assert.ok(
+      sidebarGap >= 10,
+      `History drawer must have >=10px gap from chat input box, got ${sidebarGap}px`
+    );
+    if (process.env.AI_SMOKE_SHOT_DIR) {
+      await fs.mkdir(process.env.AI_SMOKE_SHOT_DIR, { recursive: true });
+      await new Promise((r) => setTimeout(r, 120));
+      await fs.writeFile(
+        path.join(process.env.AI_SMOKE_SHOT_DIR, "ai-history-open.png"),
+        (await win.webContents.capturePage()).toPNG()
+      );
+    }
+    await js(
+      `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`
+    );
+    assert.equal(
+      await js(`document.querySelector('.ai-history-drawer').hidden`),
+      true,
+      "Escape must close history drawer first"
+    );
+    assert.equal(
+      await js(`document.getElementById('ai-chat').hidden`),
+      false,
+      "AI panel must remain open after Escape closes history drawer"
+    );
+
     for (const theme of ["dark", "light"]) {
       await js(
         `document.documentElement.setAttribute('data-theme', '${theme}')`
       );
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      win.webContents.invalidate();
-      await js(
-        `new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`
-      );
-      await fs.writeFile(
-        path.join(root, `tmp/ai/chat-${theme}.png`),
-        (await win.webContents.capturePage()).toPNG()
-      );
+      await new Promise((resolve) => setTimeout(resolve, 60));
     }
     await win.setContentSize(400, 610);
     const overflow = await js(
       `new Promise(resolve => requestAnimationFrame(() => { const p = document.getElementById('ai-chat').getBoundingClientRect(); resolve(p.right > innerWidth + 1 || p.left < 0 || p.bottom > innerHeight + 1); }))`
     );
     assert.equal(overflow, false);
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    await fs.writeFile(
-      path.join(root, "tmp/ai/chat-narrow.png"),
-      (await win.webContents.capturePage()).toPNG()
-    );
     await win.setContentSize(800, 610);
+
     await js(`document.querySelector('[aria-label="Cài đặt AI"]').click()`);
     assert.equal(await js(`document.querySelector('.ai-custom').hidden`), true);
+    const uiGeom = await js(`(() => {
+      const tip = document.querySelector('.ai-info-tip').getBoundingClientRect();
+      const sw = document.querySelector('.ai-switch').getBoundingClientRect();
+      const sel = getComputedStyle(document.querySelector('.ai-settings select'));
+      const tooltipVis = getComputedStyle(document.querySelector('.ai-tooltip')).visibility;
+      return {
+        tipW: tip.width,
+        tipH: tip.height,
+        swW: sw.width,
+        swH: sw.height,
+        selPadR: parseFloat(sel.paddingRight),
+        tooltipVis,
+      };
+    })()`);
+    assert.ok(
+      Math.abs(uiGeom.tipW - uiGeom.tipH) <= 1 && uiGeom.tipW <= 18,
+      `Info icon must be crisp square (<=18px), got ${uiGeom.tipW}x${uiGeom.tipH}`
+    );
+    assert.ok(
+      uiGeom.swW <= 42 && uiGeom.swH <= 24,
+      `Toggle switch must be compact (not giant checkbox), got ${uiGeom.swW}x${uiGeom.swH}`
+    );
+    assert.ok(
+      uiGeom.selPadR >= 30,
+      `Select dropdown chevron must have >=30px right padding, got ${uiGeom.selPadR}`
+    );
+    assert.equal(
+      uiGeom.tooltipVis,
+      "hidden",
+      "Tooltip must stay hidden until hovered or focused"
+    );
+    const tipCenter = await js(`(() => {
+      const r = document.querySelector('.ai-info-tip').getBoundingClientRect();
+      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+    })()`);
+    win.webContents.sendInputEvent({
+      type: "mouseMove",
+      x: tipCenter.x,
+      y: tipCenter.y,
+    });
+    await new Promise((r) => setTimeout(r, 220));
+    assert.equal(
+      await js(`getComputedStyle(document.querySelector('.ai-tooltip')).visibility`),
+      "visible",
+      "Tooltip must become visible on mouse hover"
+    );
+    if (process.env.AI_SMOKE_SHOT_DIR) {
+      await js(`document.documentElement.setAttribute('data-theme', 'dark')`);
+      await new Promise((r) => setTimeout(r, 120));
+      await fs.writeFile(
+        path.join(process.env.AI_SMOKE_SHOT_DIR, "ai-settings-tooltip.png"),
+        (await win.webContents.capturePage()).toPNG()
+      );
+      win.webContents.sendInputEvent({ type: "mouseMove", x: 10, y: 10 });
+      await new Promise((r) => setTimeout(r, 180));
+      await fs.writeFile(
+        path.join(process.env.AI_SMOKE_SHOT_DIR, "ai-settings-dark.png"),
+        (await win.webContents.capturePage()).toPNG()
+      );
+      await js(`document.documentElement.setAttribute('data-theme', 'light')`);
+      await new Promise((r) => setTimeout(r, 120));
+      await fs.writeFile(
+        path.join(process.env.AI_SMOKE_SHOT_DIR, "ai-settings-light.png"),
+        (await win.webContents.capturePage()).toPNG()
+      );
+      await js(`document.documentElement.setAttribute('data-theme', 'dark')`);
+    }
+    win.webContents.sendInputEvent({ type: "mouseMove", x: 10, y: 10 });
+
     await js(
       `const mode = document.querySelector('.ai-settings select'); mode.value = 'custom'; mode.dispatchEvent(new Event('change'))`
     );
@@ -264,25 +552,189 @@ app
       await js(`document.querySelector('.ai-custom').hidden`),
       false
     );
+    const customScroll = await js(`(() => {
+      const s = document.querySelector('.ai-settings');
+      return { sh: s.scrollHeight, ch: s.clientHeight };
+    })()`);
+    assert.ok(
+      customScroll.sh <= customScroll.ch + 2,
+      `Custom API settings must fit 800x610 without vertical scroll, got scrollHeight=${customScroll.sh} > clientHeight=${customScroll.ch}`
+    );
+    if (process.env.AI_SMOKE_SHOT_DIR) {
+      await new Promise((r) => setTimeout(r, 120));
+      await fs.writeFile(
+        path.join(process.env.AI_SMOKE_SHOT_DIR, "ai-settings-custom.png"),
+        (await win.webContents.capturePage()).toPNG()
+      );
+    }
     await js(
       `document.querySelector('.ai-custom input[type="url"]').value = 'http://localhost:20128/v1'; document.querySelector('.ai-custom input[list]').value = 'ag/gemini-3.8-flash-high'; document.querySelector('.ai-setting-actions button').click()`
     );
-    await js(`new Promise(resolve => setTimeout(resolve, 50))`);
+    await js(`new Promise(resolve => setTimeout(resolve, 60))`);
     assert.equal(
       lastHealthDraft.endpoint,
       "http://localhost:20128/v1",
       "Test must use unsaved draft"
     );
     assert.equal(lastHealthDraft.provider, "openai");
-    await new Promise((resolve) => setTimeout(resolve, 180));
-    await fs.writeFile(
-      path.join(root, "tmp/ai/chat-settings.png"),
-      (await win.webContents.capturePage()).toPNG()
+    assert.match(
+      await js(`document.querySelector('.ai-setting-status').textContent`),
+      /55ms/,
+      "Connection test status must display ping latency in ms"
     );
+    const statusAlign = await js(`(() => {
+      const s = document.querySelector('.ai-setting-status').getBoundingClientRect();
+      const b = document.querySelector('.ai-setting-actions').getBoundingClientRect();
+      return Math.abs((s.top + s.height / 2) - (b.top + b.height / 2));
+    })()`);
+    assert.ok(
+      statusAlign <= 3,
+      `Connection status must sit inline on the same row as action buttons, got diff=${statusAlign}px`
+    );
+
     await js(
       `document.querySelector('[aria-label="Về lịch học"]').click(); document.querySelector('.ai-compose textarea').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`
     );
     assert.equal(await js(`document.getElementById('ai-chat').hidden`), true);
+
+    await js(`document.getElementById('btn-gpa').click()`);
+    await js(
+      `new Promise(resolve => { const id = setInterval(() => { if (document.querySelector('.gpa-course-link')) { clearInterval(id); resolve(); } }, 20); })`
+    );
+    assert.equal(
+      await js(`document.querySelectorAll('.gpa-course-link').length`),
+      3,
+      "Superseded earlier attempt must be deduplicated from main GPA table"
+    );
+    assert.ok(
+      await js(`Boolean(document.querySelector('.badge-improved'))`),
+      "Improved course badge must render"
+    );
+    if (process.env.AI_SMOKE_SHOT_DIR) {
+      await new Promise((r) => setTimeout(r, 120));
+      await fs.writeFile(
+        path.join(process.env.AI_SMOKE_SHOT_DIR, "gpa-main.png"),
+        (await win.webContents.capturePage()).toPNG()
+      );
+    }
+    await js(
+      `document.querySelector('.gpa-course-link[data-course-key="demo-web"]').click()`
+    );
+    await js(
+      `new Promise(resolve => { const id = setInterval(() => { if (document.getElementById('gpa-detail-back')) { clearInterval(id); resolve(); } }, 20); })`
+    );
+    assert.match(
+      await js(`document.querySelector('.gpa-detail-view').textContent`),
+      /HS1\.1/
+    );
+    assert.equal(
+      await js(`document.getElementById('gpa-detail-back').textContent.trim()`),
+      "Quay lại",
+      "Back button must be concise"
+    );
+    assert.equal(
+      await js(`document.getElementById('gpa-calc-weight')`),
+      null,
+      "Ratio dropdown must be removed (UNETI uses 40/60 standard)"
+    );
+    assert.equal(
+      await js(`document.getElementById('gpa-calc-process').value`),
+      "8.8",
+      "Calculator must pre-fill process score (40%)"
+    );
+    await js(
+      `const e = document.getElementById('gpa-calc-exam'); e.value = '9.0'; e.dispatchEvent(new Event('input'))`
+    );
+    assert.match(
+      await js(`document.getElementById('gpa-calc-result').textContent`),
+      /8\.9.*A/
+    );
+    const calcAlign = await js(`(() => {
+      const p = document.getElementById('gpa-calc-process').getBoundingClientRect();
+      const o = document.getElementById('gpa-calc-result').getBoundingClientRect();
+      const pills = document.querySelectorAll('.gpa-detail-view .grade-pill').length;
+      return { pH: p.height, oH: o.height, topDiff: Math.abs(p.top - o.top), pills };
+    })()`);
+    assert.ok(
+      Math.abs(calcAlign.pH - calcAlign.oH) <= 1 && calcAlign.topDiff <= 1,
+      `Projected final box must align identically with inputs, got ${JSON.stringify(calcAlign)}`
+    );
+    assert.equal(
+      calcAlign.pills,
+      1,
+      `Course detail must avoid repeated grade pill spam (expected 1 official header pill, got ${calcAlign.pills})`
+    );
+    assert.equal(
+      await js(`document.querySelector('.gpa-detail-view').textContent.includes('>=')`),
+      false,
+      "Course detail must use ≥ instead of ASCII >="
+    );
+    assert.match(
+      await js(`document.getElementById('gpa-calc-targets').textContent`),
+      /≥/
+    );
+    assert.equal(
+      await js(`document.querySelector('.gpa-calc-mode-pill')`),
+      null,
+      "No AI-slop pill badge for formula"
+    );
+    assert.equal(
+      await js(`document.querySelector('.gpa-history-accordion').open`),
+      false,
+      "Previous attempt history accordion must be collapsed by default"
+    );
+    if (process.env.AI_SMOKE_SHOT_DIR) {
+      await new Promise((r) => setTimeout(r, 120));
+      await fs.writeFile(
+        path.join(process.env.AI_SMOKE_SHOT_DIR, "gpa-detail-theory-clean.png"),
+        (await win.webContents.capturePage()).toPNG()
+      );
+      await js(`document.querySelector('.gpa-history-accordion summary').click()`);
+      await new Promise((r) => setTimeout(r, 120));
+      assert.equal(
+        await js(`document.querySelector('.gpa-history-accordion').open`),
+        true
+      );
+      await fs.writeFile(
+        path.join(process.env.AI_SMOKE_SHOT_DIR, "gpa-detail-history-clean.png"),
+        (await win.webContents.capturePage()).toPNG()
+      );
+    }
+    await js(`document.getElementById('gpa-detail-back').click()`);
+    await js(
+      `new Promise(resolve => { const id = setInterval(() => { if (document.querySelector('.gpa-course-link[data-course-key="demo-lab"]')) { clearInterval(id); resolve(); } }, 20); })`
+    );
+    await js(
+      `document.querySelector('.gpa-course-link[data-course-key="demo-lab"]').click()`
+    );
+    await js(
+      `new Promise(resolve => { const id = setInterval(() => { if (document.querySelector('.gpa-calc-section[data-calc-mode="practice"]')) { clearInterval(id); resolve(); } }, 20); })`
+    );
+    assert.equal(
+      await js(`document.getElementById('gpa-calc-practice-list').value`),
+      "10.0, 9.0, 9.0, 8.0, 9.0",
+      "Practice calculator must pre-fill attendance + lab scores"
+    );
+    assert.match(
+      await js(`document.getElementById('gpa-calc-result').textContent`),
+      /9\.0.*A/
+    );
+    if (process.env.AI_SMOKE_SHOT_DIR) {
+      await new Promise((r) => setTimeout(r, 120));
+      await fs.writeFile(
+        path.join(process.env.AI_SMOKE_SHOT_DIR, "gpa-detail-practice-clean.png"),
+        (await win.webContents.capturePage()).toPNG()
+      );
+    }
+    await js(`document.getElementById('gpa-detail-back').click()`);
+    await js(
+      `new Promise(resolve => { const id = setInterval(() => { if (document.querySelector('.gpa-summary-card')) { clearInterval(id); resolve(); } }, 20); })`
+    );
+    await js(`document.getElementById('btn-gpa').click()`);
+    await js(
+      `new Promise(resolve => { const id = setInterval(() => { if (document.getElementById('btn-ai')) { clearInterval(id); resolve(); } }, 20); })`
+    );
+
     await js(`document.getElementById('btn-ai').click()`);
     win.webContents.send("login-required");
     await js(`new Promise(resolve => setTimeout(resolve, 100))`);
@@ -291,7 +743,8 @@ app
       0
     );
     assert.equal(errors.length, 0, errors.join("\n"));
-    assert.equal(modelCalls, 1);
+    assert.equal(modelCalls, 2);
+
     await js(
       `document.querySelector('.ai-compose textarea').value = 'Unsaved draft'; import('./utils/i18n.js').then(({i18nInstance}) => i18nInstance.setLanguage('en'))`
     );
@@ -321,7 +774,7 @@ app
     );
 
     console.log(
-      "AI_UI_SMOKE_PASS (embedded view, header icon, dark/light/narrow, draft settings, XSS, session reset)"
+      "AI_UI_SMOKE_PASS (auto-ping heartbeat, toggle switch, info callout, history drawer, Escape stepping, dark/light/narrow, draft settings, XSS, session reset)"
     );
     clearTimeout(watchdog);
     win.destroy();

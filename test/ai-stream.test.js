@@ -63,3 +63,22 @@ test("native stream accepts final line without newline and rejects incomplete/er
     readAiStream(response("data: [DONE]\n\n"), { signal: controller.signal })
   );
 });
+test("stream suppresses split think tags across chunks and rejects SSE error events", async () => {
+  const thinkStream =
+    'data: {"choices":[{"delta":{"content":"<thi"}}]}\n\n' +
+    'data: {"choices":[{"delta":{"content":"nk>internal secret"}}]}\n\n' +
+    'data: {"choices":[{"delta":{"content":" reasoning</th"}}]}\n\n' +
+    'data: {"choices":[{"delta":{"content":"ink>Kết quả "}}]}\n\n' +
+    'data: {"choices":[{"delta":{"content":"sạch"},"finish_reason":"stop"}]}\n\n' +
+    "data: [DONE]\n\n";
+  const deltas = [];
+  const text = await readAiStream(response(thinkStream), {
+    onDelta: (d) => deltas.push(d),
+  });
+  assert.equal(text, "Kết quả sạch");
+  assert.equal(deltas.join(""), "Kết quả sạch");
+  await assert.rejects(
+    readAiStream(response('event: error\ndata: {"message":"UPSTREAM_FAIL"}\n\n')),
+    (err) => !err.message.includes("UPSTREAM_FAIL")
+  );
+});

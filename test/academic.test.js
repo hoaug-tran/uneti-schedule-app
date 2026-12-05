@@ -47,8 +47,165 @@ test("academic preserves mapped course/grade rules, owner and deduplicated activ
   ]);
   assert.equal(first, second);
   assert.equal(writes, 1);
-  assert.equal(calls, 4);
+  assert.equal(calls, 5);
   assert.equal(first.subjects[0].letter, "A");
+});
+
+test("academic profile strips all PII and curriculum deduplicates retakes, extra specializations, and replacement courses", async () => {
+  const mod = await loadSource(
+    "app/fetcher/getAcademicResults.js",
+    mocks(async () => ({ body: [] }))
+  );
+
+  const safeProfile = mod.extractSafeStudentProfile({
+    body: [
+      {
+        MaSinhVien: "23100000001",
+        HoDem: "Nguyen Van",
+        Ten: "A",
+        SoCMND: "001205000001",
+        SoDienThoai: "0912345678",
+        Email_TruongCap: "a@uneti.edu.vn",
+        SoTaiKhoan: "123456789",
+        KhoaHoc: "2023",
+        Khoa: "Công nghệ thông tin",
+        ChuyenNganh: "Mạng máy tính và truyền thông dữ liệu",
+        HT_DM_SinhVien_ChuyenNganh: "Quản trị mạng",
+        BacDaoTao: "Đại học",
+        LoaiHinhDaoTao: "Chính quy",
+        CoSo: "Hà Nội",
+        TrangThaiHocTap: "Đang học",
+      },
+    ],
+  });
+  assert.deepEqual(safeProfile, {
+    cohort: "2023",
+    faculty: "Công nghệ thông tin",
+    major: "Mạng máy tính và truyền thông dữ liệu",
+    specialization: "Quản trị mạng",
+    degreeLevel: "Đại học",
+    trainingType: "Chính quy",
+    campus: "Hà Nội",
+    academicStatus: "Đang học",
+  });
+  assert.equal("MaSinhVien" in safeProfile, false);
+  assert.equal("SoCMND" in safeProfile, false);
+  assert.equal("HoDem" in safeProfile, false);
+
+  const summary = mod.computeCurriculumSummary({
+    profile: safeProfile,
+    ctkBody: [
+      {
+        [F.CURRICULUM_KHOA_HOC]: "2023",
+        [F.CURRICULUM_NGANH_HOC]: "Mạng máy tính và truyền thông dữ liệu",
+        [F.CURRICULUM_COURSE_ID]: "001535",
+        [F.CURRICULUM_COURSE_NAME]: "Triết học",
+        [F.CURRICULUM_CREDITS]: 3,
+        [F.CURRICULUM_IS_GPA]: true,
+        [F.CURRICULUM_CATEGORY]: "Đại cương",
+        [F.CURRICULUM_TRACK]: "Bắt buộc",
+        [F.CURRICULUM_ROLE]: "Bắt buộc",
+      },
+      {
+        [F.CURRICULUM_COURSE_ID]: "001535",
+        [F.CURRICULUM_COURSE_NAME]: "Triết học",
+        [F.CURRICULUM_CREDITS]: 3,
+        [F.CURRICULUM_IS_GPA]: true,
+        [F.CURRICULUM_CATEGORY]: "Đại cương",
+        [F.CURRICULUM_TRACK]: "Bắt buộc",
+        [F.CURRICULUM_ROLE]: "Bắt buộc",
+      },
+      {
+        [F.CURRICULUM_COURSE_ID]: "000718",
+        [F.CURRICULUM_COURSE_NAME]: "Giáo dục thể chất 1",
+        [F.CURRICULUM_CREDITS]: 1,
+        [F.CURRICULUM_IS_GPA]: false,
+        [F.CURRICULUM_CATEGORY]: "Đại cương",
+        [F.CURRICULUM_TRACK]: "Bắt buộc",
+        [F.CURRICULUM_ROLE]: "Bắt buộc",
+      },
+    ],
+    majorCtkBody: [
+      {
+        [F.CURRICULUM_COURSE_ID]: "009001",
+        [F.CURRICULUM_COURSE_NAME]: "Khóa luận tốt nghiệp",
+        [F.CURRICULUM_CREDITS]: 9,
+        [F.CURRICULUM_IS_GPA]: true,
+        [F.CURRICULUM_CATEGORY]: "Chuyên ngành riêng",
+        [F.CURRICULUM_TRACK]: "Quản trị mạng",
+        [F.CURRICULUM_ROLE]: "Khóa luận tốt nghiệp",
+      },
+      {
+        [F.CURRICULUM_COURSE_ID]: "009002",
+        [F.CURRICULUM_COURSE_NAME]: "Học phần thay thế 1",
+        [F.CURRICULUM_CREDITS]: 3,
+        [F.CURRICULUM_IS_GPA]: true,
+        [F.CURRICULUM_CATEGORY]: "Chuyên ngành riêng",
+        [F.CURRICULUM_TRACK]: "Quản trị mạng",
+        [F.CURRICULUM_ROLE]: "Môn học thay thế",
+      },
+      {
+        [F.CURRICULUM_COURSE_ID]: "009010",
+        [F.CURRICULUM_COURSE_NAME]: "Phân tích mã độc",
+        [F.CURRICULUM_CREDITS]: 3,
+        [F.CURRICULUM_IS_GPA]: true,
+        [F.CURRICULUM_CATEGORY]: "Chuyên ngành riêng",
+        [F.CURRICULUM_TRACK]: "An toàn thông tin",
+        [F.CURRICULUM_ROLE]: "Bắt buộc",
+      },
+    ],
+  });
+  assert.equal(summary.totalRequiredCredits, 12);
+  assert.equal(summary.nonGpaCredits, 1);
+  assert.equal(summary.totalProgramCredits, 13);
+  assert.equal(summary.specialization, "Quản trị mạng");
+  assert.deepEqual(summary.availableSpecializations, [
+    "Quản trị mạng",
+    "An toàn thông tin",
+  ]);
+
+  const otherMajor = mod.computeCurriculumSummary({
+    profile: {
+      cohort: "2021",
+      faculty: "Kế toán",
+      major: "Kế toán doanh nghiệp",
+      degreeLevel: "Đại học",
+      trainingType: "Chính quy",
+    },
+    ctkBody: [
+      {
+        [F.CURRICULUM_KHOA_HOC]: "2021",
+        [F.CURRICULUM_NGANH_HOC]: "Kế toán doanh nghiệp",
+        [F.CURRICULUM_COURSE_ID]: "KT101",
+        [F.CURRICULUM_COURSE_NAME]: "Nguyên lý kế toán",
+        [F.CURRICULUM_CREDITS]: 3,
+        [F.CURRICULUM_IS_GPA]: true,
+        [F.CURRICULUM_CATEGORY]: "Chuyên ngành cơ sở",
+      },
+      {
+        [F.CURRICULUM_COURSE_ID]: "KT901",
+        [F.CURRICULUM_COURSE_NAME]: "Khóa luận kế toán",
+        [F.CURRICULUM_CREDITS]: 7,
+        [F.CURRICULUM_IS_GPA]: true,
+        [F.CURRICULUM_CATEGORY]: "Chuyên ngành riêng",
+        [F.CURRICULUM_TRACK]: "Kế toán kiểm toán",
+        [F.CURRICULUM_ROLE]: "Khóa luận tốt nghiệp",
+      },
+    ],
+    majorCtkBody: [
+      {
+        [F.CURRICULUM_COURSE_ID]: "KT_EXTRA",
+        [F.CURRICULUM_COURSE_NAME]: "Học phần tự chọn ngoài khung SV",
+        [F.CURRICULUM_CREDITS]: 30,
+        [F.CURRICULUM_IS_GPA]: true,
+        [F.CURRICULUM_CATEGORY]: "Tự chọn",
+      },
+    ],
+  });
+  assert.equal(otherMajor.cohort, "2021");
+  assert.equal(otherMajor.major, "Kế toán doanh nghiệp");
+  assert.equal(otherMajor.totalRequiredCredits, 10);
+  assert.equal(otherMajor.totalProgramCredits, 10);
 });
 test("academic response after session change cannot persist", async () => {
   let release, entered;

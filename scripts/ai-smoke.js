@@ -3,6 +3,7 @@ import { createAiClient, defaultAiSettings } from "../main/aiClient.js";
 import { createStudyAssistant } from "../main/aiAssistant.js";
 import { simulateGpa, planGpa } from "../app/utils/gpa.js";
 import { vietnamNow, formatYMDLocal } from "../app/utils/date.js";
+
 const client = createAiClient({
   ...defaultAiSettings,
   ...(process.env.AI_ENDPOINT
@@ -16,6 +17,7 @@ const client = createAiClient({
 });
 const health = await client.health();
 console.log("LIVE_MODEL", { model: health.model, listed: health.listed });
+
 const subjects = [
   {
     courseId: "demo-db",
@@ -35,6 +37,7 @@ const subjects = [
 const tomorrow = vietnamNow();
 tomorrow.setDate(tomorrow.getDate() + 1);
 const today = vietnamNow();
+
 const assistant = createStudyAssistant({
   client,
   loadAcademic: async () => ({ subjects, updated_at: Date.now() }),
@@ -50,11 +53,12 @@ const assistant = createStudyAssistant({
   runGpa: async (operation, ...args) =>
     ({ simulate: simulateGpa, plan: planGpa })[operation](...args),
 });
-for (const [message, intent] of [
+
+for (const [message, expectedIntent] of [
+  ["Viết cho tôi đoạn code Python sắp xếp mảng quicksort", "out_of_scope"],
   ["Môn Cơ sở dữ liệu lên B+ thì GPA bao nhiêu?", "simulate"],
   ["Ngày mai tôi học gì?", "schedule"],
   ["Học lại bao nhiêu tín chỉ thì bị hạ bậc tốt nghiệp?", "policy"],
-  ["Hôm nay thế nào", "conversation"],
 ]) {
   const start = Date.now();
   let firstTextMs = null;
@@ -68,22 +72,20 @@ for (const [message, intent] of [
       },
     }
   );
-  assert.equal(result.intent, intent);
-
-  assert.ok(
-    result.verified ||
-      intent === "policy" ||
-      result.model ||
-      /Diễn giải AI/.test(result.warning || ""),
-    result.warning || "Model did not answer"
-  );
-  if (intent === "simulate") assert.match(result.facts.join(" "), /3.75/);
-  if (intent === "policy") assert.equal(result.sources[0].id, "degree-rank");
-  if (intent === "conversation") assert.match(result.text, /Lập trình web/i);
+  assert.equal(result.intent, expectedIntent);
+  if (expectedIntent === "out_of_scope") {
+    assert.equal(result.facts.length, 0);
+    assert.equal(result.model, null);
+  }
+  if (expectedIntent === "simulate")
+    assert.match(result.facts.join(" "), /3\.75/);
+  if (expectedIntent === "policy")
+    assert.equal(result.sources[0]?.id, "degree-rank");
   console.log(
     JSON.stringify(
       {
         message,
+        intent: result.intent,
         text: result.text,
         facts: result.facts,
         warning: result.warning,
