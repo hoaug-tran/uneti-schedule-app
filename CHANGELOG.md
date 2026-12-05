@@ -3,7 +3,7 @@
 Các thay đổi được ghi theo phiên bản. Mô tả trên GitHub Release chỉ sử dụng nội
 dung của phiên bản tương ứng trong file này.
 
-## [Unreleased]
+## [1.9.5] - 2026-10-23
 
 ### Trợ lý học tập AI
 
@@ -28,8 +28,6 @@ dung của phiên bản tương ứng trong file này.
 ### Kiểm thử và tài liệu
 
 - Thêm bộ unit test, kiểm thử hội thoại, kiểm thử giao diện Electron và tài liệu kiến trúc trợ lý học tập.
-
-## [1.9.5] - 2026-10-23
 
 ### Bảo mật và cập nhật
 
