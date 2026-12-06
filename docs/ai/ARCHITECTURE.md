@@ -94,6 +94,22 @@ Các khái niệm tín chỉ được tách riêng để AI không nhầm: `regi
 | Đầu ra | Che chuỗi giống token/API key, xóa thẻ `<think>`, chuẩn hóa `≥`, `≤` |
 | Tài nguyên | `num_ctx: 8192`, `OUTPUT_TOKENS: 512`, `AGENT_MAX_STEPS: 3`, hàng đợi và giới hạn tốc độ ở gateway |
 
+### Bảo vệ máy chủ inference
+
+Gateway chỉ chuyển tiếp tới các đường dẫn Ollama cố định trên loopback. Nó không thực thi tool mà model trả về và không cung cấp shell, đọc file hoặc quản lý tài khoản. Client không được chọn URL upstream hoặc gọi API quản lý model qua gateway. Chỉ dẫn trong prompt không cấp quyền trên máy chủ.
+
+Gateway giới hạn 64 kết nối, request 64 KiB và response 1 MiB tính cả phần đóng gói JSON/SSE. Mỗi lần chỉ có một inference, tối đa hai request chờ; mỗi IP được giữ tối đa hai vị trí đang xử lý hoặc chờ. Request chờ quá 15 giây bị hủy, toàn bộ lượt xử lý có giới hạn 60 giây. Ngắt kết nối sẽ gửi tín hiệu hủy upstream; client đọc chậm khiến luồng gửi tạm dừng, quá 5 giây không thoát nghẽn sẽ hủy lượt xử lý. Việc hủy qua HTTP là bất đồng bộ: gateway nhả lượt không chứng minh model đã dừng ngay tại thời điểm đó. Ollama cần giới hạn song song và hàng đợi riêng, nhất là khi dùng chung với ứng dụng khác.
+
+Mỗi IP có hạn mức 12 inference/phút, 60 inference/giờ, 60 lượt đọc danh sách model/phút và 240 request tổng/phút. Toàn dịch vụ giới hạn 120 inference/giờ. Request bị từ chối do hàng đợi đầy không trừ quota giờ; request hủy trước khi gọi model được hoàn lại quota giờ. Bộ theo dõi IP có giới hạn 4.096 mục và tự hết hạn. Các giới hạn được khai báo trong `AI_LIMITS`.
+
+Gateway kiểm tra phản hồi upstream trước khi trả kết quả: JSON hợp lệ, inference đã hoàn tất, tên tool thuộc danh sách client đã yêu cầu, vector embedding đúng số lượng và chỉ chứa số hữu hạn. Không theo redirect của upstream. Timeout HTTP được kiểm tra mỗi giây để thu hồi kết nối gửi dở. Các giới hạn này không thay thế firewall hoặc sandbox của dịch vụ.
+
+Nếu API public và không yêu cầu xác thực, người ngoài vẫn có thể dùng inference trong hạn mức. Header nhận diện widget có thể bị giả mạo. Không dùng khóa nhúng trong app mã nguồn mở làm bí mật xác thực; việc hạn chế người dùng phải được thực hiện bằng danh tính hoặc quyền truy cập do server cấp.
+
+[Drop-in systemd bổ sung](gateway-hardening.conf) giới hạn file descriptor/CPU, ẩn thông tin tiến trình khác và tắt core dump. Áp dụng cùng unit gateway chạy bằng user riêng, filesystem chỉ đọc và mạng chỉ cho phép loopback; drop-in không thay thế các giới hạn cơ sở đó.
+
+Lộ câu chữ prompt không tự cấp quyền truy cập hệ điều hành. Quyền đọc file, gọi mạng và chạy lệnh phải bị kiểm soát bằng code và quyền tiến trình. Tham khảo [OWASP về prompt injection](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html) và [system prompt leakage](https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/).
+
 ## 6. File liên quan
 
 - Kiểm thử: `test/ai*.test.js`, `scripts/ai-ui-smoke.cjs` (Electron), `scripts/ai-smoke.js`

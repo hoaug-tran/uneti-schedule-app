@@ -3,6 +3,7 @@ import { AI_ALLOWED_TOOLS, AI_LIMITS } from "../app/constants.js";
 import http from "node:http";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
+import { once } from "node:events";
 
 const model = process.env.UNETI_AI_MODEL || AI_CONFIG.MODEL;
 const modelAliases = new Set(
@@ -37,7 +38,7 @@ const SERVER_SECURITY_GUARD =
 const STREAM_REDACT_HOLD = 128;
 const STREAM_PEM_HOLD = 4096;
 const MULTI_TOKEN_TRIGGER_RE =
-  /(?:^|[\s([{"'])(?:Bearer|password|passwd|api[_-]?key|access[_-]?token|secret[_-]?key)(?:\s*[:=]?\s*\S*)?$/i;
+  /(?:^|[\s([{"'])(?:Bearer|password|passwd|api[_-]?key|access[_-]?token|secret[_-]?key)(?:\s*[:=]\s*\S*|\s+\S*|\S*)$/i;
 
 function findSafeFlushCut(text) {
   const pemOpen = text.lastIndexOf("-----BEGIN");
@@ -50,8 +51,9 @@ function findSafeFlushCut(text) {
   let cut = text.length;
   const multiMatch = text.match(MULTI_TOKEN_TRIGGER_RE);
   if (multiMatch && multiMatch.index < cut) cut = multiMatch.index;
-  const wordMatch = text.match(/\S+$/);
-  if (wordMatch && wordMatch.index < cut) cut = wordMatch.index;
+  let wordStart = text.length;
+  while (wordStart > 0 && !/\s/.test(text[wordStart - 1])) wordStart--;
+  if (wordStart < text.length && wordStart < cut) cut = wordStart;
   return { cut, openPem: false };
 }
 
@@ -101,6 +103,9 @@ function checkGatewayAuth(req) {
 }
 
 const allowedTools = new Set(AI_ALLOWED_TOOLS);
+const ingressVisitors = new Map();
+const metadataVisitors = new Map();
+const clientRequests = new Map();
 const visitors = new Map(),
   globalWindow = [];
 let active = 0;
@@ -112,13 +117,18 @@ const headers = {
   "Referrer-Policy": "no-referrer",
 };
 const json = (res, status, body) => {
+  let payload = JSON.stringify(body);
+  if (Buffer.byteLength(payload) > AI_LIMITS.RESPONSE_BYTES) {
+    status = 502;
+    payload = JSON.stringify({ error: { message: "Response too large" } });
+  }
   if (!res.destroyed && !res.headersSent)
     res
       .writeHead(status, {
         ...headers,
         "Content-Type": "application/json; charset=utf-8",
       })
-      .end(JSON.stringify(body));
+      .end(payload);
 };
 async function slot(signal) {
   signal.throwIfAborted();
@@ -190,8 +200,9 @@ function checkSchema(value, depth = 0, budget = { nodes: 0 }) {
   for (const child of Object.values(value))
     checkSchema(child, depth + 1, budget);
 }
-function checkObjectRootSchema(schema) {
-  if (!schema || typeof schema !== "object" || Array.isArray(schema))
+function checkObjectRootSchema(schema, requireObjectType = true) {
+  if (!schema || typeof schema !== "object" || Array.isArray(schema) ||
+      (requireObjectType && schema.type !== "object"))
     throw Object.assign(new Error("Invalid schema root"), { status: 400 });
   checkSchema(schema);
 }
@@ -302,7 +313,7 @@ function validateAndConvertMessages(rawMessages) {
         } else if (fn.arguments && typeof fn.arguments === "object") {
           args = fn.arguments;
         }
-        checkObjectRootSchema(args);
+        checkObjectRootSchema(args, false);
         totalBytes += Buffer.byteLength(JSON.stringify(args));
         return { function: { name: fn.name, arguments: args } };
       });
@@ -338,28 +349,48 @@ function clientIp(req) {
       : String(req.socket.remoteAddress || "unknown");
   return raw.replace(/^::ffff:/, "");
 }
-function checkPerIpRateLimit(req) {
+function checkPerIpRateLimit(req, entries = visitors, limit = AI_LIMITS.REQUESTS_PER_MINUTE) {
   const now = Date.now();
-  for (const [key, entry] of visitors)
-    if (now - entry.since > AI_LIMITS.MINUTE_MS) visitors.delete(key);
+  for (const [key, entry] of entries)
+    if (now - entry.since >= AI_LIMITS.MINUTE_MS) entries.delete(key);
   const ip = clientIp(req);
-  const visitor = visitors.get(ip) || { since: now, count: 0 };
+  const visitor = entries.get(ip) || { since: now, count: 0 };
   if (
-    visitors.size > AI_LIMITS.VISITORS ||
-    visitor.count >= AI_LIMITS.REQUESTS_PER_MINUTE
+    (!entries.has(ip) && entries.size >= AI_LIMITS.VISITORS) ||
+    visitor.count >= limit
   )
     return false;
   visitor.count++;
-  visitors.set(ip, visitor);
+  entries.set(ip, visitor);
   return true;
 }
-function consumeGlobalQuota() {
+function claimClientCapacity(req) {
+  const ip = clientIp(req);
+  const count = clientRequests.get(ip) || 0;
+  if (count >= 2) throw Object.assign(new Error("Client busy"), { status: 503 });
+  clientRequests.set(ip, count + 1);
+  return ip;
+}
+function releaseClientCapacity(ip) {
+  const count = clientRequests.get(ip) || 0;
+  if (count <= 1) clientRequests.delete(ip);
+  else clientRequests.set(ip, count - 1);
+}
+function consumeGlobalQuota(req) {
   const now = Date.now();
-  while (globalWindow.length && now - globalWindow[0] > AI_LIMITS.HOUR_MS)
+  while (globalWindow.length && now - globalWindow[0].since >= AI_LIMITS.HOUR_MS)
     globalWindow.shift();
-  if (globalWindow.length >= AI_LIMITS.REQUESTS_PER_HOUR) return false;
-  globalWindow.push(now);
-  return true;
+  const ip = clientIp(req);
+  if (globalWindow.length >= AI_LIMITS.REQUESTS_PER_HOUR ||
+      globalWindow.filter(entry => entry.ip === ip).length >= (AI_LIMITS.REQUESTS_PER_IP_HOUR ?? 60))
+    return false;
+  const reservation = { since: now, ip };
+  globalWindow.push(reservation);
+  return reservation;
+}
+function refundGlobalQuota(reservation) {
+  const index = globalWindow.indexOf(reservation);
+  if (index >= 0) globalWindow.splice(index, 1);
 }
 async function readRequestBody(req) {
   let body = "",
@@ -384,11 +415,17 @@ async function readUpstreamJson(response, signal) {
       throw Object.assign(new Error("Upstream too large"), { status: 502 });
     text += decoder.decode(chunk, { stream: true });
   }
-  return JSON.parse(text + decoder.decode());
+  try {
+    return JSON.parse(text + decoder.decode());
+  } catch {
+    throw Object.assign(new Error("Invalid upstream JSON"), { status: 502 });
+  }
 }
 const server = http.createServer(
-  { maxHeaderSize: AI_LIMITS.HEADER_BYTES },
+  { maxHeaderSize: AI_LIMITS.HEADER_BYTES, connectionsCheckingInterval: 1000 },
   async (req, res) => {
+    if (!checkPerIpRateLimit(req, ingressVisitors, AI_LIMITS.INGRESS_REQUESTS_PER_MINUTE ?? 240))
+      return json(res, 429, { error: { message: "Rate limited" } });
     let route;
     try {
       const url = new URL(req.url, "http://localhost");
@@ -409,6 +446,8 @@ const server = http.createServer(
         },
       });
     if (req.method === "GET" && route === "/v1/models") {
+      if (!checkPerIpRateLimit(req, metadataVisitors, AI_LIMITS.METADATA_REQUESTS_PER_MINUTE ?? 60))
+        return json(res, 429, { error: { message: "Rate limited" } });
       const data = [{ id: model, object: "model", owned_by: "uneti-widget" }];
       for (const alias of modelAliases)
         data.push({ id: alias, object: "model", owned_by: "uneti-widget" });
@@ -438,11 +477,12 @@ const server = http.createServer(
         () => controller.abort(),
         AI_LIMITS.GATEWAY_TIMEOUT_MS
       );
-      let held = false;
+      let held = false, quotaReservation = null, upstreamStarted = false, admissionIp = null;
       try {
         const input = await readRequestBody(req);
         if (
           !input ||
+          typeof input !== "object" ||
           Array.isArray(input) ||
           Object.keys(input).some((k) => !["model", "input"].includes(k))
         )
@@ -464,10 +504,15 @@ const server = http.createServer(
           throw Object.assign(new Error("Invalid embedding inputs"), {
             status: 400,
           });
-        if (!consumeGlobalQuota())
+        if (active >= AI_LIMITS.CONCURRENT_REQUESTS && waiting.length >= AI_LIMITS.QUEUE_SIZE)
+          throw Object.assign(new Error("Busy"), { status: 503 });
+        admissionIp = claimClientCapacity(req);
+        quotaReservation = consumeGlobalQuota(req);
+        if (!quotaReservation)
           throw Object.assign(new Error("Rate limited"), { status: 429 });
         await slot(controller.signal);
         held = true;
+        upstreamStarted = true;
         const response = await fetch(new URL("/api/embed", upstream), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -481,7 +526,10 @@ const server = http.createServer(
           });
         const output = await readUpstreamJson(response, controller.signal);
         const vectors = output.embeddings;
-        if (!Array.isArray(vectors))
+        if (!Array.isArray(vectors) || vectors.length !== texts.length ||
+            vectors.some(vector => !Array.isArray(vector) || !vector.length ||
+              vector.length > (AI_LIMITS.EMBED_DIMENSIONS ?? 8192) ||
+              vector.some(value => typeof value !== "number" || !Number.isFinite(value))))
           throw Object.assign(new Error("Invalid embedding output"), {
             status: 502,
           });
@@ -504,6 +552,9 @@ const server = http.createServer(
         );
       } finally {
         clearTimeout(timeout);
+        controller.abort();
+        if (quotaReservation && !upstreamStarted) refundGlobalQuota(quotaReservation);
+        if (admissionIp !== null) releaseClientCapacity(admissionIp);
         if (held) release();
       }
     }
@@ -525,18 +576,34 @@ const server = http.createServer(
       AI_LIMITS.GATEWAY_TIMEOUT_MS
     );
     let held = false,
+      quotaReservation = null,
+      admissionIp = null,
+      upstreamStarted = false,
       heartbeat,
-      streaming = false;
+      streaming = false,
+      wireBytes = 0;
     const sse = (body, event) => {
-      if (!res.destroyed && !res.writableEnded)
-        res.write(
-          `${event ? `event: ${event}\n` : ""}data: ${typeof body === "string" ? body : JSON.stringify(body)}\n\n`
-        );
+      if (!res.destroyed && !res.writableEnded) {
+        const frame = `${event ? `event: ${event}\n` : ""}data: ${typeof body === "string" ? body : JSON.stringify(body)}\n\n`;
+        const bytes = Buffer.byteLength(frame);
+        if (wireBytes + bytes > AI_LIMITS.RESPONSE_BYTES)
+          throw new Error("Response budget exceeded");
+        wireBytes += bytes;
+        res.write(frame);
+      }
+    };
+    const waitForDrain = async () => {
+      if (!res.writableNeedDrain) return;
+      await once(res, "drain", { signal: AbortSignal.any([
+        controller.signal,
+        AbortSignal.timeout(AI_LIMITS.STREAM_DRAIN_TIMEOUT_MS ?? 5000),
+      ]) });
     };
     try {
       const input = await readRequestBody(req);
       if (
         !input ||
+        typeof input !== "object" ||
         Array.isArray(input) ||
         Object.keys(input).some(
           (key) =>
@@ -594,10 +661,12 @@ const server = http.createServer(
             status: 400,
           });
       }
-      if (!consumeGlobalQuota())
-        throw Object.assign(new Error("Rate limited"), { status: 429 });
-      if (active && waiting.length >= AI_LIMITS.QUEUE_SIZE)
+      if (active >= AI_LIMITS.CONCURRENT_REQUESTS && waiting.length >= AI_LIMITS.QUEUE_SIZE)
         throw Object.assign(new Error("Busy"), { status: 503 });
+      admissionIp = claimClientCapacity(req);
+      quotaReservation = consumeGlobalQuota(req);
+      if (!quotaReservation)
+        throw Object.assign(new Error("Rate limited"), { status: 429 });
       streaming = input.stream === true && !ollamaTools;
       if (streaming) {
         res.writeHead(200, {
@@ -634,6 +703,7 @@ const server = http.createServer(
               { role: "system", content: SERVER_SECURITY_GUARD },
               ...ollamaMessages,
             ];
+      upstreamStarted = true;
       const response = await fetch(new URL("/api/chat", upstream), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -668,7 +738,18 @@ const server = http.createServer(
         created = Math.floor(Date.now() / 1000);
       if (!streaming) {
         const output = await readUpstreamJson(response, controller.signal);
-        const toolCalls = formatOpenAiToolCalls(output.message?.tool_calls);
+        if (!output || output.error || output.done !== true ||
+            !output.message || typeof output.message !== "object" ||
+            (typeof output.message.content !== "string" && !Array.isArray(output.message.tool_calls)))
+          throw Object.assign(new Error("Invalid model output"), { status: 502 });
+        const requestedNames = new Set(input.tool_choice === "none" ? [] :
+          (ollamaTools || []).map(tool => tool.function.name));
+        const rawCalls = output.message.tool_calls;
+        if (rawCalls !== undefined && (!Array.isArray(rawCalls) ||
+            rawCalls.length > AI_LIMITS.TOOL_CALLS_PER_STEP ||
+            rawCalls.some(call => !requestedNames.has(call?.function?.name))))
+          throw Object.assign(new Error("Unexpected model tool call"), { status: 502 });
+        const toolCalls = formatOpenAiToolCalls(rawCalls);
         json(res, 200, {
           id,
           object: "chat.completion",
@@ -772,7 +853,9 @@ const server = http.createServer(
         const emitLine = (line) => {
           if (!line.trim()) return;
           const output = JSON.parse(line);
-          if (output.error) throw new Error("Inference failed");
+          if (!output || typeof output !== "object" || output.error ||
+              (output.done !== undefined && typeof output.done !== "boolean"))
+            throw new Error("Inference failed");
           const rawContent =
             typeof output.message?.content === "string"
               ? output.message.content
@@ -810,25 +893,25 @@ const server = http.createServer(
           while ((split = buffer.indexOf("\n")) >= 0) {
             emitLine(buffer.slice(0, split));
             buffer = buffer.slice(split + 1);
+            await waitForDrain();
+            if (finished) break;
           }
+          if (finished) break;
         }
         buffer += decode.decode();
-        if (buffer.trim()) emitLine(buffer);
+        if (!finished && buffer.trim()) emitLine(buffer);
         flushStream(true);
+        await waitForDrain();
         if (!finished) throw new Error("Incomplete inference");
         sse("[DONE]");
         res.end();
       }
     } catch (error) {
       if (streaming && res.headersSent) {
-        sse({
-          error: {
-            message: controller.signal.aborted
-              ? "Request timed out"
-              : "Inference request failed",
-          },
-        });
-        res.end();
+        if (!res.destroyed && !res.writableEnded) {
+          const message = controller.signal.aborted ? "Request timed out" : "Inference request failed";
+          res.end(`event: error\ndata: ${JSON.stringify({ error: { message } })}\n\n`);
+        }
       } else
         json(
           res,
@@ -846,11 +929,18 @@ const server = http.createServer(
     } finally {
       clearTimeout(timeout);
       clearInterval(heartbeat);
+      controller.abort();
+      if (quotaReservation && !upstreamStarted) refundGlobalQuota(quotaReservation);
+      if (admissionIp !== null) releaseClientCapacity(admissionIp);
       if (held) release();
     }
   }
 );
+server.maxConnections = 64;
+server.maxHeadersCount = 64;
 server.requestTimeout = AI_LIMITS.QUEUE_TIMEOUT_MS;
+server.keepAliveTimeout = 5000;
+server.setTimeout(AI_LIMITS.GATEWAY_TIMEOUT_MS + AI_LIMITS.HEADERS_TIMEOUT_MS, socket => socket.destroy());
 server.headersTimeout = AI_LIMITS.HEADERS_TIMEOUT_MS;
 server.maxRequestsPerSocket = AI_LIMITS.SOCKET_REQUESTS;
 server.listen(port, "127.0.0.1", () =>
