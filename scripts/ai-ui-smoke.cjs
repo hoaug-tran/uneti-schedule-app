@@ -536,12 +536,15 @@ app
     })()`);
     // Dispatch through Chromium so hover does not depend on the host desktop focus.
     win.webContents.debugger.attach("1.3");
+    await win.webContents.debugger.sendCommand("Emulation.setFocusEmulationEnabled", { enabled: true });
+    await win.webContents.debugger.sendCommand("Page.bringToFront");
     await win.webContents.debugger.sendCommand("Input.dispatchMouseEvent", {
       type: "mouseMoved",
       x: tipCenter.x,
       y: tipCenter.y,
     });
     await new Promise((r) => setTimeout(r, 220));
+    console.log("Tooltip hover state", JSON.stringify(await js(`(() => { const e=document.querySelector('.ai-info-tip'); const r=e.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height,viewport:[innerWidth,innerHeight],focus:document.hasFocus(),hover:e.matches(':hover'),hit:e.contains(document.elementFromPoint(${tipCenter.x},${tipCenter.y}))}; })()`)));
     assert.equal(
       await js(`getComputedStyle(document.querySelector('.ai-tooltip')).visibility`),
       "visible",
