@@ -530,26 +530,34 @@ app
       "hidden",
       "Tooltip must stay hidden until hovered or focused"
     );
-    const tipCenter = await js(`(() => {
-      const r = document.querySelector('.ai-info-tip').getBoundingClientRect();
-      return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
-    })()`);
-    // Dispatch through Chromium so hover does not depend on the host desktop focus.
+    // Native window resize and activation settle asynchronously on Windows runners.
     win.webContents.debugger.attach("1.3");
     await win.webContents.debugger.sendCommand("Emulation.setFocusEmulationEnabled", { enabled: true });
     await win.webContents.debugger.sendCommand("Page.bringToFront");
-    await win.webContents.debugger.sendCommand("Input.dispatchMouseEvent", {
-      type: "mouseMoved",
-      x: tipCenter.x,
-      y: tipCenter.y,
-    });
-    await new Promise((r) => setTimeout(r, 220));
-    console.log("Tooltip hover state", JSON.stringify(await js(`(() => { const e=document.querySelector('.ai-info-tip'); const r=e.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height,viewport:[innerWidth,innerHeight],focus:document.hasFocus(),hover:e.matches(':hover'),hit:e.contains(document.elementFromPoint(${tipCenter.x},${tipCenter.y}))}; })()`)));
-    assert.equal(
-      await js(`getComputedStyle(document.querySelector('.ai-tooltip')).visibility`),
-      "visible",
-      "Tooltip must become visible on mouse hover"
-    );
+    let hoverState;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const tipCenter = await js(`new Promise(resolve => requestAnimationFrame(() => {
+        const tip = document.querySelector('.ai-info-tip');
+        tip.scrollIntoView({ block: 'nearest' });
+        const r = tip.getBoundingClientRect();
+        resolve({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+      }))`);
+      await win.webContents.debugger.sendCommand("Input.dispatchMouseEvent", {
+        type: "mouseMoved", x: tipCenter.x, y: tipCenter.y,
+      });
+      await new Promise(resolve => setTimeout(resolve, 50));
+      hoverState = await js(`(() => {
+        const tip = document.querySelector('.ai-info-tip');
+        const r = tip.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { visible: getComputedStyle(document.querySelector('.ai-tooltip')).visibility,
+          hovered: tip.matches(':hover'), hit: tip.contains(hit),
+          target: hit?.outerHTML.slice(0, 200), x: r.x, y: r.y, viewport: [innerWidth, innerHeight] };
+      })()`);
+      if (hoverState.hovered && hoverState.visible === "visible") break;
+    }
+    assert.equal(hoverState.hovered && hoverState.visible === "visible", true,
+      `Tooltip must become visible on mouse hover: ${JSON.stringify(hoverState)}`);
     win.webContents.debugger.detach();
     if (process.env.AI_SMOKE_SHOT_DIR) {
       await js(`document.documentElement.setAttribute('data-theme', 'dark')`);
