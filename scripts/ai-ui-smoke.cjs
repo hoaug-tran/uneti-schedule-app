@@ -530,14 +530,14 @@ app
       "hidden",
       "Tooltip must stay hidden until hovered or focused"
     );
-    win.show();
-    win.focus();
     const tipCenter = await js(`(() => {
       const r = document.querySelector('.ai-info-tip').getBoundingClientRect();
       return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
     })()`);
-    win.webContents.sendInputEvent({
-      type: "mouseMove",
+    // Dispatch through Chromium so hover does not depend on the host desktop focus.
+    win.webContents.debugger.attach("1.3");
+    await win.webContents.debugger.sendCommand("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
       x: tipCenter.x,
       y: tipCenter.y,
     });
@@ -547,6 +547,7 @@ app
       "visible",
       "Tooltip must become visible on mouse hover"
     );
+    win.webContents.debugger.detach();
     if (process.env.AI_SMOKE_SHOT_DIR) {
       await js(`document.documentElement.setAttribute('data-theme', 'dark')`);
       await new Promise((r) => setTimeout(r, 120));
