@@ -2,219 +2,307 @@
 
 # UNETI Schedule Widget
 
-Class schedule, exams, transcript and GPA on Windows, plus an AI assistant for quick study questions.
+Your UNETI schedule, grades, and GPA plans on Windows.
 
-![Version](https://img.shields.io/github/package-json/v/hoaug-tran/uneti-schedule-app?label=Version&style=for-the-badge&color=16a34a)
-![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-2563eb?style=for-the-badge)
-![Language](https://img.shields.io/badge/Language-JavaScript-f7df1e?style=for-the-badge)
-![Electron](https://img.shields.io/badge/Electron-44.x-47848f?style=for-the-badge)
-![License](https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge)
+[![Release](https://img.shields.io/github/v/release/hoaug-tran/uneti-schedule-app?style=flat-square&color=16a34a)](https://github.com/hoaug-tran/uneti-schedule-app/releases/latest)
+![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-2563eb?style=flat-square)
+[![MIT](https://img.shields.io/badge/License-MIT-555?style=flat-square)](LICENSE)
 
-[Features](#features) | [Screenshots](#screenshots) | [Install](#installation) | [Usage](#usage) | [AI Assistant](#ai-study-assistant) | [FAQ](#faq-and-troubleshooting) | [Tiếng Việt](README.md)
+**[Download the latest release](https://github.com/hoaug-tran/uneti-schedule-app/releases/latest)**
+
+[Installation](#installation) | [Screenshots](#screenshots) | [Usage](#usage) | [AI assistant](#ai-study-assistant) | [Tiếng Việt](README.md)
 
 </div>
 
-> [!CAUTION]
+## Notice and Disclaimer
+
+> [!IMPORTANT]
 > **DISCLAIMER**
 >
-> This is an independent open-source project and is **NOT** affiliated with, endorsed by, or connected to **UNETI** (University of Economics - Technology for Industries).
+> This project is an independent open-source initiative and is **NOT** affiliated with, endorsed by, or connected to **UNETI** (University of Economic and Technical Industries).
 >
-> The app accesses the student portal with your own signed-in session to fetch schedule and grade data. Use it at your own risk. The author is not responsible for display discrepancies, missed classes or exams, or any other issue.
+> The application functions by securely accessing the public student portal to retrieve schedule data for the authenticated user. Use this application at your own risk. The author(s) accept no responsibility for any errors, missed classes, or other issues resulting from the use of this software.
 
 ## Introduction
 
-I wrote this widget because checking a schedule meant opening a browser, signing into the student portal and clicking through a few tabs, sometimes while the portal was slow or down. Now it is one click on the tray icon, and the last saved copy still works without internet.
+I wrote this widget to make checking my UNETI schedule more convenient. Instead of opening a browser and signing in to the student portal every time, I can open it from the system tray. Saved schedules remain available when I am offline or the university website is unavailable.
 
-Transcript, GPA calculation and score simulation came next so I could see which course is worth improving. The current version also has a built-in **AI Study Assistant**: ask "what do I have tomorrow", "how many credits does my major still need" or "what happens to my GPA if I raise these two courses to B+" and get an answer based on your own data.
+The app also includes grades, course details, GPA simulations, and an AI assistant for questions about academic records and UNETI regulations. While running with a connection and a valid session, it refreshes the current week every hour and the following week every six hours. You can also click **Refresh** whenever you need an update.
 
-## Features
+## What’s in the widget?
 
-| | |
-| --- | --- |
-| **Schedule and exams** | Weekly view with reminders in Vietnam time. Current week refreshes every hour, next week every 6 hours. Works offline for up to 30 days. |
-| **Transcript and GPA** | 4.0 and 10.0 GPA per semester and cumulative. Retaken or improved courses keep the highest score. Non-GPA courses (PE, Defense Education...) are listed separately. |
-| **Course details** | Click a course to see every score component, earlier attempts, and the minimum exam score needed for `D`, `C`, `B`, `B+`, `A`. Practice courses use their own average formula. |
-| **GPA planner** | Pick Excellent, Good or Fair as a target and the app suggests the fewest courses to improve. Type projected scores to see GPA change in real time. |
-| **AI Study Assistant** | Ask about schedules, exams, grades, training points, credit progress for your exact major and cohort, multi-course simulations and academic regulations. Default server or your own API. |
-| **Privacy** | No password storage. Cookies, API keys and chat history are encrypted on your machine. A switch lets you allow or block AI access to academic data. |
-| **Extras** | Dark/Light theme, Vietnamese/English UI, system tray, automatic update check every 6 hours. |
+- **Class and exam schedules.** Browse by week, get reminders in Vietnam time, and view saved schedules offline.
+- **Grades and course details.** Track semester and cumulative GPA on 4-point and 10-point scales, score components, and previous attempts. Non-GPA courses are listed separately.
+- **GPA planning.** Try projected grades, calculate the exam score you need, and find a plan for your target GPA.
+- **AI study assistant.** Ask about schedules, grades, credit progress, and UNETI regulations using the default server or a custom API.
+
+The app supports light and dark themes, Vietnamese and English, and starting with Windows. When automatic updates are enabled, it checks for releases every six hours.
 
 ## Screenshots
 
-<table>
-  <tr>
-    <td align="center" width="50%"><img src="assets/img/regular.png" alt="Weekly class schedule" /><br /><sub>Weekly class schedule</sub></td>
-    <td align="center" width="50%"><img src="assets/img/exam.png" alt="Exam schedule" /><br /><sub>Exam schedule</sub></td>
-  </tr>
-  <tr>
-    <td align="center" width="50%"><img src="assets/img/gpa.png" alt="Transcript and GPA" /><br /><sub>Transcript and GPA summary</sub></td>
-    <td align="center" width="50%"><img src="assets/img/course-detail.png" alt="Course details" /><br /><sub>Course breakdown and score calculator</sub></td>
-  </tr>
-  <tr>
-    <td align="center" width="50%"><img src="assets/img/aim.png" alt="GPA simulation" /><br /><sub>GPA simulation and rank projection</sub></td>
-    <td align="center" width="50%"><img src="assets/img/suggest.png" alt="Course suggestions" /><br /><sub>Courses worth improving</sub></td>
-  </tr>
-  <tr>
-    <td align="center" width="50%"><img src="assets/img/ai-assistant.png" alt="AI Study Assistant" /><br /><sub>AI assistant and chat history</sub></td>
-    <td align="center" width="50%"><img src="assets/img/ai-settings.png" alt="AI settings" /><br /><sub>AI connection settings</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <a href="assets/img/regular.png"><img src="assets/img/regular.png" width="48%" alt="Weekly class schedule" /></a>
+  <a href="assets/img/exam.png"><img src="assets/img/exam.png" width="48%" alt="Exam schedule" /></a>
+  <br />
+  <sub>Class and exam schedules</sub>
+</p>
+
+<p align="center">
+  <a href="assets/img/gpa.png"><img src="assets/img/gpa.png" width="48%" alt="Grades and GPA" /></a>
+  <a href="assets/img/course-detail.png"><img src="assets/img/course-detail.png" width="48%" alt="Course details" /></a>
+  <br />
+  <sub>Grades and course details</sub>
+</p>
+
+<p align="center">
+  <a href="assets/img/aim.png"><img src="assets/img/aim.png" width="48%" alt="GPA simulation" /></a>
+  <a href="assets/img/suggest.png"><img src="assets/img/suggest.png" width="48%" alt="Grade-improvement suggestions" /></a>
+  <br />
+  <sub>GPA simulation and suggested courses to improve</sub>
+</p>
 
 ## Installation
 
-Needs **Windows 10/11 (64-bit)** and internet for the first sign-in.
+The app supports **Windows 10/11 (64-bit)**.
 
-1. Download the latest `.exe` from [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases).
-2. Run the installer and open the app.
-3. Sign in with your UNETI student account.
+1. Download `.exe` file from [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases)
+2. Run the installer and follow the setup instructions.
+3. Open the app and sign in with your UNETI account.
+
+> [!IMPORTANT]
+> You need an internet connection for the first login. After that, saved schedules remain available offline for up to 30 days.
 
 > [!NOTE]
-> The installer is unsigned, so Windows may show "Unknown Publisher". Only download from this repository's Releases page and check the version first.
+> The current installer is unsigned, so Windows may display "Unknown Publisher". Download only from this project’s Releases page and check the version before installing.
 
 ## Usage
 
-**Schedule.** After sign-in the current week appears automatically. Use **Previous** / **Next** to change weeks and click **Refresh** before exam days or course registration.
+### Sign in and view your schedule
 
-**Transcript and GPA planning.**
+When you first open the app, a login window appears. Sign in on the UNETI student portal with your usual username and password.
 
-1. Click **GPA** on the toolbar for cumulative GPA, per-semester GPA and courses waiting for grades.
-2. Click a course name for details. The calculator below uses `0.4 × Process + 0.6 × Exam` for theory/combined courses and the average of all components for practice courses.
-3. Pick a target (**Excellent ≥ 3.60**, **Good ≥ 3.20**, **Fair ≥ 2.50**) and click **Auto Suggest**, or set a letter grade / 10-point score per course. Click **Reset** to go back to real grades.
+> [!NOTE]
+> App only stores encrypted session cookies on your computer, not your password.
 
-**Tray menu.** Right-click the icon for **Start with Windows**, **Clear Schedule Data**, **Logout** (wipes cookies, schedule, grades and chat history), **View Logs**, auto-update toggle and **Exit**.
+Your schedule appears after you sign in. Use the "← Previous" and "Next →" buttons to move between weeks.
 
-## AI Study Assistant
+Click **Refresh** to retrieve the latest schedule from the student portal. Even with automatic refresh, check for changes before exams or other important dates.
 
-Click the chat icon next to **GPA**. Questions in plain Vietnamese work, with or without diacritics.
+### Grades and GPA planning
 
-| You ask | The assistant does |
-| --- | --- |
-| "What classes do I have tomorrow?" | Reads the saved schedule and lists sessions, rooms and periods |
-| "How many credits does my major still need?" | Compares earned credits with the curriculum for your major and cohort |
-| "If I raise course X and Y to B+, what is my GPA?" | Simulates both together with fixed formulas, no guessed numbers |
-| "What was my training score last semester?" | Reads it from the semester summary |
-| "Does retaking PE lower my degree class?" | Looks up the regulation and cites article and page |
+1. Click on the **GPA** button on the navigation bar.
+2. The app automatically fetches your official academic history from UNETI student portal and computes your 4.0 and 10.0 scale GPA (per semester and cumulative). Ongoing semesters display registered credits and pending courses.
+3. **Choose Target**: Select your desired academic honors goal (**Excellent ≥ 3.60**, **Good ≥ 3.20**, **Fair ≥ 2.50**).
+4. **Auto Suggestion**: Click the **Auto Suggest** button (✨), and the app will select the fewest courses among the evaluated options that need an A grade to achieve your target.
+5. **Custom Simulation**: You can customize target letter grades (A, B+, B, C, D) directly via the dropdown, or type projected scores in the **Projected ✎** input. Both fields synchronize in real-time, instantly updating the summary table above. Click **Reset** at any time to return to actual scores.
+6. Non-GPA subjects (such as Physical Education, Defense Education, TOEIC entrance tests...) are automatically classified and excluded from GPA calculation.
 
-- **Connection:** default server or your own **Custom API** (OpenAI, Gemini, Groq, 9router, local Ollama). **Test connection** shows status and ping (ms) next to the button.
-- **History:** chats stay on your machine, encrypted per account, and are deleted on logout or account switch.
-- **Numbers:** every GPA, score and credit figure is computed by tools before it reaches the answer, and any mismatch with the data is blocked.
+**Course details.**
 
-| AI receives | AI never receives |
-| --- | --- |
-| Your question | Password, login cookies |
-| Schedule and grade facts needed for it (when sharing is on) | Student ID, name, national ID, phone, email, address |
-| Cohort, major, specialization, program type | Anything while the sharing switch is off |
+Click a course name in the transcript to see score components, final grades, and previous attempts. You can calculate the exam score needed for D, C, B, B+, or A, or enter a projected score to try a different outcome.
 
-> [!TIP]
-> The default server runs on shared GPU hardware with a queue, so it can be slow at times. Switch to a Custom API in AI Settings for 1-3 second replies.
+Theory and combined courses use `0.4 × coursework + 0.6 × exam`; practical courses use the arithmetic mean of their score components. Simulations run locally and do not change official grades on the student portal.
 
-## FAQ and Troubleshooting
+### System tray options
 
-### FAQ
+Right-click the system tray icon to open the menu:
 
-| Question | Answer |
-| --- | --- |
-| Is it free? | Yes, open-source under the MIT License. |
-| Does it store my password? | No. Only a session cookie, encrypted with Windows Credential Manager or `safeStorage`. |
-| Why do I sign in again sometimes? | UNETI cookies expire. Sign in again when that happens. |
-| Does it work offline? | Yes. Saved schedules work for up to 30 days, with a warning after 6 hours. |
-| Where is data stored? | In `%APPDATA%/uneti-schedule-widget/`. Logging out wipes cookies, schedule, grades and chat history. |
-| Can the AI assistant see my password or student ID? | No. Only your question and the schedule/grade facts needed are sent, and only when sharing is on. See [AI Study Assistant](#ai-study-assistant) for the full table. |
-| Does a Custom API cost money? | That depends on the provider you pick. The default server and Ollama on your own machine are free. |
-| Is there a macOS or Linux build? | Not yet, Windows 10/11 (64-bit) only. |
+- **Start with Windows**: Auto-run on computer startup
+- **Clear Schedule Data**: Delete cached schedules (use when schedule is corrupted)
+- **Logout**: Complete logout and remove all user data
+- **View Logs**: View log file (for debugging errors)
+- **Introduce**: View version, developer info
+- **Auto Check Update**: Auto check update when the app has a new version (enabled by default)
+- **Exit**: Quit app
 
-### Troubleshooting
+## AI study assistant
 
-| Problem | Fix |
-| --- | --- |
-| Login window does not open | Check your connection, try the student portal in a browser, restart the app. Still failing: right-click tray, choose **Logout**, try again. |
-| Schedule or grades do not match the portal | Click **Refresh** in that tab. Schedule still off: right-click tray, choose **Clear Schedule Data** and refresh, or open **View Logs**. |
-| Changing weeks sends you to login | The cookie expired, sign in again. |
-| "You are Offline" will not go away | Wait 5-10 seconds and click **Refresh**. Otherwise right-click tray, choose **Exit** and reopen. |
-| Auto-update fails | Exit the app, download the latest installer from [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases) and install over the old version. |
-| Does not start with Windows | Right-click tray, turn off **Start with Windows**, wait 2 seconds, turn it on again. |
-| AI is slow or shows a connection error | Open settings in the assistant and use **Test connection** to see ping. If the default server is busy, switch to a Custom API. |
+You can open the assistant using the chat icon next to **GPA**. It uses your academic records to answer questions about schedules, grades, credit progress, and UNETI regulations.
 
-> [!TIP]
-> Still stuck? Open an [issue](https://github.com/hoaug-tran/uneti-schedule-app/issues) or email me, and attach the output of **View Logs** (logs are already scrubbed of sensitive data).
+Ask in Vietnamese, with or without diacritics, or in English. For example:
+
+- "What classes do I have tomorrow, and in which rooms?"
+- "How many more credits do I need to complete my program?"
+- "What would my GPA be if I improved these two courses to B+?"
+- "Can I reach 3.2 if I get B+ in every course this semester?"
+- "What was my conduct score last semester?"
+- "Does retaking Physical Education lower my degree classification?"
+
+The assistant can look up schedules, grades, credit progress for your major, specialization, and cohort; simulate several courses together; examine academic trends; and search academic regulations, including UNETI's Decision 832.
+
+<p align="center">
+  <a href="assets/img/ai-assistant.png"><img src="assets/img/ai-assistant.png" width="80%" alt="AI study assistant and conversation history" /></a>
+</p>
+
+**How it handles academic data**
+
+GPA, projected grades, and credits are calculated by application tools rather than relying on the language model to do the arithmetic. The agent has ten read-only tools for retrieving records, planning GPA targets, running simulations, and searching regulations.
+
+The application checks numerical claims against tool results. It can revise an answer or fall back to tool data if a discrepancy is detected. For regulations, it can cite source documents, articles, and page numbers when available in its knowledge base. These checks reduce errors; they do not guarantee that every AI response is correct. If data is missing, refresh the timetable or transcript before asking again.
+
+See the [AI architecture documentation](docs/ai/ARCHITECTURE.md) for the agent, knowledge retrieval, tools, and verification flow (in Vietnamese).
+
+**Connection settings**
+
+- **Default server:** use the project's AI infrastructure without supplying your own API key. The server shares GPU resources and uses a queue, so response times may vary.
+- **Custom API:** use an OpenAI-compatible endpoint (for example, OpenAI, Gemini, Groq, or 9router through a compatible API), or run Ollama locally. Enter the endpoint, model, and API key if required by the provider.
+
+Open **AI Settings** and use **Test connection** to check availability and latency. Custom API costs depend on your provider. Local Ollama does not require a paid API, but uses your machine's resources.
+
+<p align="center">
+  <a href="assets/img/ai-settings.png"><img src="assets/img/ai-settings.png" width="72%" alt="AI connection settings" /></a>
+</p>
+
+## Data and privacy
+
+The application uses your student portal session and does not store your password. Local data is kept under `%APPDATA%\uneti-schedule-widget\`, with separate storage mechanisms for schedules, grades, and session information.
+
+**Data stored on your device**
+
+- Session cookies are stored in Windows Credential Manager through Keytar when available. If that fails, the application attempts to save encrypted JSON using `safeStorage`.
+- Custom API keys are encrypted with Electron `safeStorage` before storage. Chat history is associated with your account and encrypted when `safeStorage` is available. If encryption is unavailable, the current version may store chat history unencrypted.
+- Signing out triggers removal of cookies, cached schedules, grades, user information, the account's chat history, and the saved API key. It does not erase data held by an external AI provider.
+
+**Data sent to AI services**
+
+- When academic data sharing is enabled, your question, conversation context, and relevant records (schedules, grades, credits, major and cohort information, etc.) may be sent to the selected AI service.
+- Identifying fields such as name, student ID, national ID, phone number, email, and address are excluded from the academic profile passed to AI. Passwords and session cookies are not used as model context. Do not include sensitive information in your questions.
+- When sharing is disabled, the assistant does not send your question to the model for processing. It can only search local regulations or explain that sharing is required. Schedules and grades are not included in the AI context.
+
+When using an external API, the provider's own data processing and retention policies apply. Relevant source files: [`aiAssistant.js`](main/aiAssistant.js), [`aiChatStore.js`](main/aiChatStore.js), and [`encryption.js`](app/utils/encryption.js).
+
+## FAQ
+
+- **Is the app free?**
+
+  Yes, completely free and open-source.
+
+- **Does the app store passwords?**
+
+  No. App only stores encrypted session cookies on your computer, not passwords.
+
+- **Why do I need to login again?**
+
+  UNETI sessions expire. When your session expires, sign in again to retrieve new data.
+
+- **Is the schedule accurate?**
+
+  Schedules come from UNETI. Saved data may be outdated when a refresh fails or the app is offline; check the student portal when needed.
+
+- **Does the app work offline?**
+
+  Yes. Saved schedules remain available for up to 30 days, with a warning after six hours. Refresh resumes when the app has a connection and a valid session.
+
+- **Where is data stored?**
+
+  `%APPDATA%/uneti-schedule-widget/`. Cookies use Windows Credential Manager or operating-system encryption.
+
+## Troubleshooting
+
+**Cannot Login**
+
+Click Login but login window doesn't open.
+
+1. Check internet connection
+2. Check whether you can sign in to the UNETI student portal in your browser
+3. Restart app
+4. Right-click tray → Logout → Try again
+
+**Incorrect or Missing Schedule**
+
+Schedule doesn't match UNETI website.
+
+1. Click "Refresh" button
+2. If still wrong: Right-click tray → Clear Schedule Data
+3. Check logs: Right-click tray → View Logs
+
+**Week Navigation Redirects to Login**
+
+Clicking Previous/Next redirects to login screen.
+
+**Cause**: Cookies expired.
+
+**Solution**: Sign in again to start a new session.
+
+**"You are Offline" Notification Won't Disappear**
+
+Still shows offline notification despite having internet.
+
+1. Wait 5-10 seconds
+2. Click "Refresh" button
+3. Restart app
+4. If still not working, try Right-click tray → Exit → Open app
+
+**App does not update automatically / Update failed**
+
+The application does not update to a newer version automatically, or the update process fails.
+
+**Possible causes**:
+- Unstable or interrupted network connection
+- File write permissions blocked by antivirus software or Windows Defender
+- Update files being removed during download
+- An application or installer error; check the logs for details
+
+**Solution**:
+1. Fully exit the application
+2. Visit the [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases) page
+3. Download and install the **latest version**
+4. Install it over the existing version (no need to uninstall first)
+
+> [!NOTE]
+> You may need to sign in again after upgrading if the session has expired or the stored data format has changed.
+
+**App Doesn't Auto-Start**
+
+"Start with Windows" enabled but doesn't auto-start.
+
+1. Right-click tray → Disable "Start with Windows"
+2. Wait 2 seconds
+3. Right-click tray → Enable again
+4. Restart computer to test
+
+> [!WARNING]
+> If you still encounter errors, please open an [issue](https://github.com/hoaug-tran/uneti-schedule-app/issues) on GitHub.
 
 ## Development
 
-### Requirements
+**Stack:**
 
-- Windows 10/11 (64-bit)
-- Node.js 22.12 or newer
-- pnpm (recommended) or npm. The repo ships both `pnpm-lock.yaml` and `package-lock.json`, CI uses npm.
+- Electron 44.x
+- JavaScript (ES Modules)
+- JSON for schedule and academic-result storage
+- Keytar and Electron safeStorage for cookie protection
+- Lucide Icons & Vanilla CSS
 
-### Run from source
+### Setup
+
+You need Node.js 22.12.0 or newer. The commands below use npm; the repository also includes a pnpm lockfile.
 
 ```bash
 git clone https://github.com/hoaug-tran/uneti-schedule-app.git
 cd uneti-schedule-app
-pnpm install
-pnpm dev
+npm ci
+npm run dev
 ```
 
-With npm, use `npm ci` and `npm run dev` instead.
-
-### Commands
-
-| Command | What it does |
-| --- | --- |
-| `pnpm dev` | Run the app in development mode |
-| `pnpm check` | Syntax-check all source files |
-| `pnpm test` | Run all unit tests (Node test runner) |
-| `pnpm build --publish never` | Build the NSIS installer into `dist/`, generate release notes from CHANGELOG and verify the installer afterwards |
-| `pnpm update-server` | Start a local update server at `http://localhost:8080` |
-| `pnpm release:notes` | Extract the current version's CHANGELOG section into `dist/release-notes.md` |
-
-Electron UI plus AI flow check (offline, uses mock data):
+### Build
 
 ```bash
-pnpm exec electron scripts/ai-ui-smoke.cjs
+npm run build -- --publish never
 ```
 
-### Project layout
+Build files are written to `dist/`. Run `npm run check` and `npm test` before building.
 
-```text
-app/        Renderer UI, GPA logic, UNETI portal fetchers, regulation knowledge
-main/       Electron main process, IPC, security, updater, all AI code
-scripts/    AI gateway, syntax check, release notes, build verification, smoke tests
-test/       Unit and regression tests
-training/   Dataset and Modelfile for the Ollama model
-docs/       Technical docs
-assets/     README images
-```
+GitHub Release descriptions are generated from the matching version in [CHANGELOG.md](CHANGELOG.md). See [TEST_UPDATE_SERVER.md](docs/TEST_UPDATE_SERVER.md) for local update-server instructions (Vietnamese).
 
-### Running your own AI gateway
-
-The default AI server runs `scripts/ai-gateway.js` in front of Ollama and only allows the 10 read-only tools. To host your own:
+You can check the UI and AI flow with simulated data:
 
 ```bash
-ollama pull qwen3:8b
-node scripts/ai-gateway.js
+npx electron scripts/ai-ui-smoke.cjs
 ```
 
-Main environment variables: `UNETI_AI_PORT`, `UNETI_AI_MODEL`, `UNETI_AI_EMBED_MODEL`, `UNETI_AI_GATEWAY_TOKEN`, `OLLAMA_URL`. Then open AI Settings in the app, choose **Custom API** and enter the gateway address. Details are in [AI Assistant architecture](docs/ai/ARCHITECTURE.md).
+See the [AI architecture documentation](docs/ai/ARCHITECTURE.md) for tools, knowledge sources, and instructions for running your own gateway (Vietnamese).
 
-### Tech stack
+## License
 
-Electron 44.x, JavaScript (ES Modules), JSON local storage, Keytar and `safeStorage` for encryption, Lucide Icons, plain CSS.
-
-### More docs
-
-- [CHANGELOG](CHANGELOG.md)
-- [AI Assistant architecture](docs/ai/ARCHITECTURE.md) (Vietnamese)
-- [Local update server testing](docs/TEST_UPDATE_SERVER.md) (Vietnamese)
-
-## License and Contact
-
-Released under the [MIT License](LICENSE).
-
-**Trần Kính Hoàng (hoaug)** | [GitHub](https://github.com/hoaug-tran) | [Facebook](https://facebook.com/hoaugtr) | hi@trkhoang.com
-
-<div align="center">
-
-Made with ❤️ by Trần Kính Hoàng, Student / Staff at the University of Economics - Technology for Industries (UNETI)
-
-</div>
+MIT License - see [LICENSE](LICENSE) file.

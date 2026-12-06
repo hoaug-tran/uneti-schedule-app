@@ -3,31 +3,43 @@
 Các thay đổi được ghi theo phiên bản. Mô tả trên GitHub Release chỉ sử dụng nội
 dung của phiên bản tương ứng trong file này.
 
-## [1.9.5] - 2026-10-23
+## [1.9.5] - 2026-12-05
+
+Phiên bản này mang đến Widget trợ lý học tập AI, màn hình chi tiết học phần và các công cụ theo dõi, mô phỏng GPA.
 
 ### Trợ lý học tập AI
 
-- Thêm Trợ lý học tập ngay trong widget để tra cứu lịch học, lịch thi, bảng điểm, điểm rèn luyện, tiến độ chương trình khung, mô phỏng/lập kế hoạch GPA và quy chế đào tạo UNETI (QĐ 832).
-- Chạy định tuyến theo 10 công cụ chỉ đọc (lịch học, lịch thi, tổng quan học tập, tìm môn, môn nợ/chờ điểm, mô phỏng đơn/nhiều môn, lập kế hoạch GPA, tiến độ chương trình khung, xu hướng học kỳ, tra cứu quy chế) kết hợp giới hạn phạm vi ngoài học vụ và bộ kiểm tra số liệu phản hồi.
-- Tích hợp tra cứu quy chế QĐ 832 kết hợp BM25F, cosine và embedding (RRF), kèm trích dẫn nguồn và số trang.
-- Hỗ trợ kết nối máy chủ AI mặc định hoặc API riêng (OpenAI-compatible / Ollama), tự động kiểm tra trạng thái kết nối, hiển thị độ trễ khi thử kết nối và lưu lịch sử đoạn chat cục bộ theo tài khoản.
-- Hiển thị định dạng Markdown trong chat bằng DOM thuần (không dùng `innerHTML`) và chuẩn hóa ký hiệu `≥`, `≤`.
+- Tra cứu lịch học, lịch thi, kết quả học tập, điểm rèn luyện, tiến độ tín chỉ và quy chế UNETI.
+- Hỏi tiếp trong cùng cuộc trò chuyện, mô phỏng nhiều môn hoặc cả học kỳ và lập kế hoạch theo GPA mục tiêu.
+- Thêm thanh bên lưu lịch sử trò chuyện, cho phép mở lại hoặc xóa từng cuộc trò chuyện. Trong lúc chờ, bạn có thể theo dõi tiến trình, đọc câu trả lời theo luồng hoặc dừng yêu cầu.
+- Kết nối máy chủ mặc định, API tương thích OpenAI hoặc Ollama. Kiểm tra trạng thái kết nối và xem độ trễ trong cài đặt AI.
+- Tra cứu Quyết định 832 và tài liệu đào tạo kèm nguồn, số trang khi có dữ liệu. Kết hợp BM25F, cosine similarity và embedding tùy cấu hình, tổng hợp kết quả bằng Reciprocal Rank Fusion (RRF).
+- Dùng 10 công cụ chỉ đọc để lấy và xử lý dữ liệu học vụ. Đối chiếu số liệu trong câu trả lời với kết quả công cụ; khi lệch, trợ lý thử sửa hoặc trả dữ liệu tính toán trực tiếp.
+- Hiển thị Markdown trong trò chuyện bằng DOM thuần, không thực thi HTML từ model; chuẩn hóa ký hiệu `≥` và `≤`.
 
-### Điểm và kế hoạch GPA
+### Kết quả học tập và kế hoạch GPA
 
-- Thêm trang chi tiết điểm học phần khi bấm vào tên môn: hiển thị điểm thành phần, công thức tính riêng cho môn lý thuyết/kết hợp (`40/60`) và môn thực hành (trung bình cộng hệ số 1), máy tính điểm dự kiến và lịch sử các lần học trước.
-- Gộp các môn học lại và học cải thiện theo kết quả cao nhất (QĐ 832 Điều 11) khỏi bảng GPA chính, bổ sung thanh theo dõi tín chỉ nợ, số môn đã cải thiện và tỷ lệ tín chỉ học lại theo Điều 25.
-- Đồng bộ chương trình khung (`ChuongTrinhKhung_MonTuongDuong_Load_ByMaSinhVien`) và hồ sơ học vụ không chứa thông tin định danh cá nhân từ cổng UNETI; tách riêng tín chỉ tính GPA và tín chỉ không tính GPA (GDTC/GDQP) theo ngành, khóa và chuyên ngành của sinh viên.
+- Bấm vào tên học phần để xem điểm thành phần, điểm tổng kết và lịch sử các lần học. Có thể tính thử điểm thi cần đạt hoặc nhập điểm dự kiến ngay tại màn hình chi tiết.
+- Tách cách tính điểm giữa học phần lý thuyết/kết hợp (40% quá trình, 60% thi) và học phần thực hành (trung bình cộng các đầu điểm hệ số 1).
+- Gộp các lần học lại, học cải thiện theo học phần và sử dụng kết quả cao nhất khi tính GPA theo quy tắc đang triển khai từ Quyết định 832, Điều 11. Các lần học trước vẫn xem được trong chi tiết học phần.
+- Thêm tín chỉ nợ, số môn đã cải thiện và tỷ lệ tín chỉ học lại để theo dõi điều kiện tại Điều 25. GPA mô phỏng không thay đổi điểm chính thức trên cổng sinh viên.
+- Đồng bộ chương trình khung, học phần tương đương và thông tin ngành, khóa, chuyên ngành từ cổng UNETI. Chuẩn hóa dữ liệu để tránh đếm trùng học phần và phân biệt tín chỉ đăng ký, tín chỉ tích lũy, tín chỉ tính GPA với tín chỉ toàn chương trình.
+- Tách các học phần Giáo dục thể chất, Giáo dục quốc phòng và an ninh (GDTC/GDQP) không tính GPA khi tổng hợp tiến độ học tập.
 
-### Bảo mật và dữ liệu
+### Bảo mật và quyền riêng tư
 
-- Thêm công tắc bật/tắt chia sẻ dữ liệu học vụ cho AI; chặn câu hỏi chứa thông tin đăng nhập hoặc API key và che dữ liệu nhạy cảm trong phản hồi.
-- Mã hóa API key và lịch sử chat theo từng tài khoản bằng `safeStorage`; cô lập phiên trò chuyện và xóa lịch sử khi đổi tài khoản hoặc đăng xuất.
-- Bổ sung kiểm tra tham số IPC cho các kênh AI, danh sách trắng endpoint HTTPS cổng UNETI và gateway loopback cho Ollama cục bộ.
+- Thêm công tắc chia sẻ dữ liệu học vụ với AI. Khi tắt, trợ lý không đọc lịch, điểm hoặc gửi câu hỏi đến model; vẫn có thể tra cứu quy chế từ dữ liệu cục bộ.
+- Chỉ sử dụng các trường thông tin học vụ cần thiết trong hồ sơ đưa vào ngữ cảnh AI; loại bỏ thông tin định danh trực tiếp khỏi hồ sơ này. Kiểm tra câu hỏi có chứa thông tin đăng nhập hoặc API key và che các chuỗi nhạy cảm phát hiện được trong phản hồi.
+- Mã hóa API key bằng `safeStorage`; lưu lịch sử chat riêng theo tài khoản và mã hóa khi hệ thống hỗ trợ. Nếu `safeStorage` không khả dụng, lịch sử chat có thể được lưu cục bộ không mã hóa và ứng dụng hiển thị trạng thái bảo vệ tương ứng.
+- Cô lập phiên trò chuyện theo tài khoản, hủy yêu cầu đang chạy khi phiên thay đổi và dọn lịch sử AI cùng API key đã lưu khi đăng xuất.
+- Bổ sung xác thực nguồn gửi và tham số IPC cho các kênh AI, giới hạn endpoint HTTPS khi truy cập cổng UNETI. AI gateway chỉ kết nối Ollama qua loopback, có danh sách công cụ được phép, giới hạn tốc độ và hàng đợi.
 
-### Kiểm thử và tài liệu
+### Phát triển, kiểm thử và tài liệu
 
-- Thêm bộ unit test, kiểm thử hội thoại, kiểm thử giao diện Electron và tài liệu kiến trúc trợ lý học tập.
+- Bổ sung unit test và test hồi quy cho hội thoại nhiều lượt, mô phỏng GPA, tra cứu quy chế, nhà cung cấp AI, streaming, lưu lịch sử, quyền chia sẻ dữ liệu và cô lập phiên.
+- Thêm bộ golden test và smoke test giao diện Electron với dữ liệu mô phỏng, bao gồm lịch sử chat, cài đặt AI, giao diện sáng/tối, chuyển ngôn ngữ và xử lý nội dung không an toàn.
+- Thêm AI gateway cho Ollama, bộ dữ liệu, script tạo dữ liệu huấn luyện và Modelfile cho model cục bộ.
+- Cập nhật README tiếng Việt và tiếng Anh, ảnh giao diện, cùng [tài liệu kiến trúc Trợ lý học tập AI](https://github.com/hoaug-tran/uneti-schedule-app/blob/v1.9.5/docs/ai/ARCHITECTURE.md).
 
 ### Bảo mật và cập nhật
 
