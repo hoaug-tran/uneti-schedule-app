@@ -24,7 +24,9 @@ function getEndpointBase(rawUrl) {
 
 function sanitizeErrorMessage(msg) {
   if (typeof msg !== "string") return "";
-  return msg.replace(/https?:\/\/[^\s"'<>]+/g, (match) => sanitizeUrlForLog(match));
+  return msg.replace(/https?:\/\/[^\s"'<>]+/g, (match) =>
+    sanitizeUrlForLog(match)
+  );
 }
 
 function getAllowedEndpoints() {
@@ -34,7 +36,9 @@ function getAllowedEndpoints() {
     CONFIG.UNETI_GRADES_ENDPOINT,
     CONFIG.UNETI_GPA_ENDPOINT,
     CONFIG.UNETI_CURRICULUM_ENDPOINT,
+    CONFIG.UNETI_CURRICULUM_EQUIV_ENDPOINT,
     CONFIG.UNETI_MAJOR_CURRICULUM_ENDPOINT,
+    CONFIG.UNETI_STUDENT_PROFILE_ENDPOINT,
   ];
   return new Set(
     endpoints
@@ -77,9 +81,20 @@ export async function callSupportApi({
 
   const allowedEndpoints = getAllowedEndpoints();
   let parsed;
-  try { parsed = new URL(endpoint); } catch { /* rejected below */ }
-  if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.hash || !allowedEndpoints.has(`${parsed.origin}${parsed.pathname}`)) {
-    logger.error(`[supportApi] rejected disallowed or non-HTTPS endpoint for ${label}: ${sanitizedPath}`);
+  try {
+    parsed = new URL(endpoint);
+  } catch {}
+  if (
+    !parsed ||
+    parsed.protocol !== "https:" ||
+    parsed.username ||
+    parsed.password ||
+    parsed.hash ||
+    !allowedEndpoints.has(`${parsed.origin}${parsed.pathname}`)
+  ) {
+    logger.error(
+      `[supportApi] rejected disallowed or non-HTTPS endpoint for ${label}: ${sanitizedPath}`
+    );
     throw new Error(`Disallowed API endpoint: ${sanitizedPath}`);
   }
 
@@ -103,7 +118,10 @@ export async function callSupportApi({
     Cookie: cookieHeader,
   };
 
-  const combinedSignal = combineSignals(signal, CONFIG.HTTP_TIMEOUT_MS || 15000);
+  const combinedSignal = combineSignals(
+    signal,
+    CONFIG.HTTP_TIMEOUT_MS || 15000
+  );
 
   const options = {
     method,
@@ -124,7 +142,9 @@ export async function callSupportApi({
   } catch (err) {
     const elapsed = Date.now() - startTime;
     const safeErrorMsg = sanitizeErrorMessage(err?.message);
-    logger.error(`[supportApi] network error on ${label} (${sanitizedPath}) after ${elapsed}ms: ${safeErrorMsg}`);
+    logger.error(
+      `[supportApi] network error on ${label} (${sanitizedPath}) after ${elapsed}ms: ${safeErrorMsg}`
+    );
     if (signal?.aborted && isAuthError(signal.reason)) {
       throw signal.reason;
     }
@@ -135,15 +155,21 @@ export async function callSupportApi({
   }
 
   const elapsed = Date.now() - startTime;
-  logger.debug(`[supportApi] ${method} ${sanitizedPath} (${label}) -> ${res.status} (${elapsed}ms)`);
+  logger.debug(
+    `[supportApi] ${method} ${sanitizedPath} (${label}) -> ${res.status} (${elapsed}ms)`
+  );
 
   if (res.status === 401) {
-    logger.warn(`[supportApi] ${label} (${sanitizedPath}) returned 401 unauthorized`);
+    logger.warn(
+      `[supportApi] ${label} (${sanitizedPath}) returned 401 unauthorized`
+    );
     throw createAuthError(`Session expired when calling ${label}`);
   }
 
   if (!res.ok) {
-    logger.error(`[supportApi] ${label} (${sanitizedPath}) failed with status ${res.status}`);
+    logger.error(
+      `[supportApi] ${label} (${sanitizedPath}) failed with status ${res.status}`
+    );
     throw new Error(`HTTP ${res.status} when calling ${label}`);
   }
 
@@ -151,7 +177,9 @@ export async function callSupportApi({
   try {
     text = await res.text();
   } catch (err) {
-    logger.error(`[supportApi] error reading response on ${label} (${sanitizedPath})`);
+    logger.error(
+      `[supportApi] error reading response on ${label} (${sanitizedPath})`
+    );
     if (err && typeof err.message === "string") {
       err.message = sanitizeErrorMessage(err.message);
     }
@@ -162,16 +190,22 @@ export async function callSupportApi({
   try {
     data = JSON.parse(text);
   } catch {
-    logger.error(`[supportApi] ${label} (${sanitizedPath}) returned non-JSON response`);
+    logger.error(
+      `[supportApi] ${label} (${sanitizedPath}) returned non-JSON response`
+    );
     throw new Error(`Invalid JSON response from ${label}`);
   }
 
   const isValidEnvelope =
     Array.isArray(data) ||
-    (data !== null && typeof data === "object" && (Array.isArray(data.body) || Array.isArray(data.data)));
+    (data !== null &&
+      typeof data === "object" &&
+      (Array.isArray(data.body) || Array.isArray(data.data)));
 
   if (!isValidEnvelope) {
-    logger.error(`[supportApi] ${label} (${sanitizedPath}) returned invalid response envelope`);
+    logger.error(
+      `[supportApi] ${label} (${sanitizedPath}) returned invalid response envelope`
+    );
     throw new Error(`Invalid response envelope from ${label}`);
   }
 

@@ -1,7 +1,11 @@
 import path from "path";
 import { getStoreDir } from "./storePath.js";
 import { readJson, writeJsonAtomic, eraseJson } from "./jsonStore.js";
-import { invalidateSession, captureSession, assertSession } from "./sessionState.js";
+import {
+  invalidateSession,
+  captureSession,
+  assertSession,
+} from "./sessionState.js";
 
 const FILE = "user.json";
 const getPath = () => path.join(getStoreDir(), FILE);
@@ -14,8 +18,15 @@ export async function saveUser(user) {
   invalidateSession();
   const snapshot = captureSession();
   try {
-    await writeJsonAtomic(getPath(), { ...user, updated_at: Date.now() }, { guard: () => assertSession(snapshot), backup: false });
-  } catch (error) { error.sessionSnapshot = snapshot; throw error; }
+    await writeJsonAtomic(
+      getPath(),
+      { ...user, updated_at: Date.now() },
+      { guard: () => assertSession(snapshot), backup: false }
+    );
+  } catch (error) {
+    error.sessionSnapshot = snapshot;
+    throw error;
+  }
   assertSession(snapshot);
   return snapshot;
 }
@@ -31,7 +42,13 @@ export async function getStudentId() {
 }
 
 function studentIdOf(data) {
-  return data?.MaSinhVien || data?.studentId || data?.username || data?.user?.MaSinhVien || null;
+  return (
+    data?.MaSinhVien ||
+    data?.studentId ||
+    data?.username ||
+    data?.user?.MaSinhVien ||
+    null
+  );
 }
 
 export async function clearUser() {

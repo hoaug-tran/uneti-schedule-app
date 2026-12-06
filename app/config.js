@@ -15,19 +15,37 @@ export const CONFIG = {
   WINDOW_DEFAULT_WIDTH: 800,
   WINDOW_DEFAULT_HEIGHT: 610,
   WINDOW_BLUR_HIDE_DELAY_MS: 150,
-  TRAY_SHOW_POSITION_MARGIN: 12,
   SCHEDULE_SHOW_DELAY_MS: 2000,
   APP_NAME: "UNETI Schedule Widget",
   APP_SERVICE_NAME: "uneti-schedule-widget",
   UNETI_DOMAIN: "uneti.edu.vn",
   UNETI_LOGIN_URL: "https://support.uneti.edu.vn/dang-nhap",
   UNETI_API_BASE: "https://apiv3.uneti.edu.vn/api",
-  UNETI_SCHEDULE_ENDPOINT: "https://apiv3.uneti.edu.vn/api/SP_TC_SV_KetQuaHocTap_TiepNhan/EDU_Load_Para_MaSinhVien_LichHocSinhVien",
-  UNETI_EXAM_ENDPOINT: "https://apiv3.uneti.edu.vn/api/SP_TC_SV_KetQuaHocTap_TiepNhan/EDU_Load_Para_MaSinhVien_LichThiSinhVien",
-  UNETI_GRADES_ENDPOINT: "https://apiv3.uneti.edu.vn/api/SP_TC_SV_KetQuaHocTap_TiepNhan/EDU_Load_Para_MaSinhVien_ChiTiet",
-  UNETI_GPA_ENDPOINT: "https://apiv3.uneti.edu.vn/api/SP_TC_SV_KetQuaHocTap_TiepNhan/EDU_Load_Para_MaSinhVien_DiemTrungBinhHocKy",
-  UNETI_CURRICULUM_ENDPOINT: "https://apiv3.uneti.edu.vn/api/SP_TC_SV_KetQuaHocTap_TiepNhan/ChuongTrinhKhung_Load_ByMaSinhVien",
-  UNETI_MAJOR_CURRICULUM_ENDPOINT: "https://apiv3.uneti.edu.vn/api/SP_MC_DT_ChuyenNganh/ChuongTrinhKhung_Load_ByKhoaNganh",
+  UNETI_SCHEDULE_ENDPOINT:
+    "https://apiv3.uneti.edu.vn/api/SP_TC_SV_KetQuaHocTap_TiepNhan/EDU_Load_Para_MaSinhVien_LichHocSinhVien",
+  UNETI_EXAM_ENDPOINT:
+    "https://apiv3.uneti.edu.vn/api/SP_TC_SV_KetQuaHocTap_TiepNhan/EDU_Load_Para_MaSinhVien_LichThiSinhVien",
+  UNETI_GRADES_ENDPOINT:
+    "https://apiv3.uneti.edu.vn/api/SP_TC_SV_KetQuaHocTap_TiepNhan/EDU_Load_Para_MaSinhVien_ChiTiet",
+  UNETI_GPA_ENDPOINT:
+    "https://apiv3.uneti.edu.vn/api/SP_TC_SV_KetQuaHocTap_TiepNhan/EDU_Load_Para_MaSinhVien_DiemTrungBinhHocKy",
+  UNETI_CURRICULUM_ENDPOINT:
+    "https://apiv3.uneti.edu.vn/api/SP_TC_SV_KetQuaHocTap_TiepNhan/ChuongTrinhKhung_Load_ByMaSinhVien",
+  UNETI_CURRICULUM_EQUIV_ENDPOINT:
+    "https://apiv3.uneti.edu.vn/api/SP_TC_SV_KetQuaHocTap_TiepNhan/ChuongTrinhKhung_MonTuongDuong_Load_ByMaSinhVien",
+  UNETI_MAJOR_CURRICULUM_ENDPOINT:
+    "https://apiv3.uneti.edu.vn/api/SP_MC_DT_ChuyenNganh/ChuongTrinhKhung_Load_ByKhoaNganh",
+  UNETI_STUDENT_PROFILE_ENDPOINT:
+    "https://apiv3.uneti.edu.vn/api/SP_MC_MaSinhVien/Load_Web_App_Para",
   COOKIE_KEYTAR_SERVICE: "uneti-schedule-app",
   COOKIE_KEYTAR_ACCOUNT: "cookies",
+};
+
+export const AI_CONFIG = {
+  PROVIDER: "openai",
+  ENDPOINT: "https://ai.trkhoang.com/v1",
+  MODEL: "qwen3:8b",
+  OLLAMA_URL: "http://127.0.0.1:11434",
+  GATEWAY_PORT: 11436,
+  KEEP_ALIVE: "15m",
 };

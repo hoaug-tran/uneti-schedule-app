@@ -29,7 +29,11 @@ function pruneOldNotifiedItems(todayStr) {
   }
 }
 
-export function startClassReminderService({ getTodaySchedule, onNotificationClick, iconPath }) {
+export function startClassReminderService({
+  getTodaySchedule,
+  onNotificationClick,
+  iconPath,
+}) {
   stopClassReminderService();
   const ownGeneration = generation;
 
@@ -62,16 +66,22 @@ export function startClassReminderService({ getTodaySchedule, onNotificationClic
         const diffMinutes = (classDate.getTime() - now.getTime()) / 60000;
         const itemKey = `${todayStr}:${item.subject}:${firstPeriod}`;
 
-        if (diffMinutes > 0 && diffMinutes <= 20 && !notifiedItems.has(itemKey)) {
+        if (
+          diffMinutes > 0 &&
+          diffMinutes <= 20 &&
+          !notifiedItems.has(itemKey)
+        ) {
           notifiedItems.add(itemKey);
 
           const isExam = item.type === "Thi";
           const title = isExam ? "Nhắc lịch thi UNETI" : "Nhắc lịch học UNETI";
-          const periodText = item.periods.length > 1
-            ? `${item.periods[0]} - ${item.periods[item.periods.length - 1]}`
-            : `${item.periods[0]}`;
+          const periodText =
+            item.periods.length > 1
+              ? `${item.periods[0]} - ${item.periods[item.periods.length - 1]}`
+              : `${item.periods[0]}`;
           const roomText = item.room ? `tại ${item.room}` : "";
-          const body = `${item.subject} (Tiết ${periodText}) ${roomText} lúc ${startTimeStr}`.trim();
+          const body =
+            `${item.subject} (Tiết ${periodText}) ${roomText} lúc ${startTimeStr}`.trim();
 
           const notif = new Notification({
             title,

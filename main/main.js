@@ -37,7 +37,12 @@ import {
   stopCookieRefreshService,
 } from "../app/fetcher/cookieRefresh.js";
 import { closeDatabase, loadScheduleAsync } from "../app/fetcher/scheduleDb.js";
-import { isAuthError, invalidateSession, captureSession, assertSession } from "../app/fetcher/sessionState.js";
+import {
+  isAuthError,
+  invalidateSession,
+  captureSession,
+  assertSession,
+} from "../app/fetcher/sessionState.js";
 import { getAcademicResults } from "../app/fetcher/getAcademicResults.js";
 import { loadAcademicResults } from "../app/fetcher/academicDb.js";
 import { runGpa, closeGpaWorker } from "./gpaService.js";
@@ -51,41 +56,72 @@ import {
 import { logger } from "../app/utils/logger.js";
 import { store } from "../app/utils/store.js";
 
-import { isTrustedSender, validateIpc, externalUrl, clampWindow } from "./security.js";
+import {
+  isTrustedSender,
+  validateIpc,
+  externalUrl,
+  centerWindowBounds,
+} from "./security.js";
 import { createUpdateScheduler } from "./updateScheduler.js";
 import { flushJsonWrites } from "../app/fetcher/jsonStore.js";
+import {
+  askAi,
+  abortAiRequest,
+  getAiSettings,
+  setAiSettings,
+  checkAiConnection,
+  pingAiConnection,
+  clearAiConversation,
+  eraseAiUserData,
+  listAiThreads,
+  loadAiThread,
+  deleteAiThread,
+  clearAllAiThreads,
+} from "./aiService.js";
 const isDev = !app.isPackaged;
 const ipcMain = {
   handle(channel, handler) {
     rawIpcMain.handle(channel, (event, ...args) => {
-      if (!isTrustedSender(event, win, path.join(__dirname, "../app/index.html"))) throw new Error("Untrusted IPC sender");
+      if (
+        !isTrustedSender(event, win, path.join(__dirname, "../app/index.html"))
+      )
+        throw new Error("Untrusted IPC sender");
       validateIpc(channel, args);
       const snapshot = captureSession();
-      return Promise.resolve(handler(event, ...args)).then(result => {
-        if (/^(gpa:|academic:|schedule:load-file)/.test(channel)) assertSession(snapshot);
+      return Promise.resolve(handler(event, ...args)).then((result) => {
+        if (
+          /^(ai:ask|ai:(?:list|load|delete|clear)-threads|gpa:|academic:|schedule:load-file)/.test(
+            channel
+          )
+        )
+          assertSession(snapshot);
         return result;
       });
     });
   },
   on(channel, handler) {
     rawIpcMain.on(channel, (event, ...args) => {
-      if (!isTrustedSender(event, win, path.join(__dirname, "../app/index.html"))) return;
+      if (
+        !isTrustedSender(event, win, path.join(__dirname, "../app/index.html"))
+      )
+        return;
       handler(event, ...args);
     });
   },
 };
 
 if (isDev && process.env.USE_LOCAL_UPDATE_SERVER === "true") {
-  const serverUrl = process.env.LOCAL_UPDATE_SERVER_URL || "http://localhost:8080";
+  const serverUrl =
+    process.env.LOCAL_UPDATE_SERVER_URL || "http://localhost:8080";
   autoUpdater.setFeedURL({
     provider: "generic",
-    url: serverUrl
+    url: serverUrl,
   });
   logger.info(`[autoUpdater] Using local update server: ${serverUrl}`);
 } else if (isDev) {
   autoUpdater.setFeedURL({
     provider: "generic",
-    url: "http://localhost:8080"
+    url: "http://localhost:8080",
   });
   logger.info("[autoUpdater] Using local update server: http://localhost:8080");
 }
@@ -93,6 +129,9 @@ if (isDev && process.env.USE_LOCAL_UPDATE_SERVER === "true") {
 autoUpdater.autoDownload = false;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const appIconPath = app.isPackaged
+  ? path.join(process.resourcesPath, "assets/uneti.ico")
+  : path.join(__dirname, "../app/assets/uneti.ico");
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -115,11 +154,14 @@ async function requireLogin(reason = "Session expired") {
     win?.webContents.send("login-required");
     win?.webContents.send("status", "Session expired, please login again.");
 
-    if (Notification.isSupported() && (!win || !win.isVisible() || !win.isFocused())) {
-      const iconPath = path.join(__dirname, "../app/assets/uneti.ico");
+    if (
+      Notification.isSupported() &&
+      (!win || !win.isVisible() || !win.isFocused())
+    ) {
+      const iconPath = appIconPath;
       const notif = new Notification({
-        title: "Widget lịch học UNETI",
-        body: "Phiên đăng nhập đã hết hạn. Vui lòng mở widget để đăng nhập lại.",
+        title: i18n.t("title"),
+        body: i18n.t("sessionExpiredNotification"),
         icon: iconPath,
       });
       notif.on("click", () => {
@@ -128,7 +170,9 @@ async function requireLogin(reason = "Session expired") {
       notif.show();
     }
   } finally {
-    setTimeout(() => { loginRequiredInFlight = false; }, 3000);
+    setTimeout(() => {
+      loginRequiredInFlight = false;
+    }, 3000);
   }
 }
 
@@ -144,7 +188,9 @@ function setAutoLaunch(enabled) {
       openAtLogin: enabled,
       path: process.execPath,
     });
-    logger.info(`[startup] Auto-launch set to ${enabled} (${process.execPath})`);
+    logger.info(
+      `[startup] Auto-launch set to ${enabled} (${process.execPath})`
+    );
   }
 }
 
@@ -154,11 +200,16 @@ async function handlePostUpdateCleanup() {
     const currentVersion = app.getVersion();
 
     if (lastVersion && lastVersion !== currentVersion) {
-      logger.info(`[update-cleanup] Upgraded from ${lastVersion} to ${currentVersion}`);
+      logger.info(
+        `[update-cleanup] Upgraded from ${lastVersion} to ${currentVersion}`
+      );
 
       const localAppData = process.env.LOCALAPPDATA || "";
       if (localAppData) {
-        const updaterDir = path.join(localAppData, "uneti-schedule-widget-updater");
+        const updaterDir = path.join(
+          localAppData,
+          "uneti-schedule-widget-updater"
+        );
         try {
           await fs.rm(updaterDir, { recursive: true, force: true });
         } catch {}
@@ -205,7 +256,7 @@ ipcMain.handle("schedule:load-file", async (_, isoDate) => {
   try {
     const d = isoDate ? new Date(isoDate) : new Date();
     const key = weekKey(d);
-    
+
     const schedule = await loadScheduleAsync(key);
     if (!schedule) {
       logger.warn(`[schedule:load-file] no schedule for key: ${key}`);
@@ -216,7 +267,7 @@ ipcMain.handle("schedule:load-file", async (_, isoDate) => {
       weekStart: schedule.week_start,
       data: schedule.data || [],
       updatedAt: schedule.updated_at,
-      stale: !!schedule.stale
+      stale: !!schedule.stale,
     };
   } catch (err) {
     logger.error(`[schedule:load-file] error: ${err}`);
@@ -225,8 +276,17 @@ ipcMain.handle("schedule:load-file", async (_, isoDate) => {
 });
 
 ipcMain.on("logger:log", (_, level, message, context) => {
-  if (!["debug", "info", "warn", "error"].includes(level) || typeof message !== "string" || message.length > 4000) return;
-  try { if (context && JSON.stringify(context).length > 16000) return; } catch { return; }
+  if (
+    !["debug", "info", "warn", "error"].includes(level) ||
+    typeof message !== "string" ||
+    message.length > 4000
+  )
+    return;
+  try {
+    if (context && JSON.stringify(context).length > 16000) return;
+  } catch {
+    return;
+  }
   if (logger[level]) {
     logger[level](`[renderer] ${message}`, context);
   } else {
@@ -236,6 +296,49 @@ ipcMain.on("logger:log", (_, level, message, context) => {
 
 ipcMain.handle("academic:load-file", async () => loadAcademicResults());
 
+for (const [channel, action] of Object.entries({
+  "ai:settings": () => getAiSettings(),
+  "ai:configure": (_, settings) => setAiSettings(settings),
+  "ai:health": (_, draft) => checkAiConnection(draft),
+  "ai:ping": () => pingAiConnection(),
+  "ai:list-threads": () => listAiThreads(),
+  "ai:load-thread": (_, threadId) => loadAiThread(threadId),
+  "ai:delete-thread": (_, threadId) => deleteAiThread(threadId),
+  "ai:clear-threads": () => clearAllAiThreads(),
+  "ai:ask": (_, request) =>
+    askAi(
+      request,
+      (evidence) =>
+        win?.webContents.send("ai:evidence", {
+          requestId: request.requestId,
+          evidence,
+        }),
+      (progress) =>
+        win?.webContents.send("ai:progress", {
+          requestId: request.requestId,
+          ...progress,
+        })
+    ),
+  "ai:abort": () => {
+    abortAiRequest();
+    return true;
+  },
+  "ai:clear": () => {
+    clearAiConversation();
+    return true;
+  },
+}))
+  ipcMain.handle(channel, async (...args) => {
+    try {
+      return { ok: true, data: await action(...args) };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error.message || i18n.t("aiAnswerUnavailable"),
+      };
+    }
+  });
+
 ipcMain.handle("academic:refresh", async (_, options) => {
   try {
     logger.debug("[IPC] academic:refresh");
@@ -244,14 +347,19 @@ ipcMain.handle("academic:refresh", async (_, options) => {
   } catch (err) {
     logger.warn(`[academic:refresh] fail: ${err?.message}`);
     if (isAuthError(err)) await requireLogin(err?.message);
-    return { ok: false, error: err?.message || String(err), auth: isAuthError(err) };
+    return {
+      ok: false,
+      error: err?.message || String(err),
+      auth: isAuthError(err),
+    };
   }
 });
 
 ipcMain.handle("gpa:plan", async (_, target) => {
   try {
     const data = await loadAcademicResults();
-    if (!data?.subjects?.length) return { ok: false, error: "No academic results" };
+    if (!data?.subjects?.length)
+      return { ok: false, error: "No academic results" };
     return { ok: true, data: await runGpa("plan", data.subjects, target) };
   } catch (err) {
     logger.warn(`[gpa:plan] fail: ${err?.message}`);
@@ -262,25 +370,43 @@ ipcMain.handle("gpa:plan", async (_, target) => {
 ipcMain.handle("gpa:simulate", async (_, overrides) => {
   try {
     const data = await loadAcademicResults();
-    if (!data?.subjects?.length) return { ok: false, error: "No academic results" };
-    if (!overrides || Array.isArray(overrides) || typeof overrides !== "object") return { ok: false, error: "Invalid GPA overrides" };
-    return { ok: true, data: await runGpa("simulate", data.subjects, overrides) };
+    if (!data?.subjects?.length)
+      return { ok: false, error: "No academic results" };
+    if (!overrides || Array.isArray(overrides) || typeof overrides !== "object")
+      return { ok: false, error: "Invalid GPA overrides" };
+    return {
+      ok: true,
+      data: await runGpa("simulate", data.subjects, overrides),
+    };
   } catch (err) {
     logger.warn(`[gpa:simulate] fail: ${err?.message}`);
     return { ok: false, error: err?.message || String(err) };
   }
 });
 
-ipcMain.handle("gpa:custom-plan", async (_, target, selectedKeys, targetGradeOverrides) => {
-  try {
-    const data = await loadAcademicResults();
-    if (!data?.subjects?.length) return { ok: false, error: "No academic results" };
-    return { ok: true, data: await runGpa("custom", data.subjects, target, selectedKeys, targetGradeOverrides) };
-  } catch (err) {
-    logger.warn(`[gpa:custom-plan] fail: ${err?.message}`);
-    return { ok: false, error: err?.message || String(err) };
+ipcMain.handle(
+  "gpa:custom-plan",
+  async (_, target, selectedKeys, targetGradeOverrides) => {
+    try {
+      const data = await loadAcademicResults();
+      if (!data?.subjects?.length)
+        return { ok: false, error: "No academic results" };
+      return {
+        ok: true,
+        data: await runGpa(
+          "custom",
+          data.subjects,
+          target,
+          selectedKeys,
+          targetGradeOverrides
+        ),
+      };
+    } catch (err) {
+      logger.warn(`[gpa:custom-plan] fail: ${err?.message}`);
+      return { ok: false, error: err?.message || String(err) };
+    }
   }
-});
+);
 
 ipcMain.handle("widget:refresh", async () => {
   try {
@@ -290,7 +416,9 @@ ipcMain.handle("widget:refresh", async () => {
     logger.debug(`[widget:refresh] areCookiesValid result: ${cookiesValid}`);
 
     if (!cookiesValid) {
-      logger.warn("[widget:refresh] Cookies expired or missing, triggering login");
+      logger.warn(
+        "[widget:refresh] Cookies expired or missing, triggering login"
+      );
       win?.webContents.send("login-required");
       return { ok: false, auth: true };
     }
@@ -305,7 +433,10 @@ ipcMain.handle("widget:refresh", async () => {
     }
 
     win?.webContents.send("reload");
-    return { ok: !res0?.stale && !res1?.stale, stale: !!(res0?.stale || res1?.stale) };
+    return {
+      ok: !res0?.stale && !res1?.stale,
+      stale: !!(res0?.stale || res1?.stale),
+    };
   } catch (err) {
     logger.warn(`[widget:refresh] fail: ${err?.message}`);
     if (isAuthError(err)) {
@@ -313,7 +444,11 @@ ipcMain.handle("widget:refresh", async () => {
     } else {
       win?.webContents.send("reload");
     }
-    return { ok: false, auth: isAuthError(err), error: "Schedule refresh failed" };
+    return {
+      ok: false,
+      auth: isAuthError(err),
+      error: "Schedule refresh failed",
+    };
   }
 });
 
@@ -332,8 +467,8 @@ ipcMain.handle("widget:hide", () => {
       } catch {}
       tray.displayBalloon({
         iconType: "info",
-        title: "Widget lịch học UNETI",
-        content: "Ứng dụng đã được thu nhỏ xuống khay hệ thống (System Tray). Bấm vào biểu tượng để mở lại.",
+        title: i18n.t("title"),
+        content: i18n.t("minimizedNotification"),
       });
     }
   }
@@ -346,7 +481,10 @@ ipcMain.handle("widget:quit", () => {
 
 let loginFlowPromise = null;
 ipcMain.handle("widget:login", () => {
-  if (!loginFlowPromise) loginFlowPromise = completeLogin().finally(() => { loginFlowPromise = null; });
+  if (!loginFlowPromise)
+    loginFlowPromise = completeLogin().finally(() => {
+      loginFlowPromise = null;
+    });
   return loginFlowPromise;
 });
 async function completeLogin() {
@@ -356,7 +494,9 @@ async function completeLogin() {
     await showLoginWindow(win);
     const snapshot = captureSession();
     logger.debug("[IPC] widget:login window closed, cookies saved");
-    startCookieRefreshService(() => requireLogin("Session expired in background refresh"));
+    startCookieRefreshService(() =>
+      requireLogin("Session expired in background refresh")
+    );
 
     logger.debug("[IPC] widget:login fetching schedule");
     try {
@@ -365,7 +505,9 @@ async function completeLogin() {
       await getSchedule(1);
       logger.debug("[IPC] widget:login fetched offset 1");
       getAcademicResults().catch((err) => {
-        logger.warn(`[widget:login] prefetch academic results failed: ${err?.message}`);
+        logger.warn(
+          `[widget:login] prefetch academic results failed: ${err?.message}`
+        );
       });
     } catch (e) {
       logger.warn(
@@ -388,13 +530,10 @@ async function completeLogin() {
       onNotificationClick: () => {
         showWindow();
       },
-      iconPath: path.join(__dirname, "../app/assets/uneti.ico"),
+      iconPath: appIconPath,
     });
 
-    if (win && !win.isDestroyed()) {
-      win.show();
-      win.focus();
-    }
+    showWindow();
     logger.debug("[IPC] widget:login COMPLETE");
   } catch (err) {
     logger.error(`[IPC] widget:login error: ${err?.message}`);
@@ -407,6 +546,7 @@ let logoutPromise = null;
 async function logoutAndErase() {
   if (logoutPromise) return logoutPromise;
   invalidateSession();
+  clearAiConversation();
   stopCookieRefreshService();
   stopClassReminderService();
   logoutPromise = (async () => {
@@ -414,17 +554,38 @@ async function logoutAndErase() {
     cancelLoginWindow?.();
     const { clearAllCookies } = await import("../app/fetcher/cookieManager.js");
     const { clearUser } = await import("../app/fetcher/userStore.js");
-    const { clearAcademicResults } = await import("../app/fetcher/academicDb.js");
-    const results = await Promise.allSettled([clearAllCookies(), clearAllSchedules(), clearUser(), clearAcademicResults()]);
-    for (const file of ["schedule.json", "schedule.json.bak", "fragment.html", "user.json.bak", "academic-results.json.bak", "schedules.json.bak"]) {
-      try { await fs.rm(path.join(getStoreDir(), file), { force: true }); }
-      catch (error) { results.push({ status: "rejected", reason: error }); }
+    const { clearAcademicResults } = await import(
+      "../app/fetcher/academicDb.js"
+    );
+    await eraseAiUserData().catch(() => {});
+    const results = await Promise.allSettled([
+      clearAllCookies(),
+      clearAllSchedules(),
+      clearUser(),
+      clearAcademicResults(),
+    ]);
+    for (const file of [
+      "schedule.json",
+      "schedule.json.bak",
+      "fragment.html",
+      "user.json.bak",
+      "academic-results.json.bak",
+      "schedules.json.bak",
+    ]) {
+      try {
+        await fs.rm(path.join(getStoreDir(), file), { force: true });
+      } catch (error) {
+        results.push({ status: "rejected", reason: error });
+      }
     }
     win?.webContents.send("login-required");
     win?.webContents.send("reload");
-    if (results.some(result => result.status === "rejected")) throw new Error("User data could not be fully erased");
+    if (results.some((result) => result.status === "rejected"))
+      throw new Error("User data could not be fully erased");
     return { success: true };
-  })().finally(() => { logoutPromise = null; });
+  })().finally(() => {
+    logoutPromise = null;
+  });
   return logoutPromise;
 }
 ipcMain.handle("widget:logout", () => logoutAndErase());
@@ -470,23 +631,27 @@ async function checkForUpdatesSafe() {
       ]);
 
     try {
-      const result = await withTimeout(autoUpdater.checkForUpdates(), timeoutMs);
+      const result = await withTimeout(
+        autoUpdater.checkForUpdates(),
+        timeoutMs
+      );
       if (result?.timeout) {
         logger.warn("[autoUpdater] checkForUpdates() timed out");
         return { error: "Request timed out" };
       }
-      if (
-        result?.isUpdateAvailable === true &&
-        result?.updateInfo?.version
-      ) {
+      if (result?.isUpdateAvailable === true && result?.updateInfo?.version) {
         updateCancellation = result.cancellationToken;
-        logger.info(`[autoUpdater] Update available: ${result.updateInfo.version}`);
+        logger.info(
+          `[autoUpdater] Update available: ${result.updateInfo.version}`
+        );
         return { update: true, version: result.updateInfo.version };
       }
       logger.info("[autoUpdater] No update available");
       return { update: false, version: app.getVersion() };
     } catch (e) {
-      logger.error(`[autoUpdater] check update error: ${e?.message}`, { stack: e?.stack });
+      logger.error(`[autoUpdater] check update error: ${e?.message}`, {
+        stack: e?.stack,
+      });
       return { error: e?.message ?? String(e) };
     } finally {
       inFlightUpdateCheck = null;
@@ -503,19 +668,19 @@ ipcMain.handle("app:check-update", async () => {
 ipcMain.handle("app:install-update", async () => {
   const isDev = !app.isPackaged;
 
-  if (isDev && process.env.MOCK_UPDATE === 'available') {
+  if (isDev && process.env.MOCK_UPDATE === "available") {
     logger.debug("[mock] Simulating download with progress");
 
     for (let i = 0; i <= 100; i += 10) {
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await new Promise((resolve) => setTimeout(resolve, 200));
       win?.webContents.send("update:progress", {
         percent: i,
         transferred: i * 1024 * 1024,
-        total: 100 * 1024 * 1024
+        total: 100 * 1024 * 1024,
       });
     }
 
-    await new Promise(resolve => setTimeout(resolve, 500));
+    await new Promise((resolve) => setTimeout(resolve, 500));
     win?.webContents.send("update:downloaded");
     logger.debug("[mock] Download complete");
     return true;
@@ -537,13 +702,13 @@ ipcMain.handle("app:install-update", async () => {
 ipcMain.handle("app:confirm-install", async () => {
   const isDev = !app.isPackaged;
 
-  if (isDev && process.env.MOCK_UPDATE === 'available') {
+  if (isDev && process.env.MOCK_UPDATE === "available") {
     logger.debug("[mock] Simulating app restart for update install");
     dialog.showMessageBox(win, {
       type: "info",
       title: "Mock Update",
       message: "In production, app would restart now to install update v1.6.0",
-      buttons: ["OK"]
+      buttons: ["OK"],
     });
     return true;
   }
@@ -554,7 +719,7 @@ ipcMain.handle("app:confirm-install", async () => {
     shutdownComplete = true;
     app.isQuitting = true;
 
-    BrowserWindow.getAllWindows().forEach(w => {
+    BrowserWindow.getAllWindows().forEach((w) => {
       try {
         w.destroy();
       } catch (e) {
@@ -583,7 +748,9 @@ ipcMain.handle("app:open-external", async (_, url) => {
 
 ipcMain.handle("widget:fetch-week", async (_, offset, baseIso) => {
   try {
-    logger.debug(`[IPC] widget:fetch-week offset: ${offset} baseIso: ${baseIso}`);
+    logger.debug(
+      `[IPC] widget:fetch-week offset: ${offset} baseIso: ${baseIso}`
+    );
     let adjustedIso = null;
     if (baseIso) {
       const d = new Date(baseIso);
@@ -611,7 +778,13 @@ ipcMain.handle("window:resize-height", (_, height) => {
   if (win && !win.isDestroyed()) {
     const bounds = win.getBounds();
     const workArea = screen.getDisplayMatching(bounds).workArea;
-    const newHeight = Math.min(workArea.height, Math.max(Math.min(CONFIG.WINDOW_MIN_HEIGHT, workArea.height), Math.min(CONFIG.WINDOW_MAX_HEIGHT, Math.round(height))));
+    const newHeight = Math.min(
+      workArea.height,
+      Math.max(
+        Math.min(CONFIG.WINDOW_MIN_HEIGHT, workArea.height),
+        Math.min(CONFIG.WINDOW_MAX_HEIGHT, Math.round(height))
+      )
+    );
     win.setBounds({ ...bounds, height: newHeight });
     return { ok: true, height: newHeight };
   }
@@ -627,9 +800,10 @@ function resetStallWatch() {
   stallTimer = setTimeout(() => {
     if (downloading) {
       win?.webContents.send("update:error", {
-        message: "Mạng không ổn định, gián đoạn tải bản cập nhật. Bấm để tải thủ công từ GitHub.",
+        message: i18n.t("updateInterrupted"),
         isDownloadFailure: true,
-        githubUrl: "https://github.com/hoaug-tran/uneti-schedule-app/releases/latest",
+        githubUrl:
+          "https://github.com/hoaug-tran/uneti-schedule-app/releases/latest",
       });
       updateCancellation?.cancel();
       downloading = false;
@@ -668,9 +842,9 @@ autoUpdater.on("update-downloaded", () => {
 
   if (Notification.isSupported() && (!win || !win.isVisible())) {
     const notif = new Notification({
-      title: "Cập nhật mới",
-      body: "Bản cập nhật mới đã sẵn sàng. Nhấn để mở widget và áp dụng.",
-      icon: path.join(__dirname, "../app/assets/uneti.ico"),
+      title: i18n.t("updateAvailable"),
+      body: i18n.t("updateReadyNotification"),
+      icon: appIconPath,
     });
     notif.on("click", () => {
       showWindow();
@@ -678,7 +852,9 @@ autoUpdater.on("update-downloaded", () => {
     notif.show();
   }
 
-  win?.webContents.executeJavaScript(`sessionStorage.setItem('justUpdated', 'true')`).catch(() => { });
+  win?.webContents
+    .executeJavaScript(`sessionStorage.setItem('justUpdated', 'true')`)
+    .catch(() => {});
 });
 
 autoUpdater.on("error", (err) => {
@@ -688,23 +864,35 @@ autoUpdater.on("error", (err) => {
   downloading = false;
   if (stallTimer) clearTimeout(stallTimer);
 
-  let userMessage = "Lỗi khi kiểm tra cập nhật";
+  let userMessage = i18n.t("updateError");
   let isDownloadFailure = false;
 
-  if (msg.includes("sha512") || msg.includes("checksum") || msg.includes("verification") || msg.includes("corrupt") || msg.includes("integrity")) {
-    userMessage = "Tệp cập nhật bị lỗi toàn vẹn (checksum). Bấm để tải thủ công từ GitHub.";
+  if (
+    msg.includes("sha512") ||
+    msg.includes("checksum") ||
+    msg.includes("verification") ||
+    msg.includes("corrupt") ||
+    msg.includes("integrity")
+  ) {
+    userMessage = i18n.t("updateChecksum");
     isDownloadFailure = true;
-  } else if (msg.includes("ENOTFOUND") || msg.includes("ETIMEDOUT") || msg.includes("ECONNREFUSED") || msg.includes("net::")) {
-    userMessage = "Không thể kết nối đến máy chủ cập nhật. Vui lòng kiểm tra mạng.";
+  } else if (
+    msg.includes("ENOTFOUND") ||
+    msg.includes("ETIMEDOUT") ||
+    msg.includes("ECONNREFUSED") ||
+    msg.includes("net::")
+  ) {
+    userMessage = i18n.t("updateNetwork");
   } else if (msg.includes("timeout")) {
-    userMessage = "Kết nối tải bản cập nhật quá chậm. Bấm để tải thủ công từ GitHub.";
+    userMessage = i18n.t("updateSlow");
     isDownloadFailure = true;
   }
 
   win?.webContents.send("update:error", {
     message: userMessage,
     isDownloadFailure,
-    githubUrl: "https://github.com/hoaug-tran/uneti-schedule-app/releases/latest",
+    githubUrl:
+      "https://github.com/hoaug-tran/uneti-schedule-app/releases/latest",
   });
 });
 
@@ -712,19 +900,18 @@ function createWindow() {
   if (win && !win.isDestroyed()) return win;
 
   const primary = screen.getPrimaryDisplay();
-  const initialSize = clampWindow(primary.workArea, CONFIG.WINDOW_DEFAULT_WIDTH, CONFIG.WINDOW_DEFAULT_HEIGHT);
-  const { x: workX, y: workY, width: workW, height: workH } = primary.workArea;
-  const initialX = Math.round(workX + (workW - CONFIG.WINDOW_DEFAULT_WIDTH) / 2);
-  const initialY = Math.round(workY + (workH - CONFIG.WINDOW_DEFAULT_HEIGHT) / 2);
-
+  const initialBounds = centerWindowBounds(
+    primary.workArea,
+    CONFIG.WINDOW_DEFAULT_WIDTH,
+    CONFIG.WINDOW_DEFAULT_HEIGHT
+  );
   win = new BrowserWindow({
-    width: initialSize.width,
-    height: initialSize.height,
-    maxWidth: CONFIG.WINDOW_DEFAULT_WIDTH,
-    maxHeight: CONFIG.WINDOW_MAX_HEIGHT,
-    minHeight: Math.min(CONFIG.WINDOW_MIN_HEIGHT, initialSize.height),
-    x: initialX,
-    y: initialY,
+    ...initialBounds,
+    icon: appIconPath,
+    minWidth: initialBounds.width,
+    maxWidth: initialBounds.width,
+    maxHeight: initialBounds.height,
+    minHeight: Math.min(CONFIG.WINDOW_MIN_HEIGHT, initialBounds.height),
     show: true,
     backgroundColor: "#141414",
     frame: false,
@@ -741,19 +928,19 @@ function createWindow() {
   });
 
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  win.webContents.on("will-navigate", event => event.preventDefault());
+  win.webContents.on("will-navigate", (event) => event.preventDefault());
   win.loadFile(path.join(__dirname, "../app/index.html"));
 
   const isDev = !app.isPackaged;
   if (!isDev) {
-    win.webContents.on('before-input-event', (event, input) => {
-      if (input.key === 'F12') {
+    win.webContents.on("before-input-event", (event, input) => {
+      if (input.key === "F12") {
         event.preventDefault();
       }
-      if (input.control && input.shift && input.key === 'I') {
+      if (input.control && input.shift && input.key === "I") {
         event.preventDefault();
       }
-      if (input.control && input.shift && input.key === 'J') {
+      if (input.control && input.shift && input.key === "J") {
         event.preventDefault();
       }
     });
@@ -764,12 +951,19 @@ function createWindow() {
     const message = event.message ?? args[1];
     const line = event.lineNumber ?? args[2];
     const sourceId = event.sourceId ?? args[3];
-    logger.info(`[renderer console] [${level}] ${message} (${sourceId}:${line})`);
+    logger.info(
+      `[renderer console] [${level}] ${message} (${sourceId}:${line})`
+    );
   });
 
-  win.webContents.on("did-fail-load", (event, errorCode, errorDescription, validatedURL) => {
-    logger.error(`[renderer did-fail-load] ${errorCode}: ${errorDescription} (${validatedURL})`);
-  });
+  win.webContents.on(
+    "did-fail-load",
+    (event, errorCode, errorDescription, validatedURL) => {
+      logger.error(
+        `[renderer did-fail-load] ${errorCode}: ${errorDescription} (${validatedURL})`
+      );
+    }
+  );
 
   win.webContents.on("did-finish-load", () => {
     logger.debug("[main] did-finish-load");
@@ -797,21 +991,18 @@ function createWindow() {
     }, CONFIG.WINDOW_BLUR_HIDE_DELAY_MS);
   });
 
-  win.webContents.on("before-input-event", (event, input) => {
-    if (input.type === "keyDown" && input.key === "Escape") {
-      event.preventDefault();
-      if (win.isVisible()) win.hide();
-    }
-  });
-
   return win;
 }
 
 async function createTray() {
   const appVersion = app.getVersion();
-  const iconPath = path.join(__dirname, "../app/assets/uneti.ico");
+  const iconPath = appIconPath;
   let image = nativeImage.createFromPath(iconPath);
-  if (image.isEmpty()) image = nativeImage.createEmpty();
+  if (image.isEmpty()) {
+    logger.error(`[Tray] Failed to load icon: ${iconPath}`);
+    throw new Error("Application tray icon could not be loaded");
+  }
+  image = image.resize({ width: 32, height: 32 });
 
   tray = new Tray(image);
   tray.setToolTip("UNETI Schedule Widget");
@@ -894,9 +1085,11 @@ async function updateTrayContextMenu() {
         {
           label: `${i18n.t("aboutGitHub")}: uneti-schedule-app`,
           click: () => {
-            shell.openExternal("https://github.com/hoaug-tran/uneti-schedule-app").catch((err) => {
-              logger.error(`Failed to open GitHub: ${err?.message}`);
-            });
+            shell
+              .openExternal("https://github.com/hoaug-tran/uneti-schedule-app")
+              .catch((err) => {
+                logger.error(`Failed to open GitHub: ${err?.message}`);
+              });
           },
         },
         {
@@ -916,17 +1109,20 @@ async function updateTrayContextMenu() {
       checked: store.get("autoUpdate", true),
       click: (menuItem) => {
         store.set("autoUpdate", menuItem.checked);
-        logger.info(`[Tray] Auto-update ${menuItem.checked ? 'enabled' : 'disabled'}`);
+        logger.info(
+          `[Tray] Auto-update ${menuItem.checked ? "enabled" : "disabled"}`
+        );
         updateTrayContextMenu();
       },
     },
     { type: "separator" },
     {
-      label: i18n.t("trayExit"), click: () => {
+      label: i18n.t("trayExit"),
+      click: () => {
         app.isQuitting = true;
         app.removeAllListeners("window-all-closed");
         app.quit();
-      }
+      },
     },
   ]);
   tray.setContextMenu(contextMenu);
@@ -943,22 +1139,22 @@ function showWindow() {
   if (!win || win.isDestroyed()) return;
   const cursor = screen.getCursorScreenPoint();
   const display = screen.getDisplayNearestPoint(cursor);
-  const bounds = win.getBounds();
-  const { width, height } = clampWindow(display.workArea, bounds.width, bounds.height);
-  const margin = CONFIG.TRAY_SHOW_POSITION_MARGIN;
-
-  let x = Math.min(
-    Math.max(display.workArea.x, cursor.x - Math.round(width / 2)),
-    display.workArea.x + display.workArea.width - width
+  const bounds = centerWindowBounds(
+    display.workArea,
+    CONFIG.WINDOW_DEFAULT_WIDTH,
+    CONFIG.WINDOW_DEFAULT_HEIGHT
   );
-
-  let y = Math.max(display.workArea.y, display.workArea.y + display.workArea.height - height - margin);
-
-  win.setBounds({ x, y, width, height });
+  win.setMinimumSize(1, 1);
+  win.setMaximumSize(bounds.width, bounds.height);
+  win.setBounds(bounds);
+  win.setMinimumSize(
+    bounds.width,
+    Math.min(CONFIG.WINDOW_MIN_HEIGHT, bounds.height)
+  );
   win.show();
   try {
     win.focus();
-  } catch { }
+  } catch {}
 }
 
 app.whenReady().then(async () => {
@@ -977,7 +1173,9 @@ app.whenReady().then(async () => {
   const hasCookie = await hasCookies();
   if (hasCookie) {
     logger.info("[main] Cookies found, fetching schedule");
-    startCookieRefreshService(() => requireLogin("Session expired in background refresh"));
+    startCookieRefreshService(() =>
+      requireLogin("Session expired in background refresh")
+    );
     startClassReminderService({
       getTodaySchedule: async () => {
         const d = vietnamNow();
@@ -988,7 +1186,7 @@ app.whenReady().then(async () => {
       onNotificationClick: () => {
         showWindow();
       },
-      iconPath: path.join(__dirname, "../app/assets/uneti.ico"),
+      iconPath: appIconPath,
     });
 
     try {
@@ -996,13 +1194,18 @@ app.whenReady().then(async () => {
       const result1 = await getSchedule(1);
 
       if (result0?.authError || result1?.authError) {
-        logger.warn("[main] Auth error detected on startup, requiring re-login");
+        logger.warn(
+          "[main] Auth error detected on startup, requiring re-login"
+        );
         await requireLogin("Startup session expired");
       }
 
       if (result0?.staleWarning || result1?.staleWarning) {
-        const i18nKey = result0?.staleMessage || result1?.staleMessage || "staleDataWarning";
-        logger.warn(`[main] Stale data detected - requiring re-login: ${i18nKey}`);
+        const i18nKey =
+          result0?.staleMessage || result1?.staleMessage || "staleDataWarning";
+        logger.warn(
+          `[main] Stale data detected - requiring re-login: ${i18nKey}`
+        );
         await requireLogin(i18nKey);
         win?.webContents.send("toast-stale-logout", i18nKey);
       }
@@ -1012,7 +1215,11 @@ app.whenReady().then(async () => {
       const errMsg = err?.message || String(err);
       logger.warn(`[main] fetch in background failed: ${errMsg}`);
 
-      if (isAuthError(err) || errMsg.includes("Cookie expired") || errMsg.includes("stale session")) {
+      if (
+        isAuthError(err) ||
+        errMsg.includes("Cookie expired") ||
+        errMsg.includes("stale session")
+      ) {
         logger.warn("[main] Session expired, requiring re-login");
         await requireLogin("Startup session error");
       } else {
@@ -1025,14 +1232,13 @@ app.whenReady().then(async () => {
     win?.webContents.send("login-required");
   }
 
-
   function inActiveHours() {
     const h = vietnamNow().getHours();
     return h >= CONFIG.ACTIVE_HOURS_START && h <= CONFIG.ACTIVE_HOURS_END;
   }
 
   setInterval(async () => {
-    if (!inActiveHours() || !await hasCookies()) return;
+    if (!inActiveHours() || !(await hasCookies())) return;
     try {
       const result = await refreshSchedules();
       if (result.auth) await requireLogin("Background session expired");
@@ -1049,7 +1255,7 @@ app.whenReady().then(async () => {
   }, CONFIG.AUTO_REFRESH_INTERVAL_MS);
 
   setInterval(async () => {
-    if (!inActiveHours() || !await hasCookies()) return;
+    if (!inActiveHours() || !(await hasCookies())) return;
     try {
       const result = await getSchedule(1);
       if (result?.authError) await requireLogin("Background session expired");
@@ -1084,24 +1290,45 @@ let quitCleanupStarted = false;
 function prepareShutdown() {
   if (shutdownPromise) return shutdownPromise;
   shutdownPromise = (async () => {
-    stopCookieRefreshService(); stopClassReminderService();
-    invalidateSession(); updateCancellation?.cancel(); updaterScheduler?.stop();
+    stopCookieRefreshService();
+    stopClassReminderService();
+    invalidateSession();
+    updateCancellation?.cancel();
+    updaterScheduler?.stop();
     const ses = session.fromPartition(getCookiePartition());
     await ses.flushStorageData();
-    await closeGpaWorker(); await closeDatabase(); await flushJsonWrites(); await logger.flush?.();
+    await closeGpaWorker();
+    await closeDatabase();
+    await flushJsonWrites();
+    await logger.flush?.();
   })();
   return shutdownPromise;
 }
-app.on("before-quit", event => {
+app.on("before-quit", (event) => {
   app.isQuitting = true;
+  clearAiConversation();
   if (shutdownComplete) return;
   event.preventDefault();
   if (quitCleanupStarted) return;
   quitCleanupStarted = true;
   let timer;
-  Promise.race([prepareShutdown(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Shutdown cleanup timed out")), 8000); })])
-    .catch(error => logger.error("[before-quit] cleanup failed", { error: error.message }))
-    .finally(() => { clearTimeout(timer); shutdownComplete = true; app.quit(); });
+  Promise.race([
+    prepareShutdown(),
+    new Promise((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error("Shutdown cleanup timed out")),
+        8000
+      );
+    }),
+  ])
+    .catch((error) =>
+      logger.error("[before-quit] cleanup failed", { error: error.message })
+    )
+    .finally(() => {
+      clearTimeout(timer);
+      shutdownComplete = true;
+      app.quit();
+    });
 });
 
 app.on("second-instance", () => {
@@ -1114,26 +1341,47 @@ app.on("second-instance", () => {
 
 process.on("uncaughtException", (error) => {
   logger.error(`[UNCAUGHT EXCEPTION] ${error.message}`, { stack: error.stack });
-
 });
 
 process.on("unhandledRejection", (reason, promise) => {
   logger.error(`[UNHANDLED REJECTION] ${reason}`, { promise: String(promise) });
-
 });
+
+function lockDownSessionPermissions(sess) {
+  if (!sess) return;
+  sess.setPermissionRequestHandler((_wc, _permission, callback) =>
+    callback(false)
+  );
+  sess.setPermissionCheckHandler(() => false);
+}
 
 let updaterScheduler;
 function startBackgroundServices() {
-  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
-  session.defaultSession.setPermissionCheckHandler(() => false);
-  updaterScheduler = createUpdateScheduler({ enabled: () => !isDev && store.get("autoUpdate", true), check: async () => {
-    const result = await checkForUpdatesSafe();
-    if (result?.update) win?.webContents.send("toast-update", "New update available (v" + result.version + "). Click to update.");
-  }, onError: error => logger.warn("[update] check failed", { error: error.message }) });
+  lockDownSessionPermissions(session.defaultSession);
+  lockDownSessionPermissions(session.fromPartition("persist:uneti-session"));
+  lockDownSessionPermissions(
+    session.fromPartition("ai-network", { cache: false })
+  );
+  updaterScheduler = createUpdateScheduler({
+    enabled: () => !isDev && store.get("autoUpdate", true),
+    check: async () => {
+      const result = await checkForUpdatesSafe();
+      if (result?.update)
+        win?.webContents.send(
+          "toast-update",
+          "New update available (v" + result.version + "). Click to update."
+        );
+    },
+    onError: (error) =>
+      logger.warn("[update] check failed", { error: error.message }),
+  });
   updaterScheduler.start();
 }
 async function refreshSchedules() {
   const first = await getSchedule(0);
   const second = await getSchedule(1);
-  return { auth: !!(first?.authError || second?.authError), stale: !!(first?.stale || second?.stale) };
+  return {
+    auth: !!(first?.authError || second?.authError),
+    stale: !!(first?.stale || second?.stale),
+  };
 }

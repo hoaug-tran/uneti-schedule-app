@@ -5,9 +5,29 @@ const LANGUAGES = {
 
 const TRANSLATIONS = {
   vi: {
+    aiScheduleDay: "Lịch ngày {date}",
+    aiScheduleWeek: "Lịch từ {from} đến {to}",
+    aiScheduleItem: "{subject} - {time} - {room}",
+    aiUnderstanding: "Đang hiểu yêu cầu…",
+    aiCourseResult:
+      "Nếu {subject} đạt {score}/10, GPA tích lũy mô phỏng từ {current} thành {projected}. Điểm chính thức không thay đổi.",
+    aiClarifyRequest:
+      "Mình chưa xác định được yêu cầu. Bạn muốn xem lịch ngày nào, hay tính GPA cho môn/học kỳ nào?",
+    aiChooseSemester:
+      "Chưa xác định chắc học kỳ hiện tại. Bạn muốn tính học kỳ nào? Các kỳ có môn chờ điểm: {semesters}.",
+    aiTermAssumption:
+      "Mô phỏng kỳ {semester}: {count} học phần, {credits} tín chỉ, đều đạt {score}/10.",
+    aiTermResult:
+      "Nếu {count} học phần tính GPA ({credits} tín chỉ) kỳ {semester} đều đạt {score}/10, GPA kỳ là {termGpa}; GPA tích lũy mô phỏng từ {current} thành {projected}. Đây là giả định, không thay đổi điểm.",
+    aiBriefSummary:
+      "GPA tích lũy: {gpa}; tín chỉ tích lũy: {credits}. Có {pending} học phần chờ điểm.",
+    aiBriefLocalSummary:
+      "GPA do app tính: {gpa}, trên {credits} tín chỉ có điểm. Có {pending} học phần chờ điểm.",
+
     title: "Lịch học UNETI",
     updated: "Cập nhật",
-    cachedDataWarning: "Lịch đã lưu quá 6 giờ. Nhấn Làm mới khi có kết nối mạng.",
+    cachedDataWarning:
+      "Lịch đã lưu quá 6 giờ. Nhấn Làm mới khi có kết nối mạng.",
     week: "Tuần",
     checkUpdate: "Cập nhật",
     login: "Đăng nhập",
@@ -39,9 +59,8 @@ const TRANSLATIONS = {
     updateNow: "Cập nhật ngay",
     updating: "Đang cập nhật",
     updateFailed: "Không thể bắt đầu tải cập nhật.",
-    updateDownloaded:
-      "Đã tải xong bản cập nhật. Chuẩn bị khởi động lại để cài đặt...",
-    updateError: "Lỗi cập nhật:",
+    updateDownloaded: "Đã tải xong, đang khởi động lại...",
+    updateError: "Lỗi khi kiểm tra cập nhật",
     offlineWarning: "Bạn đang Offline, lịch có thể không là mới nhất",
     onlineRestored: "Bạn đang Online",
     offlineMode: "Đang dùng dữ liệu đã lưu (Offline)",
@@ -58,7 +77,8 @@ const TRANSLATIONS = {
     trayAbout: "Giới thiệu",
     trayAutoUpdate: "Tự động kiểm tra cập nhật",
     trayExit: "Thoát",
-    refreshReminder: "Để đảm bảo lịch luôn chính xác, bạn nên bấm Làm mới thường xuyên",
+    refreshReminder:
+      "Để đảm bảo lịch luôn chính xác, bạn nên bấm Làm mới thường xuyên",
     aboutTitle: "Về Widget Lịch học UNETI",
     aboutDeveloper: "Phát triển bởi",
     aboutVersion: "Phiên bản",
@@ -66,20 +86,19 @@ const TRANSLATIONS = {
     aboutEmail: "Email",
     updateChecking: "Đang kiểm tra cập nhật...",
     updateAvailable: "Có bản cập nhật mới",
-    updateAvailableMessage: "Có bản cập nhật mới: v{version}. Bấm để cập nhật ngay!",
+    updateAvailableMessage:
+      "Có bản cập nhật mới: v{version}. Bấm để cập nhật ngay!",
     updateDownloading: "Đang tải cập nhật",
-    updateDownloaded: "Đã tải xong, đang khởi động lại...",
     updateRestarting: "Đang khởi động lại...",
     updateNotAvailable: "Bạn đang dùng bản mới nhất",
-    updateError: "Lỗi khi kiểm tra cập nhật",
     updateSuccess: "Cập nhật thành công lên phiên bản {version}!",
-    updateNow: "Cập nhật ngay",
     updateLater: "Để sau",
     updateRestart: "Khởi động lại",
     updateCurrentVersion: "Phiên bản hiện tại",
     updateNewVersion: "Phiên bản mới",
     trayCheckUpdate: "Kiểm tra cập nhật",
-    staleDataWarning: "Dữ liệu lịch có thể đã cũ. Vui lòng Đăng xuất và Đăng nhập lại để làm mới.",
+    staleDataWarning:
+      "Dữ liệu lịch có thể đã cũ. Vui lòng Đăng xuất và Đăng nhập lại để làm mới.",
     gpaTitle: "GPA tích lũy",
     gpaCurrentTitle: "GPA hiện tại: {gpa} - {credits}",
     gpaLoading: "Đang tải dữ liệu học tập...",
@@ -95,7 +114,7 @@ const TRANSLATIONS = {
     gpaColLetter: "Điểm chữ",
     gpaColScore: "Tổng kết",
     gpaColSuggest: "Gợi ý",
-    gpaSemSummary: "GPA học kỳ: {gpa} • {credits} TC tích lũy",
+    gpaSemSummary: "GPA học kỳ: {gpa} - {credits} TC tích lũy",
     gpaCurrentSemSummary: "{credits} TC đăng ký",
     gpaTagNoGpa: "Không tính GPA",
     gpaTagPending: "Chưa có điểm",
@@ -129,11 +148,361 @@ const TRANSLATIONS = {
     gpaCustomInsufficientNotice: "Chưa đủ để đạt mục tiêu",
     gpaCustomNeedGrade: "Cần {grade}",
     gpaCustomClickToToggle: "Bấm để chọn/bỏ chọn môn cải thiện",
+    gpaBadgeImproved: "Cải thiện",
+    gpaBadgeRetaken: "Học lại",
+    gpaBadgeRetaking: "Đang học lại",
+    gpaBadgeImproving: "Đang cải thiện",
+    gpaBadgeFailed: "Chưa đạt",
+    gpaBadgePassed: "Đạt",
+    gpaHealthDebt: "Nợ môn: {credits} TC",
+    gpaHealthRetake: "Học lại (Đ.25): {credits} TC",
+    gpaHealthRetakePct: "Học lại (Đ.25): {credits}/{total} TC ({pct}%)",
+    gpaHealthImproved: "Đã cải thiện: {count} môn",
+    gpaDetailBack: "Quay lại",
+    gpaDetailViewHint: "Xem bảng điểm chi tiết",
+    gpaDetailCourseCode: "Mã học phần",
+    gpaDetailClassSection: "Mã lớp HP",
+    gpaDetailClassName: "Lớp học",
+    gpaDetailType: "Loại môn",
+    gpaDetailSemester: "Học kỳ",
+    gpaDetailFinal10: "Tổng kết (Hệ 10)",
+    gpaDetailFinal4: "Hệ 4 / Điểm chữ",
+    gpaDetailProcessAvg: "Điểm quá trình (40%)",
+    gpaDetailProcessEstimated: "Tạm tính từ điểm trên lớp",
+    gpaDetailExamFinal: "Điểm thi (60%)",
+    gpaDetailPracticeAvgHero: "TB Thực hành",
+    gpaDetailPracticeCount: "{count} bài thực hành",
+    gpaDetailSectionProcess: "Điểm trên lớp (Quá trình 40%)",
+    gpaDetailSectionPractice: "Điểm đánh giá thực hành",
+    gpaDetailSectionExam: "Điểm thi & Tổng kết (60%)",
+    gpaDetailSectionPracticeSummary: "Tổng kết & Trạng thái",
+    gpaDetailSectionBreakdown: "Bảng điểm thành phần",
+    gpaDetailAttendance: "Chuyên cần",
+    gpaDetailAttTheory: "Chuyên cần LT",
+    gpaDetailAttPractice: "Chuyên cần TH",
+    gpaDetailRollCall: "Điểm danh",
+    gpaDetailCoef1: "Hệ số 1",
+    gpaDetailCoef2: "Hệ số 2",
+    gpaDetailPractice: "Thực hành",
+    gpaDetailAvgPractice: "TB Thực hành",
+    gpaDetailExamAndFinal: "Thi kết thúc & Tổng kết",
+    gpaDetailExam1: "Thi lần 1",
+    gpaDetailExam2: "Thi lần 2",
+    gpaDetailExamOfficial: "Điểm thi",
+    gpaDetailSkillExam: "Thi kỹ năng",
+    gpaDetailFinal1: "Tổng kết lần 1",
+    gpaDetailFinal2: "Tổng kết lần 2",
+    gpaDetailFinalOfficial: "Tổng kết cuối",
+    gpaDetailStatusMeta: "Trạng thái & Ghi chú",
+    gpaDetailRank: "Xếp loại",
+    gpaDetailCountGpa: "Tính vào GPA",
+    gpaDetailYes: "Có",
+    gpaDetailNo: "Không",
+    gpaDetailAbsent: "Vắng thi",
+    gpaDetailExamEligible: "Xét dự thi",
+    gpaDetailNotes: "Ghi chú",
+    gpaDetailCalcTitle: "Tính điểm dự kiến",
+    gpaDetailCalcTitlePractice: "Tính điểm dự kiến",
+    gpaDetailCalcFormulaTheory: "Tổng kết = 0.4 × Quá trình + 0.6 × Thi",
+    gpaDetailCalcFormulaPractice: "Tổng kết = TB cộng (Chuyên cần TH, TH1..THn)",
+    gpaDetailCalcProcessLabel: "Điểm quá trình",
+    gpaDetailCalcExamLabel: "Điểm thi dự kiến",
+    gpaDetailCalcExamPlaceholder: "Nhập 0 - 10",
+    gpaDetailCalcPracticeListLabel: "Các điểm đã có (cách nhau dấu phẩy)",
+    gpaDetailCalcPracticeListPlaceholder: "VD: 10, 8.5, 9.0",
+    gpaDetailCalcPracticeNextLabel: "Điểm bài tiếp theo (tùy chọn)",
+    gpaDetailCalcResultLabel: "Tổng kết dự kiến",
+    gpaDetailCalcPass: "Đạt",
+    gpaDetailCalcFail: "Chưa đạt",
+    gpaDetailCalcTargets: "Điểm thi tối thiểu",
+    gpaDetailCalcTargetsPractice: "Điểm bài tiếp theo tối thiểu",
+    gpaDetailCalcImpossible: "Không thể",
+    gpaDetailCalcEmpty: "Nhập điểm để tính",
+    gpaDetailPendingNotice:
+      "Học phần này đang trong tiến độ học hoặc chưa có điểm thành phần từ cổng UNETI.",
+    gpaDetailHistoryToggle: "Xem lịch sử các lần học trước ({count} lần)",
+    gpaDetailHistoryAttempt: "Lần học {num}",
+    gpaDetailHistoryEffective: "Điểm đang áp dụng",
+    gpaDetailHistorySuperseded: "Điểm cũ đã thay thế",
+    gpaDetailFormulaNote:
+      "Theo QĐ 832 (Điều 11 & 16): GPA tích lũy tính theo điểm cao nhất trong các lần học; học phần lý thuyết/kết hợp chuẩn gồm 40% điểm quá trình + 60% điểm thi.",
+    gpaDetailFormulaNotePractice:
+      "Theo QĐ 832 (Điều 11 & 16): Học phần thực hành/thực tập tính bằng trung bình cộng các điểm đánh giá bộ phận (chuyên cần TH và các bài thực hành, hệ số 1), làm tròn 1 chữ số thập phân.",
+    aiTitle: "Trợ lý học tập",
+    aiBack: "Về lịch học",
+    aiConnectionSettings: "Cài đặt kết nối",
+    aiHeading: "Trợ lý",
+    aiNewChat: "Cuộc trò chuyện mới",
+    aiSettings: "Cài đặt AI",
+    aiWelcome: "Bạn cần hỗ trợ gì?",
+    aiPlaceholder: "Hỏi về lịch học, điểm số…",
+    aiQuestionLabel: "Nhập câu hỏi",
+    aiSend: "Gửi",
+    aiStop: "Dừng trả lời",
+    aiTomorrow: "Lịch ngày mai",
+    aiTomorrowPrompt: "Ngày mai tôi học gì?",
+    aiGpa: "GPA hiện tại",
+    aiGpaPrompt: "Tóm tắt GPA và tín chỉ của tôi",
+    aiPolicy: "Quy chế học lại",
+    aiPolicyPrompt: "Quy định học lại và cải thiện điểm?",
+    aiServerNotice: "Câu hỏi và dữ liệu liên quan được gửi tới server AI.",
+    aiDefaultServer: "Server mặc định",
+    aiCustom: "API riêng",
+    aiModelPlaceholder: "Nhập tên model của nhà cung cấp",
+    aiOptional: "Không bắt buộc",
+    aiProvider: "Loại API",
+    aiDeleteKey: "Xóa key đã lưu",
+    aiServerInfo: "Kết nối trực tiếp tới server mặc định.",
+    aiTest: "Kiểm tra kết nối",
+    aiSave: "Lưu",
+    aiPrivacyTitle: "Dữ liệu & nguồn tham khảo",
+    aiPrivacy:
+      "Chỉ gửi câu hỏi và phần lịch/điểm cần thiết. Không gửi thông tin đăng nhập. Chat được xóa khi đổi tài khoản. Quy chế cần đối chiếu đúng khóa và văn bản bổ sung.",
+    aiConnection: "Kết nối",
+    aiReplying: "Đang suy nghĩ...",
+    aiSources: "Nguồn quy chế tham khảo",
+    aiDetails: "Chi tiết dữ liệu",
+    aiRetryModel: "Thử lại",
+    aiCheckingSchedule: "Đang tra lịch học & lịch thi...",
+    aiContext: "Đang đọc bảng điểm & tín chỉ của bạn...",
+    aiSimulating: "Đang tính toán mô phỏng GPA...",
+    aiRetrieving: "Đang đối chiếu Quy chế đào tạo UNETI...",
+    aiConnecting: "Đang suy nghĩ...",
+    aiQueued: "Đang chờ đến lượt xử lý...",
+    aiProcessing: "Đang phân tích dữ liệu học vụ...",
+    aiSynthesizing: "Đang tổng hợp câu trả lời...",
+    aiGenerating: "Đang viết câu trả lời...",
+    aiThinkStep1: "Đang suy nghĩ...",
+    aiThinkStep2: "Đang kiểm tra kỹ số liệu của bạn...",
+    aiThinkStep3: "Đang hoàn thiện câu trả lời...",
+    aiSavedKey: "Đã lưu key - để trống để giữ",
+    aiKeyPendingRemoval: "Key sẽ được xóa khi lưu",
+    aiTesting: "Đang kiểm tra...",
+    aiUnlistedModel:
+      "Đã kết nối. Model chưa được liệt kê; kiểm tra lại tên hoặc alias.",
+    aiUnlistedModelPing:
+      "Đã kết nối ({ms}ms) - model chưa được liệt kê.",
+    aiConnected: "Kết nối thành công.",
+    aiConnectedPing: "Kết nối thành công ({ms}ms)",
+    aiStopped: "Đã dừng.",
+    aiSending: "Đang gửi…",
+    aiRetry: "Thử lại",
+    aiInvalidConnection: "Cấu hình kết nối không hợp lệ.",
+    aiMissingConnection: "Nhập địa chỉ API và tên model.",
+    aiInvalidKey: "API key không hợp lệ.",
+    aiHttpsRequired: "Dùng HTTPS hoặc HTTP trên máy này.",
+    aiInvalidProvider: "Loại API không hợp lệ.",
+    aiInvalidSettings: "Cấu hình không hợp lệ.",
+    aiChooseMode: "Chọn kết nối mặc định hoặc tùy chỉnh.",
+    aiDefaultConfiguration: "Kết nối mặc định không cần cấu hình thêm.",
+    aiHttp400: "API không chấp nhận tham số yêu cầu",
+    aiHttp401: "API key thiếu hoặc không đúng",
+    aiHttp403: "API từ chối quyền truy cập",
+    aiHttp404: "Không tìm thấy API hoặc model",
+    aiHttp429: "AI đang giới hạn lượt gọi, hãy thử lại sau",
+    aiHttp502: "Server AI chưa sẵn sàng",
+    aiHttp503: "AI đang bận",
+    aiHttp504: "Server AI phản hồi quá lâu",
+    aiRequestFailed: "Không gọi được API",
+    aiResponseTooLarge: "Phản hồi AI quá lớn.",
+    aiInvalidJson:
+      "Địa chỉ API trả về trang web thay vì JSON. Kiểm tra Base URL.",
+    aiTimeout: "AI phản hồi quá lâu. Bạn vẫn có thể xem dữ liệu đã lấy.",
+    aiOffline:
+      "Không kết nối được AI. Kiểm tra server hoặc địa chỉ API trong Cài đặt.",
+    aiInvalidModels: "API danh sách model không đúng định dạng.",
+    aiEmptyResponse: "Model không trả nội dung.",
+    aiEmptyModel:
+      "Model không trả nội dung. Thử model khác hoặc kiểm tra quyền trên API.",
+    aiKeyUnavailable:
+      "Không đọc được API key đã lưu. Hãy nhập lại trong Cài đặt.",
+    aiBusy: "Đang xử lý câu hỏi trước. Bấm Dừng nếu muốn hỏi câu khác.",
+    aiOutputLimit: "Phản hồi AI vượt giới hạn.",
+    aiIncomplete: "AI không hoàn thành được câu trả lời.",
+    aiAnswerLimit: "Câu trả lời vượt giới hạn.",
+    aiInvalidStream: "Dữ liệu stream AI không hợp lệ.",
+    aiStreamLimit: "Dữ liệu stream AI quá lớn.",
+    aiDisconnected: "Kết nối kết thúc trước khi AI trả lời xong.",
+    aiServer: "Server",
+    aiModel: "Model",
+    aiBaseUrl: "Base URL",
+    aiApiKey: "API key",
+    aiSourcePage: "Trang {page} - {scope}",
+    aiUpdated: "Cập nhật: {time}",
+    aiCustomNotice: "Câu hỏi và dữ liệu liên quan được gửi tới API bạn chọn.",
+    aiFallback:
+      "Không tạo được lời giải thích. Bạn có thể xem dữ liệu đã lấy bên dưới.",
+    aiNoContext:
+      "Chưa có dữ liệu phù hợp trong app. Bạn muốn hỏi về lịch học hay điểm số?",
+    aiAnswerUnavailable: "Không xử lý được yêu cầu AI.",
+    changeLanguage: "Đổi ngôn ngữ (Language)",
+    gpaSignInUpdate: "Đăng nhập để cập nhật",
+    gpaStudying: "Đang học",
+    gpaProjectedLabel: "Điểm dự kiến {subject}",
+    gpaSummerSemester: "Học kỳ phụ",
+    gpaPlanMinimum: "Cải thiện tối thiểu {credits} tín chỉ để đạt {target}",
+    gpaPlanSummary: "Cải thiện: {count} môn ({credits} tín chỉ)",
+    updateDownloadRetry: "Không thể tải bản cập nhật. Bấm để tải từ GitHub.",
+    updateConnectRetry:
+      "Không thể kết nối đến máy chủ cập nhật. Bấm để tải từ GitHub.",
+    updateChecksum:
+      "Tệp cập nhật bị lỗi toàn vẹn (checksum). Bấm để tải thủ công từ GitHub.",
+    updateNetwork:
+      "Không thể kết nối đến máy chủ cập nhật. Vui lòng kiểm tra mạng.",
+    updateSlow:
+      "Kết nối tải bản cập nhật quá chậm. Bấm để tải thủ công từ GitHub.",
+    updateInterrupted:
+      "Mạng không ổn định, gián đoạn tải bản cập nhật. Bấm để tải thủ công từ GitHub.",
+    updateReadyNotification:
+      "Bản cập nhật mới đã sẵn sàng. Nhấn để mở widget và áp dụng.",
+    sessionExpiredNotification:
+      "Phiên đăng nhập đã hết hạn. Vui lòng mở widget để đăng nhập lại.",
+    minimizedNotification:
+      "Ứng dụng đã được thu nhỏ xuống khay hệ thống (System Tray). Bấm vào biểu tượng để mở lại.",
+    aiInvalidQuestion: "Câu hỏi không hợp lệ (tối đa 2.000 ký tự).",
+    aiCredentialsInQuestion:
+      "Câu hỏi có vẻ chứa thông tin đăng nhập hoặc API key. Hãy bỏ thông tin đó trước khi gửi.",
+    aiInvalidDate: "Ngày hỏi lịch không hợp lệ.",
+    aiMissingValue: "chưa có",
+    aiPendingGrade: "chờ điểm",
+    aiMissingLetter: "chưa có điểm chữ",
+    aiExcludedGpa: "; không tính GPA",
+    aiNoGpaCredits:
+      "Chưa có tín chỉ đủ dữ liệu để tính GPA; giá trị 0 ở trên không phải GPA chính thức.",
+    aiNoTranscript: "Chưa có bảng điểm trong app.",
+    aiExam: "Thi",
+    aiClass: "Học",
+    aiUnknownTime: "chưa rõ giờ",
+    aiUnknown: "chưa rõ",
+    aiStaleSchedule: "Lịch đã cũ; nên làm mới trước khi sử dụng.",
+    aiMissingPolicy:
+      "Knowledge hiện chưa có đoạn tài liệu đủ liên quan. Hãy kiểm tra văn bản mới nhất của trường; mình không suy đoán quy định.",
+    aiScheduleRangeHint:
+      "Hiện mình tra lịch theo ngày hoặc tuần. Hãy chọn ngày (ví dụ 25/10/2026), ‘tuần này’ hoặc ‘tuần sau’ để tránh thiếu dữ liệu.",
+    aiNoClasses:
+      "Không có buổi phù hợp trong lịch đã lưu; cần làm mới trước khi kết luận được nghỉ.",
+    aiScheduleTruncated:
+      "Chỉ liệt kê 40 buổi; xem lịch trong app để kiểm tra đầy đủ.",
+    aiFreeSchedule:
+      "Lịch trống chỉ phản ánh dữ liệu đã tải; không xác nhận các hoạt động ngoài app.",
+    aiLoadTranscript:
+      "Chưa có bảng điểm đã lưu. Mở GPA và bấm Làm mới rồi hỏi lại.",
+    aiStaleTranscript:
+      "Bảng điểm được lưu hơn 24 giờ trước; hãy làm mới để đối chiếu.",
+    aiMissingCourse:
+      "Chưa xác định được môn. Hãy dùng đúng tên hoặc mã môn trong bảng điểm, ví dụ ‘Môn Cơ sở dữ liệu lên A thì GPA bao nhiêu?’.",
+    aiMissingScore:
+      "Bạn muốn mô phỏng điểm nào? Hãy hỏi kèm tên/mã môn và điểm 0-10 hoặc điểm chữ A, B+, B, C+, C, D+, D, F+, F.",
+    aiSimulationScope:
+      "Đây là giả định theo cách tính trong app, không thay đổi điểm hay kế hoạch đã lưu; không phải kết luận hạng tốt nghiệp.",
+    aiMissingTarget:
+      "Bạn muốn đạt GPA bao nhiêu (0-4), hoặc mức Khá, Giỏi, Xuất sắc?",
+    aiPlanCount: "Phương án đề xuất: cải thiện {count} môn, GPA dự kiến {gpa}.",
+    aiTargetAchieved: "Đã đạt mục tiêu GPA trong dữ liệu hiện có.",
+    aiTargetImpossible:
+      "Chưa tìm được phương án đạt mục tiêu bằng việc cải thiện các môn có điểm hiện tại.",
+    aiPlanScope:
+      "Phương án chỉ xét môn có điểm dùng tính GPA, không dự đoán toàn bộ các môn tương lai. Cần đối chiếu điều kiện đăng ký học cải thiện và quy định tốt nghiệp.",
+    aiWrongLanguage:
+      "Diễn giải AI lẫn ngôn ngữ; dùng kết quả và nguồn đã kiểm tra bên dưới.",
+    aiWrongCalculation:
+      "Diễn giải AI chưa khớp phép tính; xem kết quả đã tính bên dưới.",
+    aiUnsupportedNumber:
+      "Diễn giải AI chứa số không có trong dữ kiện; dùng thẻ kết quả để đối chiếu.",
+    aiLocalGpa: "GPA hệ 4 tính trong app: {gpa} ({rank}).",
+    aiGpaCredits:
+      "Tín chỉ có điểm dùng tính GPA: {credits}; không phải tổng tín chỉ đủ điều kiện tốt nghiệp.",
+    aiPendingSummary:
+      "{pending} lượt học phần chờ điểm; {failed} học phần tính GPA chưa đạt.",
+    aiOfficialGpa:
+      "GPA tích lũy hệ 4 do cổng trường trả về: {gpa}. Nếu khác số app tính, cần đối chiếu môn miễn/đổi và dữ liệu thiếu.",
+    aiOfficialCredits: "Tín chỉ tích lũy cổng trường: {credits}.",
+    aiDebtCredits:
+      "Tín chỉ còn nợ theo cổng trường: {credits}; không suy ra toàn bộ tín chỉ còn thiếu để tốt nghiệp.",
+    aiSemesterSummary:
+      "Học kỳ {semester}: GPA kỳ hệ 4 {gpa}; tín chỉ đăng ký {credits}.",
+    aiSemesterHint: "Chưa xác định được học kỳ. Các kỳ đã lưu: {semesters}.",
+    aiRemainingCourses:
+      "Còn {count} lượt học phần, xem đầy đủ trong bảng điểm.",
+    aiTodaySummary: "Ngày {date}: lịch đã lưu có {count} buổi.",
+    aiMissingDay:
+      "Chưa có dữ liệu lịch đã lưu cho ngày {date}; không thể kết luận được nghỉ.",
+    aiMissingWeek:
+      "Chưa có lịch đã lưu cho tuần {week}. Mở tuần tương ứng và bấm Làm mới. Không thể kết luận bạn được nghỉ.",
+    aiDateRange: "Phạm vi: {from} đến {to}.",
+    aiAmbiguousCourse:
+      "Có nhiều môn phù hợp: {courses}. Hãy dùng mã môn cụ thể.",
+    aiExcludedCourse: "{subject} không được tính GPA theo dữ liệu app.",
+    aiSimulatedCourse: "Mô phỏng {subject} ({code}) đạt {score} ({letter}).",
+    aiSimulatedGpa:
+      "GPA hiện tại: {current}; GPA mô phỏng: {projected} ({rank}).",
+    aiSimulatedCredits: "Tín chỉ dùng tính GPA sau mô phỏng: {credits}.",
+    aiTargetSummary: "Mục tiêu GPA: {target}; GPA hiện tại: {current}.",
+    aiProjectedGpa: "GPA dự kiến theo phương án: {gpa}.",
+    aiGradeValue: "điểm {score}, {letter}",
+    aiCourseRow: "{subject} ({code}): {credits} tín chỉ; {grade}{excluded}.",
+    aiClassRow: "{type} {subject}; {time}; phòng {room}.",
+    aiScheduleRow:
+      "{day}: {type} {subject}; tiết {periods}; {time}; phòng {room}.",
+    aiPlanRow:
+      "{subject} ({code}): {credits} tín chỉ, từ {current} hệ 4 lên {target}.",
+    aiConsentLabel:
+      "Cho phép AI đọc dữ liệu học vụ",
+    aiConsentSub:
+      "Chỉ gửi phần lịch học/bảng điểm cần thiết cho câu hỏi; không gửi mật khẩu, cookies hay mã sinh viên.",
+    aiShareRequired:
+      "Chế độ chia sẻ dữ liệu học vụ đang tắt. Hãy bật lại trong Cài đặt để AI tra cứu lịch học và điểm số cá nhân.",
+    aiOutOfScope:
+      "Mình chỉ hỗ trợ tra cứu lịch học, lịch thi, bảng điểm, mô phỏng/lập kế hoạch GPA, tiến độ chương trình khung và quy chế đào tạo UNETI. Mình không hỗ trợ viết code, giải bài tập hay các chủ đề ngoài học vụ.",
+    aiGreeting:
+      "Xin chào bạn! Mình là trợ lý học tập UNETI. Bạn cần tra lịch học, lịch thi, bảng điểm, mô phỏng GPA hay quy chế đào tạo không?",
+    aiServerWarningTitle: "Lưu ý về Server mặc định",
+    aiServerWarningBody:
+      "Server mặc định chạy model local chia sẻ trên GPU nên có thể chậm hơn khi nhiều người dùng cùng lúc (hàng đợi tuần tự). Để phản hồi tức thì và thông minh hơn, bạn có thể chuyển sang API riêng (OpenAI, Gemini, Groq, 9router hoặc Ollama riêng).",
+    aiServerNoteToggle: "Thông tin & lưu ý về kết nối AI",
+    aiHistory: "Lịch sử đoạn chat",
+    aiHistoryEmpty: "Chưa có đoạn chat nào được lưu.",
+    aiHistoryEncrypted: "Lưu cục bộ (mã hóa theo máy & tài khoản)",
+    aiHistoryLocal: "Lưu cục bộ theo tài khoản",
+    aiClearAllHistory: "Xóa tất cả",
+    aiConfirmClearAll: "Xác nhận xóa?",
+    aiDeleteThread: "Xóa đoạn chat",
+    aiCopyAnswer: "Sao chép",
+    aiCopied: "Đã chép",
+    aiPlanQuick: "Mục tiêu GPA",
+    aiPlanQuickPrompt: "Kỳ này tôi cần đạt điểm thế nào để nâng GPA lên 3.2?",
+    aiStateReady: "Đang hoạt động",
+    aiStateChecking: "Đang kiểm tra kết nối...",
+    aiStateDegraded: "Kết nối chậm hoặc model chưa khớp",
+    aiStateError: "Lỗi kết nối hoặc server ngoại tuyến",
+    aiStateIdle: "Chưa kiểm tra hoặc chưa cấu hình",
+    aiMsgCount: "{count} tin nhắn",
+    fetchError: "Không tải được dữ liệu. Vui lòng thử lại.",
   },
   en: {
+    aiScheduleDay: "Schedule for {date}",
+    aiScheduleWeek: "Schedule from {from} to {to}",
+    aiScheduleItem: "{subject} - {time} - {room}",
+    aiUnderstanding: "Understanding your request…",
+    aiCourseResult:
+      "If {subject} scores {score}/10, simulated cumulative GPA changes from {current} to {projected}. Official grades do not change.",
+    aiClarifyRequest:
+      "Could you clarify the date, course or semester you want me to check?",
+    aiChooseSemester:
+      "Which semester should I simulate? Semesters with pending grades: {semesters}.",
+    aiTermAssumption:
+      "Simulating semester {semester}: {count} courses, {credits} credits, all at {score}/10.",
+    aiTermResult:
+      "If all {count} GPA courses ({credits} credits) in semester {semester} score {score}/10, the semester GPA is {termGpa}; cumulative GPA changes from {current} to {projected}. This is a simulation; official grades do not change.",
+    aiBriefSummary:
+      "Cumulative GPA: {gpa}; earned credits: {credits}. {pending} course attempts await grades.",
+    aiBriefLocalSummary:
+      "App-calculated GPA: {gpa}, based on {credits} graded credits. {pending} course attempts await grades.",
+
     title: "UNETI Schedule",
     updated: "Updated",
-    cachedDataWarning: "Saved schedule is over 6 hours old. Refresh when connected.",
+    cachedDataWarning:
+      "Saved schedule is over 6 hours old. Refresh when connected.",
     week: "Week",
     checkUpdate: "Update",
     login: "Login",
@@ -165,8 +534,8 @@ const TRANSLATIONS = {
     updateNow: "Update Now",
     updating: "Updating",
     updateFailed: "Failed to start update download.",
-    updateDownloaded: "Downloaded. Restarting in {seconds}s...",
-    updateError: "Update error:",
+    updateDownloaded: "Downloaded, restarting...",
+    updateError: "Error checking for updates",
     offlineWarning: "You are Offline, schedule may not be up to date",
     onlineRestored: "You are Online",
     offlineMode: "Using cached data (Offline)",
@@ -191,19 +560,18 @@ const TRANSLATIONS = {
     aboutEmail: "Email",
     updateChecking: "Checking for updates...",
     updateAvailable: "New update available",
-    updateAvailableMessage: "New update available: v{version}. Click to update now!",
+    updateAvailableMessage:
+      "New update available: v{version}. Click to update now!",
     updateDownloading: "Downloading update",
-    updateDownloaded: "Downloaded, restarting...",
     updateNotAvailable: "You're using the latest version",
-    updateError: "Error checking for updates",
     updateSuccess: "Successfully updated to version {version}!",
-    updateNow: "Update Now",
     updateLater: "Later",
     updateRestart: "Restart Now",
     updateCurrentVersion: "Current version",
     updateNewVersion: "New version",
     trayCheckUpdate: "Check for Updates",
-    staleDataWarning: "Schedule data may be outdated. Please Logout and Login again to refresh.",
+    staleDataWarning:
+      "Schedule data may be outdated. Please Logout and Login again to refresh.",
     gpaTitle: "Cumulative GPA",
     gpaCurrentTitle: "Current GPA: {gpa} - {credits}",
     gpaLoading: "Loading academic data...",
@@ -213,13 +581,14 @@ const TRANSLATIONS = {
     gpaTargetGood: "Good (≥ 3.20)",
     gpaTargetFair: "Fair (≥ 2.50)",
     gpaAchieved: "Achieved goal {target}. Keep up the great work!",
-    gpaImproveNeeded: "Need to improve to grade A in {count} subjects to hit target",
+    gpaImproveNeeded:
+      "Need to improve to grade A in {count} subjects to hit target",
     gpaColSubject: "Subject",
     gpaColCredits: "Credits",
     gpaColLetter: "Letter Grade",
     gpaColScore: "Final Score",
     gpaColSuggest: "Suggestion",
-    gpaSemSummary: "Semester GPA: {gpa} • {credits} Earned Credits",
+    gpaSemSummary: "Semester GPA: {gpa} - {credits} Earned Credits",
     gpaCurrentSemSummary: "{credits} Registered Credits",
     gpaTagNoGpa: "Non-GPA",
     gpaTagPending: "No Grade Yet",
@@ -229,7 +598,8 @@ const TRANSLATIONS = {
     unknownSemester: "Unknown Semester",
     gpaCreditsUnit: "Credits",
     gpaNotLoggedInTitle: "Not Logged In",
-    gpaNotLoggedInDesc: "Please log in to view your academic transcript and GPA.",
+    gpaNotLoggedInDesc:
+      "Please log in to view your academic transcript and GPA.",
     gpaSummaryActual: "Actual",
     gpaSummaryProjected: "Projected",
     gpaSummaryDelta: "Change",
@@ -253,6 +623,337 @@ const TRANSLATIONS = {
     gpaCustomInsufficientNotice: "Insufficient to reach target",
     gpaCustomNeedGrade: "Need {grade}",
     gpaCustomClickToToggle: "Click to select/unselect for improvement",
+    gpaBadgeImproved: "Improved",
+    gpaBadgeRetaken: "Retaken",
+    gpaBadgeRetaking: "Retaking",
+    gpaBadgeImproving: "Improving",
+    gpaBadgeFailed: "Failed",
+    gpaBadgePassed: "Passed",
+    gpaHealthDebt: "Debt: {credits} cr",
+    gpaHealthRetake: "Retake (Art.25): {credits} cr",
+    gpaHealthRetakePct: "Retake (Art.25): {credits}/{total} cr ({pct}%)",
+    gpaHealthImproved: "Improved: {count}",
+    gpaDetailBack: "Back",
+    gpaDetailViewHint: "View detailed grade breakdown",
+    gpaDetailCourseCode: "Course ID",
+    gpaDetailClassSection: "Section ID",
+    gpaDetailClassName: "Class",
+    gpaDetailType: "Type",
+    gpaDetailSemester: "Semester",
+    gpaDetailFinal10: "Final (Scale 10)",
+    gpaDetailFinal4: "Scale 4 / Letter",
+    gpaDetailProcessAvg: "Process Score (40%)",
+    gpaDetailProcessEstimated: "Estimated from class scores",
+    gpaDetailExamFinal: "Final Exam (60%)",
+    gpaDetailPracticeAvgHero: "Practice Avg",
+    gpaDetailPracticeCount: "{count} lab scores",
+    gpaDetailSectionProcess: "Class Scores (Process 40%)",
+    gpaDetailSectionPractice: "Practice Component Scores",
+    gpaDetailSectionExam: "Exam & Totals (60%)",
+    gpaDetailSectionPracticeSummary: "Summary & Status",
+    gpaDetailSectionBreakdown: "Grade Component Breakdown",
+    gpaDetailAttendance: "Attendance",
+    gpaDetailAttTheory: "Theory Att.",
+    gpaDetailAttPractice: "Practice Att.",
+    gpaDetailRollCall: "Roll Call",
+    gpaDetailCoef1: "Weight 1",
+    gpaDetailCoef2: "Weight 2",
+    gpaDetailPractice: "Practice",
+    gpaDetailAvgPractice: "Practice Avg",
+    gpaDetailExamAndFinal: "Final Exam & Totals",
+    gpaDetailExam1: "Exam 1",
+    gpaDetailExam2: "Exam 2",
+    gpaDetailExamOfficial: "Official Exam",
+    gpaDetailSkillExam: "Skill Exam",
+    gpaDetailFinal1: "Total 1",
+    gpaDetailFinal2: "Total 2",
+    gpaDetailFinalOfficial: "Final Total",
+    gpaDetailStatusMeta: "Status & Notes",
+    gpaDetailRank: "Rank",
+    gpaDetailCountGpa: "Counts in GPA",
+    gpaDetailYes: "Yes",
+    gpaDetailNo: "No",
+    gpaDetailAbsent: "Absent",
+    gpaDetailExamEligible: "Exam Eligible",
+    gpaDetailNotes: "Notes",
+    gpaDetailCalcTitle: "Score Calculator",
+    gpaDetailCalcTitlePractice: "Score Calculator",
+    gpaDetailCalcFormulaTheory: "Final = 0.4 × Process + 0.6 × Exam",
+    gpaDetailCalcFormulaPractice: "Final = Average(Practice Att., TH1..THn)",
+    gpaDetailCalcProcessLabel: "Process score",
+    gpaDetailCalcExamLabel: "Expected exam score",
+    gpaDetailCalcExamPlaceholder: "0 - 10",
+    gpaDetailCalcPracticeListLabel: "Existing scores (comma-separated)",
+    gpaDetailCalcPracticeListPlaceholder: "e.g. 10, 8.5, 9.0",
+    gpaDetailCalcPracticeNextLabel: "Next lab score (optional)",
+    gpaDetailCalcResultLabel: "Projected final",
+    gpaDetailCalcPass: "Pass",
+    gpaDetailCalcFail: "Fail",
+    gpaDetailCalcTargets: "Min. exam score",
+    gpaDetailCalcTargetsPractice: "Min. next lab score",
+    gpaDetailCalcImpossible: "N/A",
+    gpaDetailCalcEmpty: "Enter scores",
+    gpaDetailPendingNotice:
+      "This course is currently in progress or has no component scores published on UNETI yet.",
+    gpaDetailHistoryToggle: "View previous attempts ({count})",
+    gpaDetailHistoryAttempt: "Attempt {num}",
+    gpaDetailHistoryEffective: "Active in GPA",
+    gpaDetailHistorySuperseded: "Superseded",
+    gpaDetailFormulaNote:
+      "Per UNETI QĐ 832 (Art. 11 & 16): cumulative GPA uses the highest grade across attempts; standard theory/combined courses weight 40% process + 60% final exam.",
+    gpaDetailFormulaNotePractice:
+      "Per UNETI QĐ 832 (Art. 11 & 16): practice/lab courses are graded by the equal-weight average of component scores (practice attendance and lab scores), rounded to 1 decimal place.",
+    aiTitle: "Study assistant",
+    aiBack: "Back to schedule",
+    aiConnectionSettings: "Connection settings",
+    aiHeading: "Assistant",
+    aiNewChat: "New conversation",
+    aiSettings: "AI settings",
+    aiWelcome: "How can I help?",
+    aiPlaceholder: "Ask about your schedule or grades…",
+    aiQuestionLabel: "Enter your question",
+    aiSend: "Send",
+    aiStop: "Stop response",
+    aiTomorrow: "Tomorrow’s schedule",
+    aiTomorrowPrompt: "What classes do I have tomorrow?",
+    aiGpa: "Current GPA",
+    aiGpaPrompt: "Summarize my GPA and credits",
+    aiPolicy: "Retake rules",
+    aiPolicyPrompt: "What are the rules for retakes and grade improvement?",
+    aiServerNotice:
+      "Your question and relevant records are sent to the AI server.",
+    aiDefaultServer: "Default server",
+    aiCustom: "Custom API",
+    aiModelPlaceholder: "Enter the model ID from your provider",
+    aiOptional: "Optional",
+    aiProvider: "API type",
+    aiDeleteKey: "Remove saved key",
+    aiServerInfo: "Connects directly to the default server.",
+    aiTest: "Test connection",
+    aiSave: "Save",
+    aiPrivacyTitle: "Data and sources",
+    aiPrivacy:
+      "Only your question and relevant schedule or grade records are sent. Login credentials are excluded. Switching accounts clears the chat. Check which cohort and supplementary rules apply.",
+    aiConnection: "Connection",
+    aiReplying: "Thinking...",
+    aiSources: "Regulation references",
+    aiDetails: "Record details",
+    aiRetryModel: "Retry",
+    aiCheckingSchedule: "Checking your schedule & exams...",
+    aiContext: "Reading your transcript & credits...",
+    aiSimulating: "Simulating your GPA...",
+    aiRetrieving: "Checking UNETI regulations...",
+    aiConnecting: "Thinking...",
+    aiQueued: "Waiting in queue...",
+    aiProcessing: "Analyzing your academic records...",
+    aiSynthesizing: "Putting your answer together...",
+    aiGenerating: "Writing answer...",
+    aiThinkStep1: "Thinking...",
+    aiThinkStep2: "Double-checking your numbers...",
+    aiThinkStep3: "Finishing up...",
+    aiSavedKey: "Saved key - leave blank to keep",
+    aiKeyPendingRemoval: "Key will be removed when you save",
+    aiTesting: "Testing...",
+    aiUnlistedModel: "Connected. Model is not listed; check its ID or alias.",
+    aiUnlistedModelPing: "Connected ({ms}ms) - model not listed.",
+    aiConnected: "Connected.",
+    aiConnectedPing: "Connected ({ms}ms)",
+    aiStopped: "Stopped.",
+    aiSending: "Sending…",
+    aiRetry: "Retry",
+    aiInvalidConnection: "Invalid connection settings.",
+    aiMissingConnection: "Enter the API URL and model ID.",
+    aiInvalidKey: "Invalid API key.",
+    aiHttpsRequired: "Use HTTPS, or HTTP on this computer.",
+    aiInvalidProvider: "Invalid API type.",
+    aiInvalidSettings: "Invalid settings.",
+    aiChooseMode: "Select the default or a custom connection.",
+    aiDefaultConfiguration:
+      "The default connection needs no additional settings.",
+    aiHttp400: "The API rejected the request parameters",
+    aiHttp401: "API key is missing or invalid",
+    aiHttp403: "Access denied by the API",
+    aiHttp404: "API or model not found",
+    aiHttp429: "Request limit reached. Try again later",
+    aiHttp502: "The AI server is unavailable",
+    aiHttp503: "The AI server is busy",
+    aiHttp504: "The AI server timed out",
+    aiRequestFailed: "The API request failed",
+    aiResponseTooLarge: "The AI response is too large.",
+    aiInvalidJson:
+      "The API returned an unexpected response. Check the base URL.",
+    aiTimeout:
+      "The AI response timed out. Your retrieved records are still available.",
+    aiOffline: "Cannot connect. Check your connection or API settings.",
+    aiInvalidModels: "Unexpected model list format.",
+    aiEmptyResponse: "The model returned no content.",
+    aiEmptyModel:
+      "The model returned no content. Check access or try a different model.",
+    aiKeyUnavailable:
+      "Cannot read the saved API key. Enter it again in Settings.",
+    aiBusy:
+      "A response is in progress. Stop it before sending another question.",
+    aiOutputLimit: "The AI response exceeded its limit.",
+    aiIncomplete: "The AI could not complete the response.",
+    aiAnswerLimit: "The response exceeded its limit.",
+    aiInvalidStream: "Invalid AI response stream.",
+    aiStreamLimit: "The response stream is too large.",
+    aiDisconnected: "The connection ended before the response was complete.",
+    aiServer: "Server",
+    aiModel: "Model",
+    aiBaseUrl: "Base URL",
+    aiApiKey: "API key",
+    aiSourcePage: "Page {page} - {scope}",
+    aiUpdated: "Updated: {time}",
+    aiCustomNotice:
+      "Your question and relevant records are sent to your selected API.",
+    aiFallback:
+      "Unable to generate an explanation. You can still view your retrieved records below.",
+    aiNoContext:
+      "No relevant records are available. Are you asking about your schedule or grades?",
+    aiAnswerUnavailable: "Unable to process this request.",
+    changeLanguage: "Change language",
+    gpaSignInUpdate: "Sign in to update",
+    gpaStudying: "In progress",
+    gpaProjectedLabel: "Projected grade for {subject}",
+    gpaSummerSemester: "Summer semester",
+    gpaPlanMinimum: "Improve at least {credits} credits to reach {target}",
+    gpaPlanSummary: "Improve: {count} courses ({credits} credits)",
+    updateDownloadRetry:
+      "Unable to download the update. Download it from GitHub.",
+    updateConnectRetry:
+      "Cannot connect to the update server. Download it from GitHub.",
+    updateChecksum:
+      "The update failed its integrity check. Download it from GitHub.",
+    updateNetwork: "Cannot connect to the update server. Check your network.",
+    updateSlow: "The update download timed out. Download it from GitHub.",
+    updateInterrupted:
+      "The update download was interrupted. Download it from GitHub.",
+    updateReadyNotification:
+      "An update is ready. Open the widget to install it.",
+    sessionExpiredNotification:
+      "Your session expired. Open the widget to sign in again.",
+    minimizedNotification:
+      "The app is running in the system tray. Click its icon to reopen it.",
+    aiInvalidQuestion: "Enter a question of up to 2,000 characters.",
+    aiCredentialsInQuestion:
+      "Remove login credentials or API keys before sending your question.",
+    aiInvalidDate: "Invalid schedule date.",
+    aiMissingValue: "unavailable",
+    aiPendingGrade: "pending",
+    aiMissingLetter: "no letter grade",
+    aiExcludedGpa: "; excluded from GPA",
+    aiNoGpaCredits:
+      "There are no graded credits available to calculate GPA. The displayed zero is not an official GPA.",
+    aiNoTranscript: "No transcript is saved in the app.",
+    aiExam: "Exam",
+    aiClass: "Class",
+    aiUnknownTime: "time unavailable",
+    aiUnknown: "unknown",
+    aiStaleSchedule:
+      "Your saved schedule may be outdated. Refresh it before relying on it.",
+    aiMissingPolicy:
+      "No relevant source is available. Check the latest university rules.",
+    aiScheduleRangeHint:
+      "Ask for a specific date or week so I can check the saved schedule.",
+    aiNoClasses:
+      "No matching classes are saved. Refresh the schedule before assuming you have no classes.",
+    aiScheduleTruncated:
+      "Only the first 40 sessions are listed. Open the schedule to see all sessions.",
+    aiFreeSchedule:
+      "An empty schedule only reflects saved records, not activities outside the app.",
+    aiLoadTranscript: "No transcript is saved. Open GPA and refresh it first.",
+    aiStaleTranscript:
+      "Your transcript is over 24 hours old. Refresh it to check for changes.",
+    aiMissingCourse: "Use the exact course name or code from your transcript.",
+    aiMissingScore:
+      "Which grade should I simulate? Include the course name or code and a score from 0-10 or a letter grade.",
+    aiSimulationScope:
+      "This simulation follows the app’s calculation rules. It does not change your grades or saved plan, or determine your graduation classification.",
+    aiMissingTarget: "What GPA do you want to reach (0-4)?",
+    aiPlanCount:
+      "Suggested plan: improve {count} courses for a projected GPA of {gpa}.",
+    aiTargetAchieved: "Your current records already meet this GPA target.",
+    aiTargetImpossible:
+      "No plan reaches this target by improving the currently graded courses.",
+    aiPlanScope:
+      "This plan only uses currently graded GPA courses. Check retake eligibility and graduation rules separately.",
+    aiWrongLanguage:
+      "The response used an unexpected language. Check the verified records below.",
+    aiWrongCalculation:
+      "The explanation does not match the calculation. Check the calculated results below.",
+    aiUnsupportedNumber:
+      "The explanation contains unsupported numbers. Check the verified results below.",
+    aiLocalGpa: "App GPA (4-point): {gpa} ({rank}).",
+    aiGpaCredits:
+      "Graded credits used for GPA: {credits}. This is not the total required for graduation.",
+    aiPendingSummary:
+      "{pending} course attempts await grades; {failed} GPA courses are not passed.",
+    aiOfficialGpa:
+      "Official cumulative GPA (4-point): {gpa}. If it differs from the app, check transferred credits and missing records.",
+    aiOfficialCredits: "Official earned credits: {credits}.",
+    aiDebtCredits:
+      "Unpassed credits reported by the portal: {credits}. This is not the full graduation credit deficit.",
+    aiSemesterSummary:
+      "Semester {semester}: GPA (4-point) {gpa}; registered credits {credits}.",
+    aiSemesterHint: "Which semester? Saved semesters: {semesters}.",
+    aiRemainingCourses:
+      "{count} more course attempts are available in your transcript.",
+    aiTodaySummary: "Saved schedule for {date}: {count} sessions.",
+    aiMissingDay:
+      "No schedule is saved for {date}. This does not confirm a free day.",
+    aiMissingWeek:
+      "No schedule is saved for the week of {week}. Open that week and refresh it. This does not confirm a free week.",
+    aiDateRange: "Date range: {from} to {to}.",
+    aiAmbiguousCourse:
+      "Several courses match: {courses}. Use a specific course code.",
+    aiExcludedCourse: "{subject} is excluded from GPA in the app records.",
+    aiSimulatedCourse: "Simulating {subject} ({code}) at {score} ({letter}).",
+    aiSimulatedGpa:
+      "Current GPA: {current}; simulated GPA: {projected} ({rank}).",
+    aiSimulatedCredits: "GPA credits after simulation: {credits}.",
+    aiTargetSummary: "Target GPA: {target}; current GPA: {current}.",
+    aiProjectedGpa: "Projected GPA under this plan: {gpa}.",
+    aiGradeValue: "grade {score}, {letter}",
+    aiCourseRow: "{subject} ({code}): {credits} credits; {grade}{excluded}.",
+    aiClassRow: "{type} {subject}; {time}; room {room}.",
+    aiScheduleRow:
+      "{day}: {type} {subject}; periods {periods}; {time}; room {room}.",
+    aiPlanRow:
+      "{subject} ({code}): {credits} credits, from {current} to {target} on the 4-point scale.",
+    aiConsentLabel:
+      "Allow AI to read academic records",
+    aiConsentSub:
+      "Sends only the schedule/grade facts needed for your question; never sends passwords, cookies, or student IDs.",
+    aiShareRequired:
+      "Academic data sharing is turned off. Enable it in Settings so the assistant can read your personal schedule and grades.",
+    aiOutOfScope:
+      "I only assist with UNETI schedules, exams, grades, GPA simulations/planning, curriculum progress, and academic regulations. I cannot write code, solve assignments, or answer off-topic requests.",
+    aiGreeting:
+      "Hello! I am the UNETI Study Assistant. Would you like to check your schedule, exams, grades, GPA plan, or academic regulations?",
+    aiServerWarningTitle: "Default Server Notice",
+    aiServerWarningBody:
+      "The default server runs a shared local GPU model and processes requests sequentially in a queue, so responses can slow down under load. For instant dedicated replies and stronger reasoning, switch to a Custom API (OpenAI, Gemini, Groq, 9router, or your own Ollama host).",
+    aiServerNoteToggle: "Connection notes & speed info",
+    aiHistory: "Chat history",
+    aiHistoryEmpty: "No saved conversations yet.",
+    aiHistoryEncrypted: "Stored locally (OS-encrypted per account)",
+    aiHistoryLocal: "Stored locally per account",
+    aiClearAllHistory: "Clear all",
+    aiConfirmClearAll: "Confirm clear?",
+    aiDeleteThread: "Delete chat",
+    aiCopyAnswer: "Copy",
+    aiCopied: "Copied",
+    aiPlanQuick: "GPA Goal",
+    aiPlanQuickPrompt: "What grades do I need this semester to reach a 3.2 GPA?",
+    aiStateReady: "Connected & ready",
+    aiStateChecking: "Checking connection...",
+    aiStateDegraded: "Slow response or unlisted model",
+    aiStateError: "Connection error or server offline",
+    aiStateIdle: "Not checked or not configured",
+    aiMsgCount: "{count} messages",
+    fetchError: "Unable to load records. Please try again.",
+    updateRestarting: "Restarting…",
   },
 };
 
@@ -265,7 +966,7 @@ class i18n {
     try {
       const stored = localStorage.getItem("app-language");
       if (stored && TRANSLATIONS[stored]) return stored;
-    } catch { }
+    } catch {}
     return LANGUAGES.VI;
   }
 
@@ -274,7 +975,7 @@ class i18n {
       this.currentLang = lang;
       try {
         localStorage.setItem("app-language", lang);
-      } catch { }
+      } catch {}
       if (typeof document !== "undefined") {
         document.documentElement.lang = lang;
       }
@@ -287,8 +988,12 @@ class i18n {
     }
   }
 
-  t(key) {
-    return TRANSLATIONS[this.currentLang][key] || TRANSLATIONS.vi[key] || key;
+  t(key, params = {}) {
+    const text =
+      TRANSLATIONS[this.currentLang][key] || TRANSLATIONS.vi[key] || key;
+    return text.replace(/\{(\w+)\}/g, (match, name) =>
+      Object.hasOwn(params, name) ? String(params[name]) : match
+    );
   }
 
   getLang() {

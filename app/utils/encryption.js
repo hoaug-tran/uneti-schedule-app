@@ -8,7 +8,11 @@ const IV_LENGTH = 16;
 const TAG_LENGTH = 16;
 
 export function isSafeStorageAvailable() {
-  return typeof safeStorage?.isEncryptionAvailable === "function" && safeStorage.isEncryptionAvailable() && safeStorage.getSelectedStorageBackend?.() !== "basic_text";
+  return (
+    typeof safeStorage?.isEncryptionAvailable === "function" &&
+    safeStorage.isEncryptionAvailable() &&
+    safeStorage.getSelectedStorageBackend?.() !== "basic_text"
+  );
 }
 
 function getMachineKey() {
@@ -53,7 +57,10 @@ export function decryptLegacy(encryptedData) {
     }
     const iv = combined.subarray(0, IV_LENGTH);
     const authTag = combined.subarray(combined.length - TAG_LENGTH);
-    const encrypted = combined.subarray(IV_LENGTH, combined.length - TAG_LENGTH);
+    const encrypted = combined.subarray(
+      IV_LENGTH,
+      combined.length - TAG_LENGTH
+    );
 
     const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
     decipher.setAuthTag(authTag);

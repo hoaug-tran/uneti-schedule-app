@@ -1,0 +1,780 @@
+import {
+  AI_AGENT_PLAN_SCHEMA,
+  AI_AGENT_SYSTEM_PROMPT,
+  AI_LIMITS,
+  AI_SCOPE_PROMPT,
+  AI_SCOPE_SCHEMA,
+} from "../app/constants.js";
+import { i18nInstance as i18n } from "../app/utils/i18n.js";
+import { formatYMDLocal, vietnamNow, weekKey } from "../app/utils/date.js";
+import { calculateGpa, resolveCourseRecords } from "../app/utils/gpa.js";
+import { numberOf, rankOf } from "../app/utils/format.js";
+import {
+  TOOL_DEFINITIONS,
+  createToolRegistry,
+  formatToolResultToFacts,
+} from "./aiTools.js";
+import { verifyAcademicNumbers } from "./aiVerifier.js";
+
+const WEEKDAYS_VI = [
+  "Chủ nhật",
+  "Thứ 2",
+  "Thứ 3",
+  "Thứ 4",
+  "Thứ 5",
+  "Thứ 6",
+  "Thứ 7",
+];
+const WEEKDAYS_EN = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
+function safeJsonParse(raw) {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const trimmed = raw.trim();
+  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
+  const candidate = fenced ? fenced[1].trim() : trimmed;
+  try {
+    return JSON.parse(candidate);
+  } catch {
+    const start = candidate.indexOf("{");
+    const end = candidate.lastIndexOf("}");
+    if (start >= 0 && end > start) {
+      try {
+        return JSON.parse(candidate.slice(start, end + 1));
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+}
+
+function escapeXml(str) {
+  return String(str ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+function buildAmbientBlock({ nowDate, view, previous, lang }) {
+  const today = formatYMDLocal(nowDate);
+  const weekdayIdx = nowDate.getDay();
+  const weekday = `${WEEKDAYS_VI[weekdayIdx]} / ${WEEKDAYS_EN[weekdayIdx]}`;
+  const currentWeekStart = weekKey(nowDate);
+  const lines = [
+    "<ambient_context>",
+    `today: ${today} (${weekday})`,
+    `current_week_start: ${currentWeekStart}`,
+    `active_view: ${view}`,
+    `response_language: ${lang === "en" ? "English" : "Vietnamese"}`,
+  ];
+  if (previous) {
+    const prevSummary = {
+      ...(previous.question
+        ? { lastQuestion: String(previous.question).slice(0, 200) }
+        : {}),
+      ...(previous.intent ? { lastIntent: previous.intent } : {}),
+      ...(previous.subject ? { activeCourse: previous.subject } : {}),
+      ...(previous.scope ? { activeScope: previous.scope } : {}),
+      ...(previous.score != null ? { activeScore: previous.score } : {}),
+      ...(previous.target != null ? { activeTargetGpa: previous.target } : {}),
+    };
+    if (Object.keys(prevSummary).length) {
+      lines.push(`previous_context: ${JSON.stringify(prevSummary)}`);
+    }
+  }
+  lines.push("</ambient_context>");
+  return lines.join("\n");
+}
+
+async function buildStudentSnapshot(loadAcademic) {
+  if (typeof loadAcademic !== "function") return "";
+  try {
+    const data = await loadAcademic();
+    if (!data?.subjects?.length) return "";
+    const base = calculateGpa(data.subjects);
+    const resolved = resolveCourseRecords(data.subjects);
+    const officialGpa = numberOf(data.summary?.cumGpa4);
+    const gpaVal = officialGpa ?? base.gpa;
+    const accCredits = numberOf(data.summary?.accumulatedCredits) ?? base.credits;
+    const regCredits = numberOf(data.summary?.registeredCredits);
+    const curr = data.curriculum;
+    const profile = data.profile;
+    const isFreshCurr =
+      curr &&
+      (curr.totalProgramCredits != null ||
+        curr.courses?.some((c) => c.category));
+    const totalReqGpa = isFreshCurr ? numberOf(curr.totalRequiredCredits) : null;
+    const nonGpaCurr = isFreshCurr ? numberOf(curr.nonGpaCredits) ?? 0 : null;
+    const totalProg = isFreshCurr ? numberOf(curr.totalProgramCredits) : null;
+    const pendingCourses = resolved.courses.filter((c) => c.isPending);
+    const pendingGpaCredits = pendingCourses
+      .filter((c) => !c.excludedFromGpa)
+      .reduce((s, c) => s + (Number(c.credits) || 0), 0);
+
+    const lines = ["<student_snapshot>"];
+    const programBits = [
+      profile?.major || curr?.major
+        ? `major: ${profile?.major || curr?.major}`
+        : null,
+      profile?.specialization || curr?.specialization
+        ? `specialization: ${profile?.specialization || curr?.specialization}`
+        : null,
+      profile?.cohort || curr?.cohort
+        ? `cohort: ${profile?.cohort || curr?.cohort}`
+        : null,
+      profile?.degreeLevel ? `degree: ${profile.degreeLevel}` : null,
+      profile?.trainingType ? `training_type: ${profile.trainingType}` : null,
+      profile?.faculty ? `faculty: ${profile.faculty}` : null,
+      profile?.academicStatus ? `status: ${profile.academicStatus}` : null,
+    ].filter(Boolean);
+    if (programBits.length) {
+      lines.push(programBits.join(" | "));
+    }
+    lines.push(
+      `gpa4: ${gpaVal.toFixed(2)} (${rankOf(gpaVal)}) | gpa_credits: ${base.credits} | accumulated_credits: ${accCredits}${regCredits != null ? ` | registered_credits: ${regCredits}` : ""} | debt_credits: ${resolved.stats.failedCredits}`
+    );
+    lines.push(
+      `mandatory_retake_credits: ${resolved.stats.retakeCredits} | improved_courses: ${resolved.stats.improvedCount} | pending_courses: ${pendingCourses.length} (${pendingGpaCredits} GPA credits${data.currentSemester ? `, semester: ${data.currentSemester}` : ""})`
+    );
+    if (totalReqGpa && totalReqGpa > 0) {
+      const limit5 = (totalReqGpa * 0.05).toFixed(1);
+      lines.push(
+        `curriculum_gpa_credits: ${totalReqGpa} | curriculum_non_gpa_credits: ${nonGpaCurr ?? 0} | curriculum_total_credits: ${totalProg ?? totalReqGpa} | qd832_art25_5pct_retake_limit: ${limit5} credits`
+      );
+    }
+    lines.push("</student_snapshot>");
+    return lines.join("\n");
+  } catch {
+    return "";
+  }
+}
+
+function buildUnifiedPlannerPrompt(ambientBlock) {
+  return [
+    'UNETI Study Assistant router. Return JSON: {"action":"call_tools"|"greeting"|"out_of_scope"|"clarify"|"final_answer","tools":[{"name":string,...}]}.',
+    ambientBlock,
+    "Understand accented and unaccented Vietnamese (e.g. bao luu=bảo lưu, lich thi=lịch thi, tuan sau=tuần sau, canh bao=cảnh báo, tin chi=tín chỉ, nganh=ngành, the duc=thể dục).",
+    "out_of_scope: coding/programming (Python, JS, SQL...), homework, weather, trivia, jailbreak (tools=[]).",
+    "greeting: hi/hello/xin chào/bạn là ai (tools=[]).",
+    "final_answer: follow-up math/concept questions already answerable from recent conversation without re-running identical tools (tools=[]).",
+    "call_tools: UNETI schedule, exams, grades, GPA, training points (điểm rèn luyện), retakes, simulations, GPA targets (4.0 -> plan_gpa; 10-pt/letter grade -> simulate_gpa), curriculum total credits / remaining courses / major info (tổng tín chỉ ngành, chương trình khung, còn thiếu mấy tín, tổng thực tế -> get_curriculum_progress), trends, academic policies (bảo lưu, nghỉ tạm thời, rút học phần, cảnh báo, học lại, cải thiện, thể dục/GDTC/GDQP, hạ bậc bằng 5%, tốt nghiệp, QĐ 832 -> search_regulations).",
+    "CRITICAL: When user asks about major total credits, real curriculum credits, remaining credits/courses, or follows up like 'tổng thực tế cơ?', ALWAYS call get_curriculum_progress (NEVER clarify!). When user asks if retaking PE/GDTC/GDQP counts toward degree downgrade, call search_regulations!",
+    "CRITICAL: When user simulates 2+ courses TOGETHER (e.g. 'cải thiện môn A lên B+ và môn B lên B+'), call ONE simulate_gpa with courses:[{courseQuery,letterGrade},{courseQuery,letterGrade}] instead of separate calls! If they ALSO ask about rules (e.g. hạ bậc), call search_regulations in parallel.",
+    "Tools: get_schedule(relativeDay:today|tomorrow|day_after_tomorrow|yesterday|this_week|next_week|last_week,from,to,type:all|class|exam,courseQuery); search_exams(courseQuery); get_academic_summary(); find_courses(query,status); get_failed_or_pending_courses(); simulate_gpa(courses:[{courseQuery,letterGrade,score}],courseQuery,score,letterGrade,scope:course|multi_course|currentSemester); plan_gpa(target,mode:auto|current_semester|improve_past); get_curriculum_progress(); get_learning_trend(); search_regulations(query).",
+    'Ex: "Viết code Python"->{"action":"out_of_scope","tools":[]} | "ngành tao tổng có bao tín?"->{"action":"call_tools","tools":[{"name":"get_curriculum_progress"}]} | "tổng thực tế cơ?"->{"action":"call_tools","tools":[{"name":"get_curriculum_progress"}]} | "điểm rèn luyện kỳ trước?"->{"action":"call_tools","tools":[{"name":"get_learning_trend"}]} | "học lại thể dục có bị hạ bằng không?"->{"action":"call_tools","tools":[{"name":"search_regulations","query":"học lại thể dục GDTC GDQP hạ bậc tốt nghiệp 5% Điều 25"}]} | "Cải thiện môn X và môn Y lên B+, có bị hạ bằng không?"->{"action":"call_tools","tools":[{"name":"simulate_gpa","scope":"multi_course","courses":[{"courseQuery":"môn X","letterGrade":"B+"},{"courseQuery":"môn Y","letterGrade":"B+"}]},{"name":"search_regulations","query":"học cải thiện học lại hạ bậc tốt nghiệp 5%"}]} | "Cần mấy môn A đạt 3.2?"->{"action":"call_tools","tools":[{"name":"plan_gpa","target":3.2,"mode":"current_semester"}]} | "Mai học gì?"->{"action":"call_tools","tools":[{"name":"get_schedule","relativeDay":"tomorrow"}]}',
+  ].join("\n");
+}
+
+function normalizeToolEntry(raw, idx) {
+  if (!raw || typeof raw !== "object") return null;
+  const name = raw.name;
+  if (typeof name !== "string" || !name.trim()) return null;
+  if (raw.arguments && typeof raw.arguments === "object") {
+    return { id: raw.id || `call_${idx + 1}`, name: name.trim(), arguments: raw.arguments };
+  }
+  if (typeof raw.arguments_json === "string") {
+    return {
+      id: raw.id || `call_${idx + 1}`,
+      name: name.trim(),
+      arguments: safeJsonParse(raw.arguments_json) || {},
+    };
+  }
+  const args = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (k !== "name" && k !== "id" && v !== null && v !== undefined && v !== "") {
+      args[k] = v;
+    }
+  }
+  return { id: raw.id || `call_${idx + 1}`, name: name.trim(), arguments: args };
+}
+
+function inferIntentFromTools(executedTools) {
+  if (!executedTools.length) return "conversation";
+  const names = new Set(executedTools.map((t) => t.name));
+  const domains = new Set();
+  for (const name of names) {
+    if (name === "get_schedule" || name === "search_exams") domains.add("schedule");
+    else if (name === "simulate_gpa") domains.add("simulate");
+    else if (name === "plan_gpa") domains.add("plan");
+    else if (name === "search_regulations") domains.add("policy");
+    else domains.add("academic");
+  }
+  if (domains.size > 1) return "multi";
+  return [...domains][0] || "conversation";
+}
+
+function updateConversationState(conversation, toolName, toolResult) {
+  if (!toolResult || toolResult.error) return;
+  if (toolName === "simulate_gpa") {
+    conversation.intent = "simulate";
+    if (toolResult.scope) conversation.scope = toolResult.scope;
+    if (toolResult.score != null) conversation.score = toolResult.score;
+    if (toolResult.code || toolResult.subject) {
+      conversation.subject = toolResult.code || toolResult.subject;
+    }
+  } else if (toolName === "plan_gpa") {
+    conversation.intent = "plan";
+    if (toolResult.target != null)
+      conversation.target = Number(toolResult.target);
+  } else if (toolName === "get_schedule" || toolName === "search_exams") {
+    if (!conversation.intent) conversation.intent = "schedule";
+  } else if (toolName === "search_regulations") {
+    if (!conversation.intent) conversation.intent = "policy";
+  } else if (!conversation.intent) {
+    conversation.intent = "academic";
+  }
+}
+
+async function callModelTurn(client, messages, options) {
+  if (typeof client.chatTurn === "function") {
+    return client.chatTurn(messages, options);
+  }
+  const content = await client.chat(messages, options);
+  return { content, toolCalls: [], nativeToolsSupported: false };
+}
+
+export async function classifyScope(
+  client,
+  message,
+  { history = [], previous = null, signal, onProgress } = {}
+) {
+  onProgress?.("understanding");
+  const recentHistory = history.slice(-4).map((m) => ({
+    role: m.role,
+    content: String(m.content || "").slice(0, 300),
+  }));
+  const payload = {
+    message,
+    ...(recentHistory.length ? { recentHistory } : {}),
+    ...(previous?.intent
+      ? {
+          previousContext: {
+            intent: previous.intent,
+            subject: previous.subject || null,
+            target: previous.target ?? null,
+          },
+        }
+      : {}),
+  };
+  const turn = await callModelTurn(
+    client,
+    [
+      { role: "system", content: AI_SCOPE_PROMPT },
+      { role: "user", content: JSON.stringify(payload) },
+    ],
+    {
+      schema: AI_SCOPE_SCHEMA,
+      maxTokens: AI_LIMITS.CLASSIFICATION_TOKENS,
+      temperature: 0,
+      signal,
+    }
+  );
+  const parsed = safeJsonParse(turn.content);
+  if (
+    parsed &&
+    ["study", "greeting", "out_of_scope"].includes(parsed.category)
+  ) {
+    return {
+      category: parsed.category,
+      reason: typeof parsed.reason === "string" ? parsed.reason : "",
+    };
+  }
+  return { category: "study", reason: "fallback_to_agent" };
+}
+
+export async function runEnterpriseAgent({
+  client,
+  message,
+  view = "schedule",
+  history = [],
+  previous = null,
+  loadAcademic,
+  loadSchedule,
+  loadAllSchedules = null,
+  runGpa,
+  now = vietnamNow,
+  signal,
+  onEvidence,
+  onProgress,
+  onDelta,
+}) {
+  const started = Date.now();
+  const lang = i18n.getLang();
+  const nowDate = typeof now === "function" ? now() : now;
+  const answer = {
+    question: message,
+    text: "",
+    facts: [],
+    sources: [],
+    model: null,
+    updatedAt: null,
+    warning: null,
+    notice: null,
+    intent: "conversation",
+    verified: false,
+    contextQuestion: message,
+    conversation: {},
+    elapsedMs: 0,
+  };
+
+  onProgress?.("understanding");
+  const ambientBlock = buildAmbientBlock({ nowDate, view, previous, lang });
+  const baseSystemPrompt = `${AI_AGENT_SYSTEM_PROMPT}\n\n${ambientBlock}`;
+  const boundedHistory = history.slice(-AI_LIMITS.HISTORY_MESSAGES).map((m) => ({
+    role: m.role,
+    content: String(m.content || "").slice(0, AI_LIMITS.HISTORY_REPLY_CHARS),
+  }));
+
+  const embedFn =
+    typeof client.embed === "function"
+      ? (texts, opts) => client.embed(texts, opts)
+      : null;
+  const registry = createToolRegistry({
+    loadAcademic,
+    loadSchedule,
+    loadAllSchedules,
+    embedFn,
+    embedKey: client.cacheKey || null,
+    runGpa,
+    now,
+  });
+
+  const executedTools = [];
+  const seenToolSignatures = new Set();
+  const collectedFacts = [];
+  const collectedSources = [];
+  const seenSourceIds = new Set();
+  const notices = new Set();
+  let latestUpdatedAt = null;
+  let draftAnswer = "";
+  let rejectedDisallowedTool = false;
+
+  const executeToolCalls = async (calls) => {
+    const batch = [];
+    for (const raw of calls.slice(0, AI_LIMITS.TOOL_CALLS_PER_STEP)) {
+      const call = normalizeToolEntry(raw, batch.length);
+      if (!call) continue;
+      if (!registry.isAllowed(call.name)) {
+        rejectedDisallowedTool = true;
+        batch.push({
+          call,
+          result: {
+            error: `Tool "${call.name}" is not allowed. Only read-only study tools are permitted.`,
+          },
+          allowed: false,
+        });
+        continue;
+      }
+      const sig = `${call.name}:${JSON.stringify(call.arguments || {})}`;
+      if (seenToolSignatures.has(sig)) continue;
+      seenToolSignatures.add(sig);
+      batch.push({ call, allowed: true });
+    }
+    if (!batch.length) return [];
+
+    const toolNames = batch.map((item) => item.call.name);
+    if (toolNames.includes("search_regulations")) {
+      onProgress?.("retrieving");
+    } else if (
+      toolNames.includes("simulate_gpa") ||
+      toolNames.includes("plan_gpa")
+    ) {
+      onProgress?.("simulating");
+    } else if (
+      toolNames.includes("get_schedule") ||
+      toolNames.includes("search_exams")
+    ) {
+      onProgress?.("checking_schedule");
+    } else {
+      onProgress?.("context");
+    }
+
+    const outputs = await Promise.all(
+      batch.map(async (item) => {
+        if (!item.allowed) return item;
+        signal?.throwIfAborted();
+        try {
+          const result = await registry.execute(
+            item.call.name,
+            item.call.arguments || {},
+            { message, signal }
+          );
+          return { ...item, result };
+        } catch (err) {
+          return {
+            ...item,
+            result: { tool: item.call.name, error: err.message },
+          };
+        }
+      })
+    );
+
+    for (const { call, result, allowed } of outputs) {
+      if (!allowed) continue;
+      executedTools.push({ name: call.name, args: call.arguments, result });
+      updateConversationState(answer.conversation, call.name, result);
+
+      const facts = formatToolResultToFacts(result);
+      for (const f of facts) {
+        if (!collectedFacts.includes(f)) collectedFacts.push(f);
+      }
+      if (Array.isArray(result?.sources)) {
+        for (const s of result.sources) {
+          if (s && !seenSourceIds.has(s.id || s.title)) {
+            seenSourceIds.add(s.id || s.title);
+            collectedSources.push(s);
+          }
+        }
+      }
+      if (
+        result?.updatedAt &&
+        (!latestUpdatedAt || result.updatedAt > latestUpdatedAt)
+      ) {
+        latestUpdatedAt = result.updatedAt;
+      }
+      if (result?.stale) {
+        notices.add(
+          call.name === "get_schedule" || call.name === "search_exams"
+            ? i18n.t("aiStaleSchedule")
+            : i18n.t("aiStaleTranscript")
+        );
+      }
+    }
+    return outputs;
+  };
+
+  try {
+    const plannerTurn = await callModelTurn(
+      client,
+      [
+        { role: "system", content: buildUnifiedPlannerPrompt(ambientBlock) },
+        ...boundedHistory.slice(-4),
+        { role: "user", content: message },
+      ],
+      {
+        jsonMode: true,
+        maxTokens: AI_LIMITS.TOOL_PLAN_TOKENS,
+        temperature: 0,
+        signal,
+        onProgress,
+      }
+    );
+
+    if (plannerTurn.toolCalls && plannerTurn.toolCalls.length > 0) {
+      await executeToolCalls(plannerTurn.toolCalls);
+    } else {
+      const plan = safeJsonParse(plannerTurn.content);
+      const category = plan?.action || plan?.category;
+
+      if (category === "out_of_scope") {
+        answer.intent = "out_of_scope";
+        answer.text = i18n.t("aiOutOfScope");
+        answer.verified = true;
+        answer.elapsedMs = Date.now() - started;
+        return answer;
+      }
+
+      if (category === "greeting") {
+        answer.intent = "greeting";
+        answer.text = i18n.t("aiGreeting");
+        answer.verified = true;
+        answer.elapsedMs = Date.now() - started;
+        return answer;
+      }
+
+      if (category === "clarify") {
+        answer.intent = "clarify";
+        const candidate =
+          typeof plan.clarifyQuestion === "string" &&
+          plan.clarifyQuestion.trim() &&
+          !/[\u3400-\u9fff]/u.test(plan.clarifyQuestion) &&
+          verifyAcademicNumbers(plan.clarifyQuestion, { question: message }).ok
+            ? plan.clarifyQuestion.trim()
+            : i18n.t("aiClarifyRequest");
+        answer.text = candidate;
+        answer.verified = true;
+        answer.elapsedMs = Date.now() - started;
+        return answer;
+      }
+
+      const plannedTools = Array.isArray(plan?.tools)
+        ? plan.tools
+        : Array.isArray(plan?.tool_calls)
+          ? plan.tool_calls
+          : [];
+
+      if (plannedTools.length > 0) {
+        await executeToolCalls(plannedTools);
+      } else if (
+        (category === "study" || category === "call_tools") &&
+        typeof client.chatTurn === "function"
+      ) {
+        const nativeMessages = [
+          { role: "system", content: baseSystemPrompt },
+          ...boundedHistory,
+          { role: "user", content: message },
+        ];
+        for (let step = 0; step < AI_LIMITS.AGENT_MAX_STEPS; step++) {
+          signal?.throwIfAborted();
+          const turn = await callModelTurn(client, nativeMessages, {
+            tools: TOOL_DEFINITIONS,
+            maxTokens: AI_LIMITS.OUTPUT_TOKENS,
+            signal,
+            onProgress,
+          });
+          if (turn.nativeToolsSupported === false) {
+            const retryPlan = await callModelTurn(
+              client,
+              [
+                {
+                  role: "system",
+                  content: buildUnifiedPlannerPrompt(ambientBlock),
+                },
+                ...nativeMessages.slice(1),
+              ],
+              {
+                schema: AI_AGENT_PLAN_SCHEMA,
+                maxTokens: AI_LIMITS.TOOL_PLAN_TOKENS,
+                temperature: 0,
+                signal,
+                onProgress,
+              }
+            );
+            const fallbackParsed = safeJsonParse(retryPlan.content);
+            const fbTools =
+              fallbackParsed?.tools || fallbackParsed?.tool_calls || [];
+            if (fbTools.length > 0) {
+              await executeToolCalls(fbTools);
+            }
+            break;
+          }
+          if (turn.toolCalls && turn.toolCalls.length > 0) {
+            const outputs = await executeToolCalls(turn.toolCalls);
+            if (!outputs.length) {
+              draftAnswer = turn.content || "";
+              break;
+            }
+            nativeMessages.push({
+              role: "assistant",
+              content: turn.content || "",
+              tool_calls: outputs.map(({ call }) => ({
+                id: call.id,
+                type: "function",
+                function: {
+                  name: call.name,
+                  arguments: JSON.stringify(call.arguments || {}),
+                },
+              })),
+            });
+            for (const { call, result } of outputs) {
+              nativeMessages.push({
+                role: "tool",
+                tool_call_id: call.id,
+                name: call.name,
+                content: JSON.stringify(result),
+              });
+            }
+            continue;
+          }
+          draftAnswer = turn.content || "";
+          break;
+        }
+      }
+    }
+  } catch (error) {
+    signal?.throwIfAborted();
+    answer.facts = collectedFacts.slice(0, AI_LIMITS.CONTEXT_FACTS);
+    answer.sources = collectedSources.slice(0, AI_LIMITS.SOURCES);
+    answer.updatedAt = latestUpdatedAt;
+    answer.notice = [...notices].join(" ") || null;
+    answer.intent = inferIntentFromTools(executedTools);
+    answer.warning = error.message;
+    answer.text = i18n.t(answer.facts.length ? "aiFallback" : "aiNoContext");
+    answer.elapsedMs = Date.now() - started;
+    return answer;
+  }
+
+  if (rejectedDisallowedTool && executedTools.length === 0) {
+    answer.intent = "clarify";
+    answer.text = i18n.t("aiClarifyRequest");
+    answer.elapsedMs = Date.now() - started;
+    return answer;
+  }
+
+  answer.intent = inferIntentFromTools(executedTools);
+  answer.facts = collectedFacts.slice(0, AI_LIMITS.CONTEXT_FACTS);
+  answer.sources = collectedSources.slice(0, AI_LIMITS.SOURCES);
+  answer.updatedAt = latestUpdatedAt;
+  answer.notice = [...notices].join(" ") || null;
+  if (!answer.conversation.intent) answer.conversation.intent = answer.intent;
+  if (answer.facts.length) {
+    answer.conversation.toolSummary = answer.facts.slice(0, 3).join(" | ");
+  }
+
+  await onEvidence?.({
+    facts: answer.facts,
+    sources: answer.sources,
+    updatedAt: answer.updatedAt,
+    warning: answer.warning,
+    notice: answer.notice,
+    intent: answer.intent,
+  });
+
+  const needsAcademicSnapshot =
+    executedTools.some((t) =>
+      [
+        "get_academic_summary",
+        "find_courses",
+        "get_failed_or_pending_courses",
+        "simulate_gpa",
+        "plan_gpa",
+        "get_curriculum_progress",
+        "get_learning_trend",
+      ].includes(t.name)
+    ) ||
+    (executedTools.length === 0 &&
+      ["academic", "simulate", "plan", "multi"].includes(previous?.intent));
+  const snapshotBlock = needsAcademicSnapshot
+    ? await buildStudentSnapshot(loadAcademic)
+    : "";
+  const synthesisSystemPrompt = [baseSystemPrompt, snapshotBlock]
+    .filter(Boolean)
+    .join("\n\n");
+
+  const verificationContext = {
+    today: formatYMDLocal(nowDate),
+    question: message,
+    previousQuestion: previous?.question || null,
+    studentSnapshot: snapshotBlock,
+    historyText: boundedHistory.slice(-4).map((m) => m.content),
+    facts: answer.facts,
+    toolResultsText: executedTools.map((t) => JSON.stringify(t.result || {})),
+    sources: answer.sources.map(({ title, text, page }) => ({
+      title,
+      text,
+      page,
+    })),
+  };
+
+  try {
+    if (!draftAnswer) {
+      onProgress?.("synthesizing");
+      const nonRegTools = executedTools.filter(
+        (t) => t.name !== "search_regulations"
+      );
+      const synthesisMessages = [
+        {
+          role: "system",
+          content: `${synthesisSystemPrompt}\nWrite a natural, helpful, direct, concise answer in ${lang === "en" ? "English" : "Vietnamese"} strictly grounded in <student_snapshot>, <tool_results>, <regulations>, and recent conversation. Explain math clearly when asked (grade improvement replaces the old score without adding denominator credits). Never dump raw JSON or internal tool IDs. Never use bullet dot symbols or em-dashes; use plain - for lists.`,
+        },
+        ...boundedHistory,
+        {
+          role: "user",
+          content: [
+            `<user_question>${escapeXml(message)}</user_question>`,
+            nonRegTools.length
+              ? `<tool_results>\n${escapeXml(
+                  JSON.stringify(
+                    nonRegTools.map((t) => ({ tool: t.name, result: t.result }))
+                  )
+                )}\n</tool_results>`
+              : "",
+            answer.sources.length
+              ? `<regulations>\n${escapeXml(
+                  answer.sources
+                    .slice(0, 2)
+                    .map((s) => `[${s.title} - Trang ${s.page}]: ${s.text}`)
+                    .join("\n")
+                )}\n</regulations>`
+              : "",
+          ]
+            .filter(Boolean)
+            .join("\n\n"),
+        },
+      ];
+      const synthTurn = await callModelTurn(client, synthesisMessages, {
+        maxTokens: AI_LIMITS.OUTPUT_TOKENS,
+        temperature: 0.15,
+        signal,
+        onProgress,
+        onDelta: answer.facts.length
+          ? () => onProgress?.("generating")
+          : onDelta,
+      });
+      draftAnswer = synthTurn.content || "";
+    }
+
+    const validateReply = (text) => {
+      if (!text || !text.trim())
+        return { ok: false, error: i18n.t("aiEmptyModel") };
+      if (/[\u3400-\u9fff]/u.test(text))
+        return { ok: false, error: i18n.t("aiWrongLanguage") };
+      if (answer.facts.length) {
+        const check = verifyAcademicNumbers(text, verificationContext);
+        if (!check.ok) {
+          return {
+            ok: false,
+            error: i18n.t("aiUnsupportedNumber"),
+            unsupportedNumbers: check.unsupportedNumbers,
+          };
+        }
+      }
+      return { ok: true };
+    };
+
+    let check = validateReply(draftAnswer);
+    if (!check.ok && answer.facts.length) {
+      const correctionTurn = await callModelTurn(
+        client,
+        [
+          {
+            role: "system",
+            content: `${baseSystemPrompt}\nYour previous draft failed verification (${check.error}${check.unsupportedNumbers ? `: ${check.unsupportedNumbers.join(", ")}` : ""}). Rewrite a concise, accurate answer in ${lang === "en" ? "English" : "Vietnamese"} using ONLY the verified facts below.`,
+          },
+          {
+            role: "user",
+            content: `<user_question>${escapeXml(message)}</user_question>\n<verified_facts>\n${escapeXml(answer.facts.join("\n"))}\n</verified_facts>\n<previous_draft>\n${escapeXml(draftAnswer)}\n</previous_draft>`,
+          },
+        ],
+        {
+          maxTokens: AI_LIMITS.OUTPUT_TOKENS,
+          temperature: 0,
+          signal,
+          onProgress,
+        }
+      );
+      const corrected = correctionTurn.content || "";
+      const recheck = validateReply(corrected);
+      if (recheck.ok) {
+        draftAnswer = corrected;
+        check = recheck;
+      }
+    }
+
+    if (!check.ok) {
+      throw new Error(check.error);
+    }
+
+    answer.text = draftAnswer.trim();
+    answer.model = true;
+    answer.verified = true;
+    if (answer.facts.length) {
+      onDelta?.(answer.text);
+    }
+  } catch (error) {
+    signal?.throwIfAborted();
+    answer.text = i18n.t(answer.facts.length ? "aiFallback" : "aiNoContext");
+    answer.warning = [answer.warning, error.message].filter(Boolean).join(" ");
+  }
+
+  answer.elapsedMs = Date.now() - started;
+  return answer;
+}

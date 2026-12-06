@@ -1,23 +1,26 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Lịch học UNETI</title>
+    <link rel="stylesheet" href="styles/style.css" />
+    <link rel="stylesheet" href="styles/ai-chat.css" />
+    <script src="assets/lucide.js"></script>
+  </head>
 
-<head>
-  <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'" />
-  <title>Lịch học UNETI</title>
-  <link rel="stylesheet" href="styles/style.css" />
-  <script src="assets/lucide.js"></script>
-</head>
+  <body>
+    <div id="loading-overlay">
+      <div class="spinner"></div>
+      <div class="loading-text">Đang tải</div>
+    </div>
 
-<body>
-  <div id="loading-overlay">
-    <div class="spinner"></div>
-    <div class="loading-text">Đang tải</div>
-  </div>
-
-  <div id="status"></div>
-  <div id="content">Đang tải...</div>
-  <script type="module" src="renderer.js"></script>
-</body>
-
+    <div id="status"></div>
+    <div id="content">Đang tải...</div>
+    <script type="module" src="renderer.js"></script>
+    <script type="module" src="aiChat.js"></script>
+  </body>
 </html>

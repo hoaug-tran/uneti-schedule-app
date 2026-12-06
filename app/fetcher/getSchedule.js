@@ -1,7 +1,18 @@
-import { weekKey, startOfWeek, formatYMDLocal, parseYMDLocal, vietnamNow } from "../utils/date.js";
+import {
+  weekKey,
+  startOfWeek,
+  formatYMDLocal,
+  parseYMDLocal,
+  vietnamNow,
+} from "../utils/date.js";
 import { callSupportApi } from "./supportApi.js";
 import { getStudentId } from "./userStore.js";
-import { createAuthError, isAuthError, captureSession, assertSession } from "./sessionState.js";
+import {
+  createAuthError,
+  isAuthError,
+  captureSession,
+  assertSession,
+} from "./sessionState.js";
 import {
   saveAllSchedules,
   loadScheduleAsync,
@@ -27,8 +38,16 @@ export async function clearAllSchedules() {
 }
 
 function validPeriods(fromValue, toValue) {
-  const from = Number(fromValue ?? 0), to = Number(toValue ?? from);
-  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to > 30 || to < from) return [];
+  const from = Number(fromValue ?? 0),
+    to = Number(toValue ?? from);
+  if (
+    !Number.isInteger(from) ||
+    !Number.isInteger(to) ||
+    from < 1 ||
+    to > 30 ||
+    to < from
+  )
+    return [];
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);
 }
 function mapClassItem(item) {
@@ -39,9 +58,17 @@ function mapClassItem(item) {
   let type = "LT";
   const nameLower = (item.TenMonHoc || "").toLowerCase();
   const roomLower = (item.TenPhong || "").toLowerCase();
-  if (nameLower.includes("thực hành") || roomLower.includes("th") || roomLower.includes("lab")) {
+  if (
+    nameLower.includes("thực hành") ||
+    roomLower.includes("th") ||
+    roomLower.includes("lab")
+  ) {
     type = "TH";
-  } else if (roomLower.includes("online") || roomLower.includes("zoom") || roomLower.includes("meet")) {
+  } else if (
+    roomLower.includes("online") ||
+    roomLower.includes("zoom") ||
+    roomLower.includes("meet")
+  ) {
     type = "Online";
   }
 
@@ -61,17 +88,27 @@ function mapClassItem(item) {
 }
 
 function mapExamItem(item) {
-  const day = (item.TC_SV_KetQuaHocTap_LichThiSinhVien_NgayThi || "").slice(0, 10);
-  const periods = validPeriods(item.TC_SV_KetQuaHocTap_LichThiSinhVien_TuTiet, item.TC_SV_KetQuaHocTap_LichThiSinhVien_DenTiet);
+  const day = (item.TC_SV_KetQuaHocTap_LichThiSinhVien_NgayThi || "").slice(
+    0,
+    10
+  );
+  const periods = validPeriods(
+    item.TC_SV_KetQuaHocTap_LichThiSinhVien_TuTiet,
+    item.TC_SV_KetQuaHocTap_LichThiSinhVien_DenTiet
+  );
 
-  const room = (item.TC_SV_KetQuaHocTap_LichThiSinhVien_TenPhong || "").replace(/^Phòng học\//i, "").trim();
+  const room = (item.TC_SV_KetQuaHocTap_LichThiSinhVien_TenPhong || "")
+    .replace(/^Phòng học\//i, "")
+    .trim();
   const loaiThi = item.TC_SV_KetQuaHocTap_LichThiSinhVien_LoaiThi || "Thi";
 
   return {
     day,
     session: item.TC_SV_KetQuaHocTap_LichThiSinhVien_CaThi || "Sáng",
     subject: item.TC_SV_KetQuaHocTap_LichThiSinhVien_TenMonHoc || "",
-    classInfo: [item.TC_SV_KetQuaHocTap_LichThiSinhVien_MaLopHocPhan, loaiThi].filter(Boolean).join(" - "),
+    classInfo: [item.TC_SV_KetQuaHocTap_LichThiSinhVien_MaLopHocPhan, loaiThi]
+      .filter(Boolean)
+      .join(" - "),
     periods,
     room,
     teacher: "",
@@ -94,10 +131,13 @@ function createOffsetsForDate(weekMonday) {
 }
 
 export async function getSchedule(offset = 0, baseDate = null) {
-  if (!Number.isInteger(offset) || Math.abs(offset) > 520) throw new Error("Invalid week offset");
-  if (baseDate !== null && !Number.isFinite(new Date(baseDate).getTime())) throw new Error("Invalid schedule date");
+  if (!Number.isInteger(offset) || Math.abs(offset) > 520)
+    throw new Error("Invalid week offset");
+  if (baseDate !== null && !Number.isFinite(new Date(baseDate).getTime()))
+    throw new Error("Invalid schedule date");
   const snapshot = captureSession();
-  const reqKey = snapshot.generation + ":" + offset + ":" + (baseDate || "current");
+  const reqKey =
+    snapshot.generation + ":" + offset + ":" + (baseDate || "current");
   if (inFlightRequests.has(reqKey)) {
     return inFlightRequests.get(reqKey);
   }
@@ -111,7 +151,11 @@ export async function getSchedule(offset = 0, baseDate = null) {
   }
 }
 
-async function executeGetSchedule(offset = 0, baseDate = null, snapshot = captureSession()) {
+async function executeGetSchedule(
+  offset = 0,
+  baseDate = null,
+  snapshot = captureSession()
+) {
   logger.debug(`[getSchedule] start offset: ${offset} baseDate: ${baseDate}`);
 
   let targetDate;
@@ -130,7 +174,6 @@ async function executeGetSchedule(offset = 0, baseDate = null, snapshot = captur
 
   const studentId = await getStudentId();
   if (!studentId) {
-
     throw createAuthError("No student logged in. Please log in first.");
   }
 
@@ -155,10 +198,12 @@ async function executeGetSchedule(offset = 0, baseDate = null, snapshot = captur
     ]);
 
     assertSession(snapshot);
-    if (!Array.isArray(schedJson?.body) || !Array.isArray(examJson?.body)) throw new Error("Invalid schedule response");
+    if (!Array.isArray(schedJson?.body) || !Array.isArray(examJson?.body))
+      throw new Error("Invalid schedule response");
     const schedItems = schedJson.body;
     const examItems = examJson.body;
-    if (schedItems.length + examItems.length > 50000) throw new Error("Schedule response too large");
+    if (schedItems.length + examItems.length > 50000)
+      throw new Error("Schedule response too large");
 
     const mappedClasses = schedItems.map(mapClassItem).filter((c) => !!c.day);
     const mappedExams = examItems.map(mapExamItem).filter((c) => !!c.day);
@@ -196,7 +241,11 @@ async function executeGetSchedule(offset = 0, baseDate = null, snapshot = captur
       };
     }
 
-    await saveAllSchedules(batch, { owner: studentId, snapshot, replace: true });
+    await saveAllSchedules(batch, {
+      owner: studentId,
+      snapshot,
+      replace: true,
+    });
     assertSession(snapshot);
 
     return {
@@ -208,14 +257,28 @@ async function executeGetSchedule(offset = 0, baseDate = null, snapshot = captur
     assertSession(snapshot);
     if (isAuthError(err)) {
       if (cached) {
-        logger.warn(`[getSchedule] Auth error, returning cached schedule with authError flag for ${requestedKey}`);
-        return { offsets: cached.offsets, weekStart: targetDate, data: cached.data, authError: true };
+        logger.warn(
+          `[getSchedule] Auth error, returning cached schedule with authError flag for ${requestedKey}`
+        );
+        return {
+          offsets: cached.offsets,
+          weekStart: targetDate,
+          data: cached.data,
+          authError: true,
+        };
       }
       throw err;
     }
     if (cached) {
-      logger.info(`[getSchedule] API error, using cached schedule for ${requestedKey}`);
-      return { offsets: cached.offsets, weekStart: targetDate, data: cached.data, stale: true };
+      logger.info(
+        `[getSchedule] API error, using cached schedule for ${requestedKey}`
+      );
+      return {
+        offsets: cached.offsets,
+        weekStart: targetDate,
+        data: cached.data,
+        stale: true,
+      };
     }
     throw err;
   }

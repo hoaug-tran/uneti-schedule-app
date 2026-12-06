@@ -7,7 +7,9 @@ function check(directory) {
     const file = path.join(directory, entry.name);
     if (entry.isDirectory()) check(file);
     else if (/\.(?:c?js)$/.test(entry.name)) {
-      const result = spawnSync(process.execPath, ["--check", file], { stdio: "inherit" });
+      const result = spawnSync(process.execPath, ["--check", file], {
+        stdio: "inherit",
+      });
       if (result.status !== 0) process.exit(result.status || 1);
     }
   }

@@ -56,6 +56,11 @@ export function escapeHtml(str) {
         ">": "&gt;",
         '"': "&quot;",
         "'": "&#39;",
-      }[c] || c)
+      })[c] || c
   );
+}
+
+export function formatRank(rank, language = "vi") {
+  const entry = RANK_THRESHOLDS.find((item) => item.rank === rank);
+  return language === "en" ? entry?.rankEn || rank : rank;
 }
