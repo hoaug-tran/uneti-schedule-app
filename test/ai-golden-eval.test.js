@@ -562,3 +562,27 @@ test("Golden Suite 9 - Audit regressions: schedule cache boundaries, trend null/
     true
   );
 });
+
+test("curriculum projection only adds credits not already earned", async () => {
+  const passed = { courseId: "improve", subjectName: "Passed course", credits: 3,
+    finalScore: 6, letter: "C", semester: "1 (2025-2026)" };
+  const pending = (courseId, credits = 3) => ({ courseId, subjectName: courseId,
+    credits, isPending: true, semester: "2 (2025-2026)" });
+  for (const [label, subjects, remaining, studying] of [
+    ["improvement", [passed, pending("improve")], 30, 3],
+    ["first attempt", [pending("new")], 27, 3],
+    ["failed retake", [{ ...passed, courseId: "failed", finalScore: 2, letter: "F" }, pending("failed")], 27, 3],
+    ["mixed", [passed, pending("improve"), pending("new"), pending("new"), { ...pending("pe", 2), excludedFromGpa: true }], 27, 6],
+    ["no pending", [passed], 30, 0],
+  ]) {
+    const registry = makeRegistry({ loadAcademic: async () => ({
+      subjects, summary: { accumulatedCredits: 100 },
+      curriculum: { totalRequiredCredits: 130, totalProgramCredits: 130,
+        courses: [{ courseId: "new", courseName: "new", credits: 3, isGpa: true }] },
+    }) });
+    const result = await registry.execute("get_curriculum_progress");
+    assert.equal(result.remainingCredits, 30, label);
+    assert.equal(result.inProgressGpaCredits, studying, label);
+    assert.equal(result.remainingAfterCurrentSemester, remaining, label);
+  }
+});

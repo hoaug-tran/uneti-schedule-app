@@ -1075,9 +1075,16 @@ export function createToolRegistry({
             : { courses: [], stats: { retakeCredits: 0 } };
           const completedCredits =
             Number(data?.summary?.accumulatedCredits ?? base.credits) || 0;
-          const inProgressGpaCredits = resolved.courses
-            .filter((c) => c.isPending && !c.excludedFromGpa)
-            .reduce((s, c) => s + (Number(c.credits) || 0), 0);
+          const pendingGpaCourses = resolved.courses.filter(
+            (c) => c.isPending && !c.excludedFromGpa
+          );
+          const inProgressGpaCredits = pendingGpaCourses.reduce(
+            (sum, c) => sum + (Number(c.credits) || 0),
+            0
+          );
+          const newlyEarnableCredits = pendingGpaCourses
+            .filter((c) => c.resolution !== "improving")
+            .reduce((sum, c) => sum + (Number(c.credits) || 0), 0);
 
           if (!curr || !curr.courses?.length) {
             return {
@@ -1134,7 +1141,7 @@ export function createToolRegistry({
           const remainingGpaCredits = Math.max(0, totalReqGpa - completedCredits);
           const remainingAfterCurrentSemester = Math.max(
             0,
-            totalReqGpa - completedCredits - inProgressGpaCredits
+            totalReqGpa - completedCredits - newlyEarnableCredits
           );
           const percent =
             totalReqGpa > 0

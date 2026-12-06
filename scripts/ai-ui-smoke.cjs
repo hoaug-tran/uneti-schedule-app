@@ -1,8 +1,12 @@
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, ipcMain, nativeImage, Tray } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const assert = require("node:assert/strict");
 const root = path.resolve(__dirname, "..");
+const appRoot = process.env.UNETI_SMOKE_APP_ROOT
+  ? path.resolve(process.env.UNETI_SMOKE_APP_ROOT)
+  : root;
+const entryPath = path.join(appRoot, "app/index.html");
 app.setPath("userData", path.join(root, "tmp/ai/ui-profile"));
 let win;
 const watchdog = setTimeout(() => {
@@ -169,6 +173,10 @@ app
     });
     let lastHealthDraft;
     let activeThreadId = null;
+    let deferAcademicRefresh = false;
+    let finishAcademicRefresh;
+    let academicLoadGate = null;
+    let planGate = null;
     const handlers = {
       "ai:settings": () => ({
         ok: true,
@@ -270,9 +278,11 @@ app
       },
       "schedule:load-file": () => schedule,
       "schedule:cookies-exists": () => true,
-      "academic:load-file": () => data,
-      "academic:refresh": () => ({ ok: true, data }),
-      "gpa:plan": (_, target) => ({
+      "academic:load-file": () => academicLoadGate || data,
+      "academic:refresh": () => deferAcademicRefresh
+        ? new Promise((resolve) => { finishAcademicRefresh = () => resolve({ ok: true, data }); })
+        : ({ ok: true, data }),
+      "gpa:plan": (_, target) => planGate || ({
         ok: true,
         data: planGpa(data.subjects, target),
       }),
@@ -292,20 +302,29 @@ app
     for (const [channel, fn] of Object.entries(handlers))
       ipcMain.handle(channel, (event, ...args) => {
         assert.ok(
-          isTrustedSender(event, win, path.join(root, "app/index.html"))
+          isTrustedSender(event, win, entryPath)
         );
         validateIpc(channel, args);
         return fn(event, ...args);
       });
     ipcMain.on("logger:log", () => {});
     ipcMain.on("i18n:set-lang", () => {});
+    const iconPath = appRoot.endsWith(".asar")
+      ? path.join(path.dirname(appRoot), "assets/uneti.ico")
+      : path.join(appRoot, "app/assets/uneti.ico");
+    const icon = nativeImage.createFromPath(iconPath);
+    assert.equal(icon.isEmpty(), false, "Windows icon must decode in source and packaged app");
+    const trayProbe = new Tray(icon.resize({ width: 32, height: 32 }));
+    assert.ok(trayProbe.getBounds().width > 0, "Windows must allocate the tray icon");
+    trayProbe.destroy();
     win = new BrowserWindow({
+      icon: iconPath,
       width: 800,
       height: 610,
       useContentSize: true,
       show: false,
       webPreferences: {
-        preload: path.join(root, "main/preload.cjs"),
+        preload: path.join(appRoot, "main/preload.cjs"),
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
@@ -317,9 +336,12 @@ app
       if (event.level === "error" || event.level === 3)
         errors.push(event.message);
     });
-    await win.loadFile(path.join(root, "app/index.html"));
+    await win.loadFile(entryPath);
     win.showInactive();
-    const js = (code) => win.webContents.executeJavaScript(code);
+    const js = (code) => win.webContents.executeJavaScript(code).catch(error => {
+      console.error(`Renderer test expression: ${code}`);
+      throw error;
+    });
     await js(
       `new Promise(resolve => { const id = setInterval(() => { if (document.getElementById('btn-ai') && getComputedStyle(document.getElementById('loading-overlay')).display === 'none') { clearInterval(id); resolve(); } }, 50); })`
     );
@@ -332,6 +354,7 @@ app
       await js(`Boolean(document.querySelector('#btn-ai').closest('.head'))`),
       true
     );
+    assert.ok(await js(`(() => { const logo = document.querySelector('.title .logo'); return logo && logo.complete && logo.naturalWidth > 0 && logo.getBoundingClientRect().width > 0; })()`), "App header logo must load and remain visible");
     await js(`document.getElementById('btn-ai').click()`);
     assert.equal(
       await js(
@@ -507,6 +530,8 @@ app
       "hidden",
       "Tooltip must stay hidden until hovered or focused"
     );
+    win.show();
+    win.focus();
     const tipCenter = await js(`(() => {
       const r = document.querySelector('.ai-info-tip').getBoundingClientRect();
       return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
@@ -597,6 +622,7 @@ app
     );
     assert.equal(await js(`document.getElementById('ai-chat').hidden`), true);
 
+    deferAcademicRefresh = true;
     await js(`document.getElementById('btn-gpa').click()`);
     await js(
       `new Promise(resolve => { const id = setInterval(() => { if (document.querySelector('.gpa-course-link')) { clearInterval(id); resolve(); } }, 20); })`
@@ -623,6 +649,11 @@ app
     await js(
       `new Promise(resolve => { const id = setInterval(() => { if (document.getElementById('gpa-detail-back')) { clearInterval(id); resolve(); } }, 20); })`
     );
+    assert.equal(typeof finishAcademicRefresh, "function");
+    finishAcademicRefresh();
+    deferAcademicRefresh = false;
+    await js(`new Promise(resolve => setTimeout(resolve, 100))`);
+    assert.equal(await js(`Boolean(document.querySelector('.gpa-detail-view'))`), true, "Background GPA refresh must not close course details");
     assert.match(
       await js(`document.querySelector('.gpa-detail-view').textContent`),
       /HS1\.1/
@@ -736,6 +767,58 @@ app
     );
 
     await js(`document.getElementById('btn-ai').click()`);
+    // Late completions must not restore a view the user has already left.
+    for (const reopen of [false, true]) {
+      deferAcademicRefresh = true;
+      await js(`document.getElementById('btn-gpa').click()`);
+      await js(`new Promise(resolve => { const id = setInterval(() => { if (document.querySelector('.gpa-course-link')) { clearInterval(id); resolve(); } }, 10); })`);
+      const finishOldRefresh = finishAcademicRefresh;
+      await js(`document.getElementById('btn-gpa').click()`);
+      await js(`new Promise(resolve => setTimeout(resolve, 40))`);
+      deferAcademicRefresh = false;
+      if (reopen) {
+        await js(`document.getElementById('btn-gpa').click()`);
+        await js(`new Promise(resolve => { const id = setInterval(() => { if (document.querySelector('.gpa-course-link')) { clearInterval(id); resolve(); } }, 10); })`);
+        await js(`document.querySelector('.gpa-course-link').click()`);
+      }
+      finishOldRefresh();
+      await js(`new Promise(resolve => setTimeout(resolve, 80))`);
+      assert.equal(await js(`Boolean(document.querySelector('.gpa-detail-view'))`), reopen,
+        "An earlier GPA session must not overwrite the current page");
+      if (reopen) await js(`document.getElementById('btn-gpa').click()`);
+      await js(`new Promise(resolve => setTimeout(resolve, 40))`);
+    }
+    let finishLoad;
+    academicLoadGate = new Promise(resolve => { finishLoad = resolve; });
+    await js(`document.getElementById('btn-gpa').click()`);
+    await js(`new Promise(resolve => setTimeout(resolve, 40))`);
+    await js(`document.getElementById('btn-gpa').click()`);
+    finishLoad(data);
+    academicLoadGate = null;
+    await js(`new Promise(resolve => setTimeout(resolve, 80))`);
+    assert.equal(await js(`Boolean(document.querySelector('.gpa-panel'))`), false,
+      "A delayed academic load must not replace the schedule");
+
+    await js(`document.getElementById('btn-gpa').click()`);
+    await js(`new Promise(resolve => { const id = setInterval(() => { if (document.querySelector('.gpa-course-link')) { clearInterval(id); resolve(); } }, 10); })`);
+    await js(`document.getElementById('gpa-target-btn').click(); document.querySelector('#gpa-target-list [data-val="excellent"]').click()`);
+    await js(`new Promise(resolve => { const id = setInterval(() => { if (document.getElementById('gpa-auto-suggest')) { clearInterval(id); resolve(); } }, 10); })`);
+    let finishPlan;
+    planGate = new Promise(resolve => { finishPlan = resolve; });
+    await js(`document.getElementById('gpa-auto-suggest').click(); document.querySelector('.gpa-course-link').click()`);
+    finishPlan({ ok: true, data: planGpa(data.subjects, 'good') });
+    planGate = null;
+    await js(`new Promise(resolve => setTimeout(resolve, 80))`);
+    assert.equal(await js(`Boolean(document.querySelector('.gpa-detail-view'))`), true,
+      "Late auto-suggestions must not close course details");
+    win.webContents.send("reload");
+    await js(`new Promise(resolve => setTimeout(resolve, 80))`);
+    assert.equal(await js(`Boolean(document.querySelector('.gpa-detail-view'))`), true,
+      "Background schedule reload must not close GPA details");
+    await js(`document.getElementById('btn-gpa').click()`);
+    await js(`new Promise(resolve => setTimeout(resolve, 40))`);
+    await js(`document.getElementById('btn-ai').click()`);
+    if (await js(`document.getElementById('ai-chat').hidden`)) await js(`document.getElementById('btn-ai').click()`);
     win.webContents.send("login-required");
     await js(`new Promise(resolve => setTimeout(resolve, 100))`);
     assert.equal(

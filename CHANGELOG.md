@@ -43,7 +43,7 @@ Phiên bản này mang đến Widget trợ lý học tập AI, màn hình chi ti
 
 ### Bảo mật và cập nhật
 
-- Rà soát các thư viện phụ thuộc và kiểm tra các lỗ hổng bảo mật đã được công bố (CVE).
+- Cập nhật Electron lên 44.12.1, electron-builder lên 26.18.0 và electron-updater lên 6.8.11; đồng bộ các bản vá bảo mật và lockfile của npm, pnpm.
 - Đồng bộ thông tin phiên bản và hoàn thiện cấu hình build cho bản phát hành mới.
 
 ## [1.9.4] - 2026-10-16

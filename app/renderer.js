@@ -38,6 +38,7 @@ let preFetchedWeek = null;
 let justLoggedIn = false;
 let activeOpenGpaView = null;
 let currentActiveView = "schedule";
+let gpaOpenId = 0;
 
 const $ = (s, r = document) => r.querySelector(s);
 
@@ -443,6 +444,7 @@ function registerIpcListeners() {
   if (window.scheduleAPI?.onReload) {
     window.scheduleAPI.onReload(async () => {
       window.loggerAPI?.debug("scheduleAPI.onReload triggered");
+      if (currentActiveView === "gpa") return;
       await render(window.dateAPI.weekKey(currentWeek));
     });
   }
@@ -1120,6 +1122,7 @@ const calcSemGpa = (items, semSummary) => {
 };
 
 async function render(isoDate, options = {}) {
+  const renderId = ++gpaOpenId;
   gpaViewController?.abort();
   currentActiveView = "schedule";
   const el = $("#content");
@@ -1136,6 +1139,7 @@ async function render(isoDate, options = {}) {
         appVersionValue = "";
       }
     }
+    if (renderId !== gpaOpenId) return;
     let version = appVersionValue || "";
     let state = "first";
     let loginLabel = i18n.t("login");
@@ -1454,10 +1458,14 @@ async function render(isoDate, options = {}) {
     let openGpaView = null;
     if (btnGpa) {
       openGpaView = async () => {
+        const openId = ++gpaOpenId;
+        gpaViewController?.abort();
         currentActiveView = "gpa";
         activeOpenGpaView = openGpaView;
         const body = document.querySelector(".body");
         const footerBar = document.querySelector(".footer-bar");
+        const isCurrentView = () =>
+          openId === gpaOpenId && currentActiveView === "gpa" && body.isConnected;
 
         btnGpa.dataset.view = "gpa";
         btnGpa.textContent = i18n.t("scheduleTab");
@@ -1465,6 +1473,7 @@ async function render(isoDate, options = {}) {
         if (footerBar) footerBar.style.display = "none";
 
         const hasAuthCookies = await window.scheduleAPI?.cookiesExists?.();
+        if (!isCurrentView()) return;
         if (!hasAuthCookies) {
           body.innerHTML = `
             <div class="empty-state">
@@ -1527,6 +1536,7 @@ async function render(isoDate, options = {}) {
           customSelectedKeys = [],
           customGradeOverrides = {}
         ) => {
+          if (!isCurrentView()) return;
           gpaViewController?.abort();
           const viewController = new AbortController();
           gpaViewController = viewController;
@@ -1545,6 +1555,7 @@ async function render(isoDate, options = {}) {
                 customGradeOverrides
               )
             : await window.academicAPI?.plan?.(selectedTarget);
+          if (viewSignal.aborted || !isCurrentView()) return;
 
           const suggestionMap = new Map(
             (plan?.data?.suggestions || []).map((s) => [s.key, s])
@@ -1581,7 +1592,7 @@ async function render(isoDate, options = {}) {
 
           const simulation =
             await window.academicAPI?.simulate?.(effectiveOverrides);
-          if (viewSignal.aborted) return;
+          if (viewSignal.aborted || !isCurrentView()) return;
           const projected = simulation?.ok ? simulation.data : null;
 
           const resolved = resolveCourseRecords(data.subjects);
@@ -2019,6 +2030,7 @@ async function render(isoDate, options = {}) {
             .getElementById("gpa-auto-suggest")
             ?.addEventListener("click", async () => {
               const autoPlan = await window.academicAPI?.plan?.(selectedTarget);
+              if (viewSignal.aborted || !isCurrentView()) return;
               const suggestions = autoPlan?.data?.suggestions || [];
               const nextKeys = suggestions.map((s) => s.key);
               const nextGradeOverrides = {};
@@ -2234,16 +2246,20 @@ async function render(isoDate, options = {}) {
         };
 
         const cached = await window.academicAPI?.load?.();
+        if (!isCurrentView()) return;
         if (cached?.subjects?.length) {
           await renderView(cached, "good", {}, [], {});
-          if (isOnline) {
+          if (isOnline && isCurrentView()) {
+            const refreshView = gpaViewController;
             window.academicAPI
               ?.refresh?.({ force: false })
               .then((res) => {
                 if (
                   res?.ok &&
                   res.data?.subjects?.length &&
-                  currentActiveView === "gpa"
+                  isCurrentView() &&
+                  refreshView === gpaViewController &&
+                  !refreshView.signal.aborted
                 ) {
                   renderView(res.data, "good", {}, [], {});
                 }
@@ -2266,6 +2282,7 @@ async function render(isoDate, options = {}) {
         }
 
         const refreshed = await window.academicAPI?.refresh?.();
+        if (!isCurrentView()) return;
         const data = refreshed?.data;
         if (!data?.subjects?.length) {
           body.innerHTML = `
@@ -2329,7 +2346,11 @@ async function render(isoDate, options = {}) {
         });
         try {
           if (isGpaView) {
+            const refreshOpenId = gpaOpenId;
+            const refreshView = gpaViewController;
             const res = await window.academicAPI?.refresh?.({ force: true });
+            if (refreshOpenId !== gpaOpenId || currentActiveView !== "gpa" ||
+                refreshView !== gpaViewController) return;
             if (res?.ok === false) {
               const errMsg = res?.auth
                 ? i18n.t("sessionExpired")

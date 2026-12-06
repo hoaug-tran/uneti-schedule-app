@@ -41,6 +41,12 @@ jobs:
       - name: Build app (electron-builder)
         run: npm run build -- --publish never
 
+      - name: Run packaged UI regression smoke
+        shell: pwsh
+        run: |
+          $env:UNETI_SMOKE_APP_ROOT = Join-Path $PWD "dist/win-unpacked/resources/app.asar"
+          npx electron scripts/ai-ui-smoke.cjs
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

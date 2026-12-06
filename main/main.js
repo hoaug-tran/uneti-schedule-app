@@ -129,6 +129,9 @@ if (isDev && process.env.USE_LOCAL_UPDATE_SERVER === "true") {
 autoUpdater.autoDownload = false;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const appIconPath = app.isPackaged
+  ? path.join(process.resourcesPath, "assets/uneti.ico")
+  : path.join(__dirname, "../app/assets/uneti.ico");
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -155,7 +158,7 @@ async function requireLogin(reason = "Session expired") {
       Notification.isSupported() &&
       (!win || !win.isVisible() || !win.isFocused())
     ) {
-      const iconPath = path.join(__dirname, "../app/assets/uneti.ico");
+      const iconPath = appIconPath;
       const notif = new Notification({
         title: i18n.t("title"),
         body: i18n.t("sessionExpiredNotification"),
@@ -527,7 +530,7 @@ async function completeLogin() {
       onNotificationClick: () => {
         showWindow();
       },
-      iconPath: path.join(__dirname, "../app/assets/uneti.ico"),
+      iconPath: appIconPath,
     });
 
     showWindow();
@@ -841,7 +844,7 @@ autoUpdater.on("update-downloaded", () => {
     const notif = new Notification({
       title: i18n.t("updateAvailable"),
       body: i18n.t("updateReadyNotification"),
-      icon: path.join(__dirname, "../app/assets/uneti.ico"),
+      icon: appIconPath,
     });
     notif.on("click", () => {
       showWindow();
@@ -904,6 +907,7 @@ function createWindow() {
   );
   win = new BrowserWindow({
     ...initialBounds,
+    icon: appIconPath,
     minWidth: initialBounds.width,
     maxWidth: initialBounds.width,
     maxHeight: initialBounds.height,
@@ -992,9 +996,13 @@ function createWindow() {
 
 async function createTray() {
   const appVersion = app.getVersion();
-  const iconPath = path.join(__dirname, "../app/assets/uneti.ico");
+  const iconPath = appIconPath;
   let image = nativeImage.createFromPath(iconPath);
-  if (image.isEmpty()) image = nativeImage.createEmpty();
+  if (image.isEmpty()) {
+    logger.error(`[Tray] Failed to load icon: ${iconPath}`);
+    throw new Error("Application tray icon could not be loaded");
+  }
+  image = image.resize({ width: 32, height: 32 });
 
   tray = new Tray(image);
   tray.setToolTip("UNETI Schedule Widget");
@@ -1178,7 +1186,7 @@ app.whenReady().then(async () => {
       onNotificationClick: () => {
         showWindow();
       },
-      iconPath: path.join(__dirname, "../app/assets/uneti.ico"),
+      iconPath: appIconPath,
     });
 
     try {

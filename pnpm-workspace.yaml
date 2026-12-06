@@ -5,3 +5,18 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - argparse@3.0.3
   - js-yaml@5.5.0
+# Match npm security overrides; Squirrel is not used by the NSIS target.
+overrides:
+  global-agent: ^4.1.3
+  '@electron/asar': 4.3.4
+  tar: ^8.1.3
+  'minimatch@>=7 <11.0.8': ^11.0.10
+  electron-builder-squirrel-windows: 27.0.0-alpha.16
+  'electron-builder-squirrel-windows>app-builder-lib': 26.18.0
+  'electron-builder-squirrel-windows>builder-util': 26.16.0
+  'cross-spawn': ^7.1.2
+  'fast-uri': ^3.1.9
+  'follow-redirects': ^1.16.3
+  'undici@6': ^6.29.1
+  'undici@7': ^7.30.1
+  'qs': ^6.16.1
