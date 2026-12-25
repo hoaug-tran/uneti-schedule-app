@@ -102,6 +102,39 @@ function checkGatewayAuth(req) {
   return 200;
 }
 
+let installedModels = { names: null, checkedAt: 0, pending: null };
+const withTag = (name) => (name.includes(":") ? name : `${name}:latest`);
+
+async function readInstalledModels() {
+  const response = await fetch(new URL("/api/tags", upstream), {
+    signal: AbortSignal.timeout(AI_LIMITS.MODEL_CHECK_TIMEOUT_MS ?? 3000),
+    redirect: "error",
+  });
+  if (!response.ok) throw new Error("Upstream unavailable");
+  const { models } = await readUpstreamJson(response);
+  if (!Array.isArray(models)) throw new Error("Invalid model list");
+  return new Set(
+    models
+      .map((row) => row?.name)
+      .filter((name) => typeof name === "string")
+      .map(withTag)
+  );
+}
+
+// Every caller shares one probe, so metadata polling cannot load Ollama.
+function getInstalledModels() {
+  const ttl = AI_LIMITS.MODEL_CHECK_TTL_MS ?? 10000;
+  if (Date.now() - installedModels.checkedAt < ttl)
+    return Promise.resolve(installedModels.names);
+  installedModels.pending ??= readInstalledModels()
+    .catch(() => null)
+    .then((names) => {
+      installedModels = { names, checkedAt: Date.now(), pending: null };
+      return names;
+    });
+  return installedModels.pending;
+}
+
 const allowedTools = new Set(AI_ALLOWED_TOOLS);
 const ingressVisitors = new Map();
 const metadataVisitors = new Map();
@@ -448,15 +481,12 @@ const server = http.createServer(
     if (req.method === "GET" && route === "/v1/models") {
       if (!checkPerIpRateLimit(req, metadataVisitors, AI_LIMITS.METADATA_REQUESTS_PER_MINUTE ?? 60))
         return json(res, 429, { error: { message: "Rate limited" } });
-      const data = [{ id: model, object: "model", owned_by: "uneti-widget" }];
-      for (const alias of modelAliases)
-        data.push({ id: alias, object: "model", owned_by: "uneti-widget" });
-      if (embedModel)
-        data.push({
-          id: embedModel,
-          object: "model",
-          owned_by: "uneti-widget",
-        });
+      const installed = await getInstalledModels();
+      if (!installed)
+        return json(res, 503, { error: { message: "Model unavailable" } });
+      const data = [model, ...modelAliases, ...(embedModel ? [embedModel] : [])]
+        .filter((id) => installed.has(withTag(id)))
+        .map((id) => ({ id, object: "model", owned_by: "uneti-widget" }));
       return json(res, 200, { object: "list", data });
     }
     if (req.method === "POST" && route === "/v1/embeddings") {

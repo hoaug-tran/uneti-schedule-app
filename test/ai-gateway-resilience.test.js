@@ -172,9 +172,9 @@ test("pipelined requests cannot bypass the per-socket request budget", async t =
   const f = await gatewayFixture(t, { limits: { SOCKET_REQUESTS: 5 } });
   const output = await new Promise((resolve, reject) => {
     let data = "";
-    const socket = net.connect(f.port, "127.0.0.1", () => socket.end("GET /v1/models HTTP/1.1\r\nHost: localhost\r\n\r\n".repeat(40)));
+    const socket = net.connect(f.port, "127.0.0.1", () => socket.write("GET /v1/models HTTP/1.1\r\nHost: localhost\r\n\r\n".repeat(40)));
     const timer = setTimeout(() => { socket.destroy(); reject(Error("Pipeline timeout")); }, 3000);
-    socket.on("data", chunk => data += chunk);
+    socket.on("data", chunk => { data += chunk; if (data.split("HTTP/1.1 ").length > 40) socket.destroy(); });
     socket.on("error", reject);
     socket.on("close", () => { clearTimeout(timer); resolve(data); });
   });
@@ -229,4 +229,16 @@ test("adversarial whitespace in model output cannot block the gateway event loop
     assert.match(await consumed, /Inference request failed/);
     assert.equal(f.child.exitCode, null);
   }
+});
+
+test("model list reflects what Ollama has installed and shares one probe", async t => {
+  const f = await gatewayFixture(t, { env: { UNETI_AI_MODEL_ALIASES: "missing-model" } });
+  const lists = await Promise.all(Array.from({ length: 5 }, () => fetch(f.base + "/v1/models").then(r => r.json())));
+  for (const list of lists) assert.deepEqual(list.data.map(row => row.id), [AI_CONFIG.MODEL]);
+  assert.equal(f.stats.modelChecks, 1);
+});
+
+test("model list fails when Ollama cannot answer", async t => {
+  const f = await gatewayFixture(t, { models: null });
+  assert.equal((await fetch(f.base + "/v1/models")).status, 503);
 });

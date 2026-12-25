@@ -6,11 +6,21 @@ import { AI_LIMITS } from "../app/constants.js";
 import { spawn } from "node:child_process";
 import { readAiStream } from "../main/aiStream.js";
 
+function sendModels(res) {
+  res.writeHead(200, { "Content-Type": "application/json" });
+  res.end(
+    JSON.stringify({
+      models: [{ name: AI_CONFIG.MODEL }, { name: "bge-m3:latest" }],
+    })
+  );
+}
+
 test("gateway isolates inference routes, validates allowlisted tools, and streams only content", async (t) => {
   let requests = 0,
     received,
     cancelled = false;
   const upstream = http.createServer(async (req, res) => {
+    if (req.url === "/api/tags") return sendModels(res);
     requests++;
     let body = "";
     for await (const chunk of req) body += chunk;
@@ -250,7 +260,8 @@ test("gateway isolates inference routes, validates allowlisted tools, and stream
 });
 
 test("gateway enforces optional bearer token and client header when configured", async (t) => {
-  const upstream = http.createServer((_, res) => {
+  const upstream = http.createServer((req, res) => {
+    if (req.url === "/api/tags") return sendModels(res);
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ message: { content: "OK" }, done: true }));
   });

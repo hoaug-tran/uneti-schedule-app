@@ -6,11 +6,16 @@ import { spawn } from "node:child_process";
 import { AI_LIMITS, AI_ALLOWED_TOOLS } from "../../app/constants.js";
 import { AI_CONFIG } from "../../app/config.js";
 
-export async function gatewayFixture(t, { handle, limits = {}, env = {} } = {}) {
+export async function gatewayFixture(t, { handle, limits = {}, env = {}, models = [AI_CONFIG.MODEL] } = {}) {
   let active = 0;
   const openResponses = new Set();
-  const stats = { calls: 0, maxActive: 0, received: [], cancelled: 0, overlaps: [] };
+  const stats = { calls: 0, modelChecks: 0, maxActive: 0, received: [], cancelled: 0, overlaps: [] };
   const upstream = http.createServer(async (req, res) => {
+    if (req.url === "/api/tags") {
+      stats.modelChecks++;
+      res.writeHead(models ? 200 : 503, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ models: (models || []).map(name => ({ name })) }));
+    }
     let raw = "";
     for await (const chunk of req) raw += chunk;
     const body = JSON.parse(raw);
