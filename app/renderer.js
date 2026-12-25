@@ -39,6 +39,9 @@ let justLoggedIn = false;
 let activeOpenGpaView = null;
 let currentActiveView = "schedule";
 let gpaOpenId = 0;
+let gpaViewState = null;
+let applyGpaData = null;
+let gpaRefreshing = false;
 
 const $ = (s, r = document) => r.querySelector(s);
 
@@ -86,7 +89,7 @@ const toastManager = {
       toast.innerHTML = html;
       if (clickable) {
         toast.style.cursor = "pointer";
-        toast.onclick = onClick || null;
+        toast.onclick = onClick || (() => this.hide(toastId));
       } else if (duration > 0) {
         toast.style.cursor = "pointer";
         toast.onclick = () => this.hide(toastId);
@@ -101,7 +104,7 @@ const toastManager = {
       toast.innerHTML = html;
       if (clickable) {
         toast.style.cursor = "pointer";
-        toast.onclick = onClick || null;
+        toast.onclick = onClick || (() => this.hide(toastId));
       } else if (duration > 0) {
         toast.style.cursor = "pointer";
         toast.onclick = () => this.hide(toastId);
@@ -174,11 +177,6 @@ if (typeof window !== "undefined" && window.statusAPI) {
       type: "warning",
     });
   });
-}
-
-function setStatus(msg) {
-  const el = $("#status");
-  if (el) el.innerHTML = msg ?? "";
 }
 
 function byDay(data) {
@@ -438,9 +436,6 @@ function registerIpcListeners() {
       });
     }, 2000);
   }
-  if (window.statusAPI?.onStatus) {
-    window.statusAPI.onStatus((msg) => setStatus(msg));
-  }
   if (window.scheduleAPI?.onReload) {
     window.scheduleAPI.onReload(async () => {
       window.loggerAPI?.debug("scheduleAPI.onReload triggered");
@@ -494,18 +489,6 @@ function registerIpcListeners() {
       showUpdateToast("available", { newVersion: versionMatch[1] });
     }
   });
-
-  if (window.updateAPI?.onChecking) {
-    window.updateAPI.onChecking(() => {
-      showUpdateToast("checking");
-    });
-  }
-
-  if (window.updateAPI?.onNotAvailable) {
-    window.updateAPI.onNotAvailable(() => {
-      showUpdateToast("not-available");
-    });
-  }
 
   window.updateAPI?.onProgress?.((p) => {
     updateState.progress = p?.percent ?? 0;
@@ -1124,6 +1107,8 @@ const calcSemGpa = (items, semSummary) => {
 async function render(isoDate, options = {}) {
   const renderId = ++gpaOpenId;
   gpaViewController?.abort();
+  gpaViewState = null;
+  applyGpaData = null;
   currentActiveView = "schedule";
   const el = $("#content");
   window.loggerAPI?.debug(`[render] START, isoDate: ${isoDate}`);
@@ -1187,10 +1172,7 @@ async function render(isoDate, options = {}) {
     let bodyHtml = "";
 
     if (!payload || !Array.isArray(payload.data) || payload.data.length === 0) {
-      if (state === "loading") {
-        metaHtml = i18n.t("noData");
-        bodyHtml = createSkeletonHTML();
-      } else if (state === "ok") {
+      if (state === "ok") {
         metaHtml = i18n.t("noData");
         bodyHtml = `
           <div class="empty-state">
@@ -1226,7 +1208,7 @@ async function render(isoDate, options = {}) {
       metaHtml = `${i18n.t("updated")}: ${new Date(updatedAt).toLocaleString(locale)}<br/>`;
       if (payload.stale)
         metaHtml += `<span class="cache-stale" role="status">${i18n.t("cachedDataWarning")}</span><br/>`;
-      metaHtml += `<span class="week-range" style="font-weight:bold;color:white">${i18n.t("week")}: ${firstDay.toLocaleDateString(locale)} <i data-lucide="arrow-right" class="icon-inline"></i> ${lastDay.toLocaleDateString(locale)}</span>`;
+      metaHtml += `<span class="week-range">${i18n.t("week")}: ${firstDay.toLocaleDateString(locale)} <i data-lucide="arrow-right" class="icon-inline"></i> ${lastDay.toLocaleDateString(locale)}</span>`;
 
       bodyHtml = `
     <div class="calendar" id="cal">
@@ -1298,7 +1280,7 @@ async function render(isoDate, options = {}) {
           </button>
         </div>
         <div class="right-group">
-          <button id="btn-theme" class="theme-btn" title="Toggle theme">
+          <button id="btn-theme" class="theme-btn" title="${i18n.t("toggleTheme")}" aria-label="${i18n.t("toggleTheme")}">
             <i data-lucide="sun" class="icon"></i>
           </button>
           <button id="btn-hide">${i18n.t("minimize")}</button>
@@ -1369,7 +1351,14 @@ async function render(isoDate, options = {}) {
           type: "info",
         });
         try {
-          await window.widgetAPI.refresh();
+          const refreshed = await window.widgetAPI.refresh();
+          if (!refreshed?.ok) {
+            createToast(
+              refreshed?.auth ? i18n.t("sessionExpired") : i18n.t("fetchError"),
+              { id: "action-toast", duration: 3500, type: "error" }
+            );
+            return;
+          }
           createToast(i18n.t("fetchSuccess"), {
             id: "action-toast",
             duration: 3000,
@@ -1529,14 +1518,24 @@ async function render(isoDate, options = {}) {
           </div>
         `;
 
+        let viewData = null;
         const renderView = async (
           data,
           selectedTarget = "good",
           overrides = {},
           customSelectedKeys = [],
-          customGradeOverrides = {}
+          customGradeOverrides = {},
+          detailKey = null
         ) => {
           if (!isCurrentView()) return;
+          viewData = data;
+          gpaViewState = {
+            selectedTarget,
+            overrides,
+            customSelectedKeys,
+            customGradeOverrides,
+            detailKey,
+          };
           gpaViewController?.abort();
           const viewController = new AbortController();
           gpaViewController = viewController;
@@ -1974,48 +1973,54 @@ async function render(isoDate, options = {}) {
             });
           }
 
+          const showCourseDetail = (key, scrollTop = 0) => {
+            const record = resolved.byKey.get(key);
+            if (!record) return;
+            gpaViewController?.abort();
+            const detailController = new AbortController();
+            gpaViewController = detailController;
+            gpaViewState = { ...gpaViewState, detailKey: key };
+            body.innerHTML = `<div class="gpa-panel">${buildCourseDetailHtml(record)}</div>`;
+            if (window.lucide) window.lucide.createIcons();
+            bindCourseCalculator(body);
+            const backToGpa = async () => {
+              await renderView(
+                viewData,
+                selectedTarget,
+                overrides,
+                customSelectedKeys,
+                customGradeOverrides
+              );
+              const restored = body.querySelector(".gpa-panel");
+              if (restored) restored.scrollTop = scrollTop;
+            };
+            document
+              .getElementById("gpa-detail-back")
+              ?.addEventListener("click", backToGpa);
+            document.addEventListener(
+              "keydown",
+              (e) => {
+                if (e.key !== "Escape") return;
+                const aiPanel = document.getElementById("ai-chat");
+                if (aiPanel && !aiPanel.hidden) return;
+                e.preventDefault();
+                backToGpa();
+              },
+              { signal: detailController.signal }
+            );
+          };
+
+          if (detailKey && resolved.byKey.has(detailKey)) {
+            showCourseDetail(detailKey, savedScrollTop);
+            return;
+          }
+          gpaViewState.detailKey = null;
+
           body.querySelectorAll(".gpa-course-link").forEach((btn) => {
             btn.addEventListener("click", () => {
-              const key = btn.dataset.courseKey;
-              const record = resolved.byKey.get(key);
-              if (!record) return;
-              const panelNow = body.querySelector(".gpa-panel");
-              const detailScrollTop = panelNow ? panelNow.scrollTop : 0;
-              gpaViewController?.abort();
-              const detailController = new AbortController();
-              gpaViewController = detailController;
-              body.innerHTML = `<div class="gpa-panel">${buildCourseDetailHtml(record)}</div>`;
-              const detailPanel = body.querySelector(".gpa-panel");
-              if (detailPanel) detailPanel.scrollTop = 0;
-              if (window.lucide) window.lucide.createIcons();
-              bindCourseCalculator(body);
-              const backToGpa = async () => {
-                await renderView(
-                  data,
-                  selectedTarget,
-                  overrides,
-                  customSelectedKeys,
-                  customGradeOverrides
-                );
-                const restored = body.querySelector(".gpa-panel");
-                if (restored && detailScrollTop > 0) {
-                  restored.scrollTop = detailScrollTop;
-                }
-              };
-              document
-                .getElementById("gpa-detail-back")
-                ?.addEventListener("click", backToGpa);
-              document.addEventListener(
-                "keydown",
-                (e) => {
-                  if (e.key === "Escape") {
-                    const aiPanel = document.getElementById("ai-chat");
-                    if (aiPanel && !aiPanel.hidden) return;
-                    e.preventDefault();
-                    backToGpa();
-                  }
-                },
-                { signal: detailController.signal }
+              showCourseDetail(
+                btn.dataset.courseKey,
+                body.querySelector(".gpa-panel")?.scrollTop ?? 0
               );
             });
           });
@@ -2023,7 +2028,7 @@ async function render(isoDate, options = {}) {
           document
             .getElementById("gpa-reset")
             ?.addEventListener("click", () => {
-              renderView(data, selectedTarget, {}, [], {});
+              renderView(viewData, selectedTarget, {}, [], {});
             });
 
           document
@@ -2042,7 +2047,7 @@ async function render(isoDate, options = {}) {
                   GRADE_BASELINE_SCORES[targetGrade] || 8.5;
               }
               renderView(
-                data,
+                viewData,
                 selectedTarget,
                 nextOverrides,
                 nextKeys,
@@ -2101,7 +2106,7 @@ async function render(isoDate, options = {}) {
               }
 
               renderView(
-                data,
+                viewData,
                 selectedTarget,
                 nextOverrides,
                 nextKeys,
@@ -2140,7 +2145,7 @@ async function render(isoDate, options = {}) {
                 const val = li.dataset.val;
                 if (val && val !== selectedTarget) {
                   renderView(
-                    data,
+                    viewData,
                     val,
                     overrides,
                     customSelectedKeys,
@@ -2235,7 +2240,7 @@ async function render(isoDate, options = {}) {
               }
 
               renderView(
-                data,
+                viewData,
                 selectedTarget,
                 nextOverrides,
                 nextKeys,
@@ -2245,24 +2250,37 @@ async function render(isoDate, options = {}) {
           });
         };
 
+        const showData = (data) => {
+          const saved = gpaViewState;
+          return renderView(
+            data,
+            saved?.selectedTarget,
+            saved?.overrides,
+            saved?.customSelectedKeys,
+            saved?.customGradeOverrides,
+            saved?.detailKey
+          );
+        };
+        applyGpaData = async (data) => {
+          if (isCurrentView()) await showData(data);
+        };
+
         const cached = await window.academicAPI?.load?.();
         if (!isCurrentView()) return;
         if (cached?.subjects?.length) {
-          await renderView(cached, "good", {}, [], {});
+          await showData(cached);
           if (isOnline && isCurrentView()) {
-            const refreshView = gpaViewController;
             window.academicAPI
               ?.refresh?.({ force: false })
               .then((res) => {
-                if (
-                  res?.ok &&
-                  res.data?.subjects?.length &&
-                  isCurrentView() &&
-                  refreshView === gpaViewController &&
-                  !refreshView.signal.aborted
-                ) {
-                  renderView(res.data, "good", {}, [], {});
-                }
+                if (!res?.ok || !res.data?.subjects?.length || !isCurrentView())
+                  return;
+                if (gpaRefreshing || res.data.updated_at === viewData?.updated_at)
+                  return;
+                viewData = res.data;
+                const isEditing = body.contains(document.activeElement) &&
+                  document.activeElement.matches("input");
+                if (!gpaViewState?.detailKey && !isEditing) showData(viewData);
               })
               .catch(() => {});
           }
@@ -2296,7 +2314,7 @@ async function render(isoDate, options = {}) {
           return;
         }
 
-        await renderView(data, "good", {}, [], {});
+        await showData(data);
       };
 
       btnGpa.onclick = async () => {
@@ -2346,25 +2364,17 @@ async function render(isoDate, options = {}) {
         });
         try {
           if (isGpaView) {
-            const refreshOpenId = gpaOpenId;
-            const refreshView = gpaViewController;
+            gpaRefreshing = true;
+            const openId = gpaOpenId;
             const res = await window.academicAPI?.refresh?.({ force: true });
-            if (refreshOpenId !== gpaOpenId || currentActiveView !== "gpa" ||
-                refreshView !== gpaViewController) return;
-            if (res?.ok === false) {
-              const errMsg = res?.auth
-                ? i18n.t("sessionExpired")
-                : i18n.t("gpaRefreshError");
-              createToast(errMsg, {
-                id: "action-toast",
-                duration: 3500,
-                type: "error",
-              });
+            if (!res?.ok) {
+              createToast(
+                res?.auth ? i18n.t("sessionExpired") : i18n.t("gpaRefreshError"),
+                { id: "action-toast", duration: 3500, type: "error" }
+              );
               return;
             }
-            if (openGpaView) {
-              await openGpaView();
-            }
+            if (openId === gpaOpenId) await applyGpaData?.(res.data);
             createToast(i18n.t("gpaRefreshSuccess"), {
               id: "action-toast",
               duration: 3000,
@@ -2393,6 +2403,7 @@ async function render(isoDate, options = {}) {
             { id: "action-toast", duration: 3500, type: "error" }
           );
         } finally {
+          gpaRefreshing = false;
           btnRefresh.disabled = false;
         }
       };
@@ -2446,9 +2457,6 @@ async function render(isoDate, options = {}) {
     }
 
     if (window.lucide) window.lucide.createIcons();
-
-    const statusEl = document.getElementById("status");
-    if (statusEl) statusEl.style.display = "none";
   } catch (e) {
     window.loggerAPI?.error(`[render] Exception: ${e?.message ?? e}`);
     el.innerHTML = `<div class="empty">${i18n.t("renderError")} ${escapeHtml(e?.message ?? e)}</div>`;

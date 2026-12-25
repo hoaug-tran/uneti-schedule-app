@@ -174,6 +174,7 @@ app
     let lastHealthDraft;
     let activeThreadId = null;
     let deferAcademicRefresh = false;
+    let academicError = null;
     let finishAcademicRefresh;
     let academicLoadGate = null;
     let planGate = null;
@@ -281,7 +282,7 @@ app
       "academic:load-file": () => academicLoadGate || data,
       "academic:refresh": () => deferAcademicRefresh
         ? new Promise((resolve) => { finishAcademicRefresh = () => resolve({ ok: true, data }); })
-        : ({ ok: true, data }),
+        : academicError || ({ ok: true, data }),
       "gpa:plan": (_, target) => planGate || ({
         ok: true,
         data: planGpa(data.subjects, target),
@@ -370,6 +371,11 @@ app
     );
     await js(
       `new Promise(resolve => { const id = setInterval(() => { if (document.querySelector('.ai-connection')?.dataset.state === 'ready') { clearInterval(id); resolve(); } }, 20); })`
+    );
+    assert.equal(
+      await js(`document.querySelector('.ai-connection-status').textContent`),
+      "Sẵn sàng",
+      "Connection state must be readable without hovering"
     );
     const connRect = await js(
       `(() => { const r = document.querySelector('.ai-connection').getBoundingClientRect(); return { h: r.height }; })()`
@@ -800,6 +806,44 @@ app
       if (reopen) await js(`document.getElementById('btn-gpa').click()`);
       await js(`new Promise(resolve => setTimeout(resolve, 40))`);
     }
+    const waitFor = (expression, message) =>
+      js(`new Promise((resolve, reject) => {
+        const started = Date.now();
+        const id = setInterval(() => {
+          if (${expression}) { clearInterval(id); resolve(); }
+          else if (Date.now() - started > 3000) { clearInterval(id); reject(new Error(${JSON.stringify(message)})); }
+        }, 20);
+      })`);
+    const refreshGpa = async (type) => {
+      await js(`document.getElementById('btn-refresh').click()`);
+      await waitFor(
+        `document.querySelector('.toast.toast-${type}') && !document.getElementById('btn-refresh').disabled`,
+        `GPA refresh must settle with a ${type} toast`
+      );
+    };
+    await js(`document.getElementById('btn-gpa').click()`);
+    await waitFor(`document.querySelector('.gpa-course-link')`, "GPA view must open");
+    await js(`document.getElementById('gpa-target-btn').click(); document.querySelector('#gpa-target-list [data-val="excellent"]').click()`);
+    await waitFor(`document.getElementById('gpa-auto-suggest')`, "GPA target must be selected");
+    await refreshGpa("success");
+    assert.equal(
+      await js(`Boolean(document.getElementById('gpa-auto-suggest'))`),
+      true,
+      "GPA refresh must keep the selected target"
+    );
+    academicError = { ok: false, error: "offline" };
+    await refreshGpa("error");
+    academicError = null;
+    await js(`document.querySelector('.gpa-course-link').click()`);
+    await refreshGpa("success");
+    assert.equal(
+      await js(`Boolean(document.querySelector('.gpa-detail-view'))`),
+      true,
+      "GPA refresh must keep course details open"
+    );
+    await js(`document.getElementById('btn-gpa').click()`);
+    await waitFor(`!document.querySelector('.gpa-panel')`, "Schedule must return");
+
     let finishLoad;
     academicLoadGate = new Promise(resolve => { finishLoad = resolve; });
     await js(`document.getElementById('btn-gpa').click()`);
