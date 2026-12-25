@@ -8,7 +8,10 @@ function mocks(call, save = async () => {}) {
   return {
     "./sessionState.js": session,
     "./supportApi.js": { callSupportApi: call },
-    "./userStore.js": { getStudentId: async () => "STUDENT-A" },
+    "./userStore.js": {
+      getStudentId: async () => "STUDENT-A",
+      loadUser: async () => ({ MaSinhVien: "STUDENT-A", Khoa: "CNTT" }),
+    },
     "./academicDb.js": {
       loadAcademicResults: async () => null,
       saveAcademicResults: save,
@@ -47,8 +50,9 @@ test("academic preserves mapped course/grade rules, owner and deduplicated activ
   ]);
   assert.equal(first, second);
   assert.equal(writes, 1);
-  assert.equal(calls, 5);
+  assert.equal(calls, 4);
   assert.equal(first.subjects[0].letter, "A");
+  assert.equal(first.profile.faculty, "CNTT");
 });
 
 test("academic profile strips all PII and curriculum deduplicates retakes, extra specializations, and replacement courses", async () => {
@@ -58,25 +62,21 @@ test("academic profile strips all PII and curriculum deduplicates retakes, extra
   );
 
   const safeProfile = mod.extractSafeStudentProfile({
-    body: [
-      {
-        MaSinhVien: "23100000001",
-        HoDem: "Nguyen Van",
-        Ten: "A",
-        SoCMND: "001205000001",
-        SoDienThoai: "0912345678",
-        Email_TruongCap: "a@uneti.edu.vn",
-        SoTaiKhoan: "123456789",
-        KhoaHoc: "2023",
-        Khoa: "Công nghệ thông tin",
-        ChuyenNganh: "Mạng máy tính và truyền thông dữ liệu",
-        HT_DM_SinhVien_ChuyenNganh: "Quản trị mạng",
-        BacDaoTao: "Đại học",
-        LoaiHinhDaoTao: "Chính quy",
-        CoSo: "Hà Nội",
-        TrangThaiHocTap: "Đang học",
-      },
-    ],
+    MaSinhVien: "23100000001",
+    HoDem: "Nguyen Van",
+    Ten: "A",
+    SoCMND: "001205000001",
+    SoDienThoai: "0912345678",
+    Email_TruongCap: "a@uneti.edu.vn",
+    SoTaiKhoan: "123456789",
+    KhoaHoc: "2023",
+    Khoa: "Công nghệ thông tin",
+    ChuyenNganh: "Mạng máy tính và truyền thông dữ liệu",
+    HT_DM_SinhVien_ChuyenNganh: "Quản trị mạng",
+    BacDaoTao: "Đại học",
+    LoaiHinhDaoTao: "Chính quy",
+    CoSo: "Hà Nội",
+    TrangThaiHocTap: "Đang học",
   });
   assert.deepEqual(safeProfile, {
     cohort: "2023",

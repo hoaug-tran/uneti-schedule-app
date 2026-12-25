@@ -35,8 +35,6 @@ export const CONFIG = {
     "https://apiv3.uneti.edu.vn/api/SP_TC_SV_KetQuaHocTap_TiepNhan/ChuongTrinhKhung_MonTuongDuong_Load_ByMaSinhVien",
   UNETI_MAJOR_CURRICULUM_ENDPOINT:
     "https://apiv3.uneti.edu.vn/api/SP_MC_DT_ChuyenNganh/ChuongTrinhKhung_Load_ByKhoaNganh",
-  UNETI_STUDENT_PROFILE_ENDPOINT:
-    "https://apiv3.uneti.edu.vn/api/SP_MC_MaSinhVien/Load_Web_App_Para",
   COOKIE_KEYTAR_SERVICE: "uneti-schedule-app",
   COOKIE_KEYTAR_ACCOUNT: "cookies",
 };

@@ -1,6 +1,6 @@
 import { callSupportApi } from "./supportApi.js";
 import { saveAcademicResults, loadAcademicResults } from "./academicDb.js";
-import { getStudentId } from "./userStore.js";
+import { getStudentId, loadUser } from "./userStore.js";
 import {
   createAuthError,
   captureSession,
@@ -20,13 +20,7 @@ function cleanStr(val) {
   return s || null;
 }
 
-export function extractSafeStudentProfile(profileJson) {
-  const body = Array.isArray(profileJson?.body)
-    ? profileJson.body
-    : Array.isArray(profileJson)
-      ? profileJson
-      : [];
-  const row = body[0];
+export function extractSafeStudentProfile(row) {
   if (!row || typeof row !== "object") return null;
   const profile = {
     cohort: cleanStr(row.KhoaHoc),
@@ -286,9 +280,8 @@ export async function getAcademicResults(options = {}) {
       const curriculumEquivEndpoint =
         CONFIG.UNETI_CURRICULUM_EQUIV_ENDPOINT || CONFIG.UNETI_CURRICULUM_ENDPOINT;
       const curriculumUrl = `${curriculumEquivEndpoint}?${API_FIELDS.CURRICULUM_STUDENT_ID}=${encodeURIComponent(studentId)}`;
-      const profileEndpoint = CONFIG.UNETI_STUDENT_PROFILE_ENDPOINT;
 
-      const [gradesJson, gpaJson, schedJson, curriculumJson, profileJson] =
+      const [gradesJson, gpaJson, schedJson, curriculumJson, user] =
         await Promise.all([
           callSupportApi({
             signal: snapshot.signal,
@@ -334,22 +327,11 @@ export async function getAcademicResults(options = {}) {
             }
             return null;
           }),
-          profileEndpoint
-            ? callSupportApi({
-                signal: snapshot.signal,
-                endpoint: profileEndpoint,
-                method: "POST",
-                body: { MaSinhVien: studentId },
-                label: "academic-profile",
-              }).catch((error) => {
-                if (isAuthError(error) || snapshot.signal.aborted) throw error;
-                return null;
-              })
-            : Promise.resolve(null),
+          loadUser(),
         ]);
 
       assertSession(snapshot);
-      const profile = extractSafeStudentProfile(profileJson);
+      const profile = extractSafeStudentProfile(user);
       const gradesBody = gradesJson?.body || [];
       const gpaBody = gpaJson?.body || [];
       const schedBody = schedJson?.body || [];
