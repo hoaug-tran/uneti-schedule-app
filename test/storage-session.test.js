@@ -94,6 +94,15 @@ test("cache isolates owners, enforces TTL and rejects legacy/unowned data", asyn
       { replace: true }
     );
     assert.equal(await db.loadScheduleAsync("2026-10-12"), null);
+    await db.saveAllSchedules(
+      {
+        "2026-10-12": { ...entry, updated_at: Date.now() },
+        "2026-10-26": { ...entry, updated_at: Date.now() },
+      },
+      { replace: true }
+    );
+    assert.deepEqual((await db.loadScheduleAsync("2026-10-19")).data, []);
+    assert.equal(await db.loadScheduleAsync("2026-11-02"), null);
     await db.deleteAllSchedules();
     assert.equal(await readJson(path.join(temp, "schedules.json")), null);
   } finally {

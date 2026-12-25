@@ -1174,7 +1174,10 @@ async function render(isoDate, options = {}) {
     let metaHtml = "";
     let bodyHtml = "";
 
-    if (!payload || !Array.isArray(payload.data) || payload.data.length === 0) {
+    if (
+      !Array.isArray(payload?.data) ||
+      (!payload.data.length && !payload.weekStart)
+    ) {
       if (state === "ok") {
         metaHtml = i18n.t("noData");
         bodyHtml = `
