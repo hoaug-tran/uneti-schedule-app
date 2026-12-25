@@ -3,6 +3,20 @@
 Các thay đổi được ghi theo phiên bản. Mô tả trên GitHub Release chỉ sử dụng nội
 dung của phiên bản tương ứng trong file này.
 
+## [Unreleased]
+
+### Đã sửa
+
+- Nút làm mới ở màn hình GPA không còn kẹt thông báo đang tải; mục tiêu, điểm dự kiến và chi tiết học phần đang mở được giữ lại sau khi làm mới.
+- Trạng thái kết nối AI hiển thị bằng chữ, phân biệt mất kết nối với lỗi khi trả lời và không còn kẹt ở bước kiểm tra.
+- Nhãn lịch học trực tuyến có màu riêng; thông báo nhắc lịch theo ngôn ngữ đang chọn.
+
+### Trợ lý học tập AI
+
+- Sửa trích dẫn về bảo lưu, vắng thi và mức tín chỉ đăng ký theo Quyết định 832; bổ sung chuyên cần, cấm thi, kỳ thi phụ, khóa luận, chuyển ngành, học hai chương trình và xử lý vi phạm.
+- Câu hỏi về quy chế luôn được tra nguồn trước khi trả lời.
+- Gateway chỉ báo sẵn sàng khi model đã có trong Ollama.
+
 ## [1.9.5] - 2026-12-05
 
 Phiên bản này mang đến Widget trợ lý học tập AI, màn hình chi tiết học phần và các công cụ theo dõi, mô phỏng GPA.

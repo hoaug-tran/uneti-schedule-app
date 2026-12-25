@@ -17,10 +17,12 @@ Tài liệu này mô tả cách Trợ lý học tập xử lý một câu hỏi,
 flowchart TD
     Q[Câu hỏi người dùng] --> G[Kiểm tra đầu vào và quyền chia sẻ]
     G -->|shareData tắt| R[Chỉ tra quy chế cục bộ]
-    G -->|hợp lệ| S[Phân loại phạm vi]
-    S -->|ngoài học vụ| B[Chặn, không đọc dữ liệu]
-    S -->|chào hỏi| H[Trả lời ngắn]
-    S -->|học vụ| P[Lập kế hoạch công cụ]
+    G -->|hợp lệ| P[Phân loại và chọn công cụ]
+    P -->|ngoài học vụ| B[Chặn, không đọc dữ liệu]
+    P -->|chào hỏi| H[Trả lời ngắn]
+    P -->|chưa rõ ý| L[Hỏi lại]
+    P -->|hỏi quy chế nhưng không chọn công cụ| K[Tự tra quy chế]
+    K --> Y
     P --> T[Chạy công cụ chỉ đọc]
     T --> Y[Tổng hợp câu trả lời]
     Y --> V{Kiểm tra số liệu}
@@ -31,20 +33,20 @@ flowchart TD
 ```
 
 1. **Kiểm tra đầu vào:** `validateAiQuestion` chặn câu rỗng, quá dài, có mật khẩu hoặc API key. Khi công tắc chia sẻ tắt, AI không đọc dữ liệu cá nhân.
-2. **Phân loại phạm vi:** model trả về JSON `study`, `greeting` hoặc `out_of_scope`. Yêu cầu ngoài học vụ (viết code, giải bài tập, thời tiết, ép bỏ quy tắc) bị chặn trước khi chạm vào dữ liệu.
-3. **Lập kế hoạch và gọi công cụ:** model chọn công cụ cần dùng, tối đa 3 bước. Ưu tiên `tool_calls` gốc của OpenAI/Ollama, nếu endpoint không hỗ trợ thì chuyển sang JSON có cấu trúc.
+2. **Phân loại và chọn công cụ:** một lượt gọi model trả về JSON gồm hành động và danh sách công cụ. Yêu cầu ngoài học vụ (viết code, giải bài tập, thời tiết, ép bỏ quy tắc) bị chặn trước khi chạm vào dữ liệu.
+3. **Chạy công cụ:** nếu model không trả kế hoạch, agent chuyển sang `tool_calls` gốc, tối đa 3 bước. Câu hỏi khớp rõ với quy chế luôn được tra `search_regulations`, kể cả khi model không chọn công cụ nào.
 4. **Tổng hợp và kiểm tra:** câu trả lời được đối chiếu với kết quả công cụ. Số nào không có trong dữ liệu sẽ bị chặn, lệch thì tự sửa một lần, vẫn lệch thì dùng kết quả công cụ.
 
 ## 2. Thành phần chính
 
 | Thành phần | File | Việc làm |
 | --- | --- | --- |
-| Agent | `main/aiAgent.js` | Phân loại phạm vi, lập kế hoạch, vòng lặp công cụ, tự sửa |
+| Agent | `main/aiAgent.js` | Phân loại, chọn công cụ, vòng lặp công cụ, tự sửa |
 | Điều phối | `main/aiAssistant.js` | Kiểm tra câu hỏi, làm sạch đầu ra, gọi agent |
 | Công cụ | `main/aiTools.js` | 10 công cụ chỉ đọc, loại bỏ thông tin định danh |
 | Kết nối model | `main/aiClient.js` | OpenAI-compatible và Ollama, `ping`, `health`, `chatTurn`, `embed` |
 | Gateway | `scripts/ai-gateway.js` | Lọc tool, chặn role `system` từ client, giới hạn hàng đợi và tốc độ |
-| Kiến thức quy chế | `main/aiKnowledge.js`, `app/knowledge/uneti.js` | Tra cứu quy chế QĐ 832 kèm nguồn và số trang |
+| Kiến thức quy chế | `main/aiKnowledge.js`, `app/knowledge/uneti.js` | Tra cứu quy chế QĐ 832, tài liệu Phòng Đào tạo và chương trình 2026 kèm nguồn, số trang |
 | Kiểm tra số liệu | `main/aiVerifier.js` | Đối chiếu số trong câu trả lời với dữ liệu gốc |
 | Lịch sử chat | `main/aiChatStore.js`, `main/aiMemory.js` | Lưu theo tài khoản, mã hóa, cô lập phiên |
 | Giao diện | `app/aiChat.js` | Khung chat, lịch sử, cài đặt, hiển thị Markdown bằng DOM thuần |
@@ -101,6 +103,8 @@ Gateway chỉ chuyển tiếp tới các đường dẫn Ollama cố định tr�
 Gateway giới hạn 64 kết nối, request 64 KiB và response 1 MiB tính cả phần đóng gói JSON/SSE. Mỗi lần chỉ có một inference, tối đa hai request chờ; mỗi IP được giữ tối đa hai vị trí đang xử lý hoặc chờ. Request chờ quá 15 giây bị hủy, toàn bộ lượt xử lý có giới hạn 60 giây. Ngắt kết nối sẽ gửi tín hiệu hủy upstream; client đọc chậm khiến luồng gửi tạm dừng, quá 5 giây không thoát nghẽn sẽ hủy lượt xử lý. Việc hủy qua HTTP là bất đồng bộ: gateway nhả lượt không chứng minh model đã dừng ngay tại thời điểm đó. Ollama cần giới hạn song song và hàng đợi riêng, nhất là khi dùng chung với ứng dụng khác.
 
 Mỗi IP có hạn mức 12 inference/phút, 60 inference/giờ, 60 lượt đọc danh sách model/phút và 240 request tổng/phút. Toàn dịch vụ giới hạn 120 inference/giờ. Request bị từ chối do hàng đợi đầy không trừ quota giờ; request hủy trước khi gọi model được hoàn lại quota giờ. Bộ theo dõi IP có giới hạn 4.096 mục và tự hết hạn. Các giới hạn được khai báo trong `AI_LIMITS`.
+
+`/v1/models` chỉ liệt kê model đã cài trong Ollama, trả 503 khi Ollama không phản hồi. Kết quả được dùng chung 10 giây nên việc hỏi trạng thái không tạo thêm tải.
 
 Gateway kiểm tra phản hồi upstream trước khi trả kết quả: JSON hợp lệ, inference đã hoàn tất, tên tool thuộc danh sách client đã yêu cầu, vector embedding đúng số lượng và chỉ chứa số hữu hạn. Không theo redirect của upstream. Timeout HTTP được kiểm tra mỗi giây để thu hồi kết nối gửi dở. Các giới hạn này không thay thế firewall hoặc sandbox của dịch vụ.
 
