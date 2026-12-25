@@ -716,8 +716,18 @@ export function deduplicateGpaSubjects(subjects = [], overrides = {}) {
   return [...selected.values()];
 }
 
+const isPassed = (subject) => subject.point >= 1;
+
+// The portal leaves failed courses out of the cumulative GPA until they are passed.
+export function calculateCumulativeGpa(subjects = []) {
+  return summarize(deduplicateGpaSubjects(subjects).filter(isPassed));
+}
+
 export function calculateGpa(subjects = []) {
-  const selected = deduplicateGpaSubjects(subjects);
+  return summarize(deduplicateGpaSubjects(subjects));
+}
+
+function summarize(selected) {
   const credits = selected.reduce(
     (total, subject) => total + subject.credit,
     0
@@ -755,15 +765,13 @@ export function simulateGpa(subjects = [], overrides = {}) {
         }
       : subject;
   });
-  const credits = simulated.reduce(
-    (total, subject) => total + subject.credit,
-    0
-  );
-  const weighted4 = simulated.reduce(
+  const counted = simulated.filter(isPassed);
+  const credits = counted.reduce((total, subject) => total + subject.credit, 0);
+  const weighted4 = counted.reduce(
     (total, subject) => total + subject.credit * subject.point,
     0
   );
-  const scoreSubjects = simulated.filter(
+  const scoreSubjects = counted.filter(
     (subject) => numberOf(subject.finalScore) !== null
   );
   const scoreCredits = scoreSubjects.reduce(
@@ -818,23 +826,41 @@ function candidatesOf(subject) {
   }));
 }
 
+function projectedWith(base, choices) {
+  const improved = new Map(
+    choices.map(({ subject, point }) => [subject.courseKey, point])
+  );
+  return summarize(
+    base.subjects
+      .map((subject) => ({
+        ...subject,
+        point: improved.get(subject.courseKey) ?? subject.point,
+      }))
+      .filter(isPassed)
+  ).gpa;
+}
+
 export function planGpa(subjects = [], targetKey) {
   const target = targetOf(targetKey);
-  const base = calculateGpa(subjects);
+  const official = calculateCumulativeGpa(subjects);
+  const base =
+    official.credits && official.gpa >= target
+      ? official
+      : calculateGpa(subjects);
   const requiredGain = Math.ceil(
     Math.max(0, target * base.credits - base.gpa * base.credits) * 2 - 1e-9
   );
   if (!requiredGain) {
     return {
       target,
-      credits: base.credits,
-      gpa: base.gpa,
+      credits: official.credits,
+      gpa: official.gpa,
       achieved: true,
       possible: true,
       customMode: false,
       suggestions: [],
       equivalentGroups: [],
-      projectedGpa: base.gpa,
+      projectedGpa: official.gpa,
     };
   }
 
@@ -857,14 +883,14 @@ export function planGpa(subjects = [], targetKey) {
   if (!viable.length) {
     return {
       target,
-      credits: base.credits,
-      gpa: base.gpa,
+      credits: official.credits,
+      gpa: official.gpa,
       achieved: false,
       possible: false,
       customMode: false,
       suggestions: [],
       equivalentGroups: [],
-      projectedGpa: base.gpa,
+      projectedGpa: official.gpa,
     };
   }
 
@@ -872,7 +898,7 @@ export function planGpa(subjects = [], targetKey) {
     ([gainA, choicesA], [gainB, choicesB]) =>
       choicesA.length - choicesB.length || gainA - gainB
   );
-  const [gain, choices] = viable[0];
+  const [, choices] = viable[0];
   const suggestions = choices.map(({ subject, point, letter }) => ({
     index: subject.sourceIndex,
     key: subject.courseKey,
@@ -884,7 +910,7 @@ export function planGpa(subjects = [], targetKey) {
     improveToPoint: point,
     isCustom: false,
   }));
-  const projectedGpa = (base.gpa * base.credits + gain / 2) / base.credits;
+  const projectedGpa = projectedWith(base, choices);
   const equivalentGroups = suggestions
     .map((suggestion) => ({
       improveTo: suggestion.improveTo,
@@ -912,8 +938,8 @@ export function planGpa(subjects = [], targetKey) {
 
   return {
     target,
-    credits: base.credits,
-    gpa: base.gpa,
+    credits: official.credits,
+    gpa: official.gpa,
     achieved: false,
     possible: true,
     customMode: false,
@@ -931,7 +957,14 @@ export function solveCustomGpaPlan(
 ) {
   const target = targetOf(targetKey);
   validateTargetGradeOverrides(targetGradeOverrides);
-  const base = calculateGpa(subjects);
+  const chosen = new Set(
+    (selectedKeys || []).map((key) => String(key).trim().toLowerCase())
+  );
+  const base = summarize(
+    deduplicateGpaSubjects(subjects).filter(
+      (subject) => isPassed(subject) || chosen.has(subject.courseKey)
+    )
+  );
   const requiredGain = Math.ceil(
     Math.max(0, target * base.credits - base.gpa * base.credits) * 2 - 1e-9
   );
