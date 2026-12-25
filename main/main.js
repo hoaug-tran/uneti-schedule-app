@@ -152,17 +152,15 @@ async function requireLogin(reason = "Session expired") {
     stopCookieRefreshService();
     stopClassReminderService();
     win?.webContents.send("login-required");
-    win?.webContents.send("status", "Session expired, please login again.");
 
     if (
       Notification.isSupported() &&
       (!win || !win.isVisible() || !win.isFocused())
     ) {
-      const iconPath = appIconPath;
       const notif = new Notification({
         title: i18n.t("title"),
         body: i18n.t("sessionExpiredNotification"),
-        icon: iconPath,
+        icon: appIconPath,
       });
       notif.on("click", () => {
         showWindow();
@@ -174,6 +172,17 @@ async function requireLogin(reason = "Session expired") {
       loginRequiredInFlight = false;
     }, 3000);
   }
+}
+
+function startReminders() {
+  startClassReminderService({
+    getTodaySchedule: async () => {
+      const schedule = await loadScheduleAsync(weekKey(vietnamNow()));
+      return schedule?.data || [];
+    },
+    onNotificationClick: showWindow,
+    iconPath: appIconPath,
+  });
 }
 
 function isAutoLaunchEnabled() {
@@ -245,8 +254,6 @@ async function handlePostUpdateCleanup() {
     logger.warn(`[update-cleanup] failed: ${err?.message}`);
   }
 }
-
-ipcMain.handle("get-userData-path", () => app.getPath("userData"));
 
 ipcMain.handle("schedule:cookies-exists", async () => {
   return await hasCookies();
@@ -516,28 +523,14 @@ async function completeLogin() {
     }
 
     assertSession(snapshot);
-    logger.debug("[IPC] widget:login sending status ready and login-success");
-    win?.webContents.send("status", "Schedule ready");
     win?.webContents.send("login-success");
 
-    startClassReminderService({
-      getTodaySchedule: async () => {
-        const d = vietnamNow();
-        const key = weekKey(d);
-        const schedule = await loadScheduleAsync(key);
-        return schedule?.data || [];
-      },
-      onNotificationClick: () => {
-        showWindow();
-      },
-      iconPath: appIconPath,
-    });
+    startReminders();
 
     showWindow();
     logger.debug("[IPC] widget:login COMPLETE");
   } catch (err) {
     logger.error(`[IPC] widget:login error: ${err?.message}`);
-    win?.webContents.send("status", "Login failed.");
     throw new Error("Login failed or cancelled");
   }
 }
@@ -967,10 +960,6 @@ function createWindow() {
 
   win.webContents.on("did-finish-load", () => {
     logger.debug("[main] did-finish-load");
-    win?.webContents.send(
-      "status",
-      '<span class="loading-text">Loading</span>'
-    );
     win?.webContents.send("reload");
   });
 
@@ -1176,18 +1165,7 @@ app.whenReady().then(async () => {
     startCookieRefreshService(() =>
       requireLogin("Session expired in background refresh")
     );
-    startClassReminderService({
-      getTodaySchedule: async () => {
-        const d = vietnamNow();
-        const key = weekKey(d);
-        const schedule = await loadScheduleAsync(key);
-        return schedule?.data || [];
-      },
-      onNotificationClick: () => {
-        showWindow();
-      },
-      iconPath: appIconPath,
-    });
+    startReminders();
 
     try {
       const result0 = await getSchedule(0);
@@ -1228,7 +1206,6 @@ app.whenReady().then(async () => {
     }
   } else {
     logger.warn("[main] no cookies, must login first");
-    win?.webContents.send("status", "Not logged in, please login.");
     win?.webContents.send("login-required");
   }
 

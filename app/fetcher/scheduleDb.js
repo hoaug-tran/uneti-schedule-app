@@ -85,11 +85,6 @@ export function saveAllSchedules(
     );
   });
 }
-export function saveSchedule(key, weekStart, data, offsets) {
-  return saveAllSchedules({
-    [key]: { week_start: weekStart, data, offsets, updated_at: Date.now() },
-  });
-}
 export function deleteAllSchedules() {
   invalidateSession();
   return enqueue(() => eraseJson(getPath()));

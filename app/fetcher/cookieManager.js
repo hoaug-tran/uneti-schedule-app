@@ -8,7 +8,6 @@ import {
   encryptJSON,
   decryptJSON,
   isEncrypted,
-  decrypt,
 } from "../utils/encryption.js";
 import { logger } from "../utils/logger.js";
 import { captureSession, assertSession } from "./sessionState.js";
@@ -173,26 +172,6 @@ async function loadCookiesFromJsonFile() {
     if (err?.code !== "ENOENT") {
       logger.warn("JSON cookie load failed", { error: err.message });
     }
-    return null;
-  }
-}
-
-export async function loadCookieHeaderFromTxt() {
-  try {
-    const dir = getStoreDir();
-    const txtPath = path.join(dir, "cookies.txt");
-    const data = await fs.readFile(txtPath, "utf8");
-    const h = data.replace(/\r?\n/g, "").trim();
-    if (!h) return null;
-    if (isEncrypted(h)) {
-      try {
-        return decrypt(h);
-      } catch {
-        return null;
-      }
-    }
-    return null;
-  } catch {
     return null;
   }
 }
