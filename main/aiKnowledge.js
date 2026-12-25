@@ -1,5 +1,6 @@
-import { AI_QUERY_TERMS } from "../app/constants.js";
+import { AI_LIMITS, AI_QUERY_TERMS } from "../app/constants.js";
 import { knowledge } from "../app/knowledge/uneti.js";
+import { rankOf } from "../app/utils/format.js";
 
 export const fold = (value) =>
   String(value ?? "")
@@ -250,10 +251,51 @@ function attendanceScoreFor(question) {
   return { absent, score, banned: absent > 50 };
 }
 
-const GPA_MINIMUMS = {
-  "leave-of-absence": "bảo lưu vì nhu cầu cá nhân",
-  graduation: "xét tốt nghiệp",
-};
+const GPA_MINIMUMS = [
+  [/\bbao luu\b/, "leave-of-absence", 2, "bảo lưu vì nhu cầu cá nhân"],
+  [/\bhoc bong\b/, "scholarship-conditions", 2.5, "xét học bổng khuyến khích học tập"],
+  [/\b(tot nghiep|ra truong)\b/, "graduation", 2, "xét tốt nghiệp"],
+];
+
+const SCHOLARSHIP_LEVELS = [
+  ["Xuất sắc", 3.6, 90],
+  ["Giỏi", 3.2, 80],
+  ["Khá", 2.5, 65],
+];
+
+// QĐ 863: study and training results must both reach the level.
+export function scholarshipLevelOf(gpa, training) {
+  return (
+    SCHOLARSHIP_LEVELS.find(
+      ([, minimumGpa, minimumTraining]) =>
+        gpa >= minimumGpa && training >= minimumTraining
+    )?.[0] ?? null
+  );
+}
+
+const TRAINING_BANDS = [
+  [90, "Xuất sắc"],
+  [80, "Tốt"],
+  [65, "Khá"],
+  [50, "Trung bình"],
+  [35, "Yếu"],
+  [0, "Kém"],
+];
+
+export function trainingRankOf(score) {
+  return score >= 0 && score <= 100
+    ? TRAINING_BANDS.find(([minimum]) => score >= minimum)[1]
+    : null;
+}
+
+function trainingScoreFor(question) {
+  const match = fold(question).match(
+    /\b(?:ren luyen|drl)\D{0,20}?(\d{1,3}(?:[.,]\d+)?)|(\d{1,3}(?:[.,]\d+)?)\s*(?:diem )?(?:ren luyen|drl)\b/
+  );
+  if (!match) return null;
+  const score = Number((match[1] ?? match[2]).replace(",", "."));
+  return trainingRankOf(score) ? score : null;
+}
 
 // Thresholds in the question are compared here because small models misread them.
 export function regulationChecks(question, sourceIds) {
@@ -265,27 +307,45 @@ export function regulationChecks(question, sourceIds) {
     checks.push(
       `Vắng ${attendance.absent}% số tiết: điểm chuyên cần ${attendance.score}, ${attendance.banned ? "bị cấm thi" : "chưa bị cấm thi"}.`
     );
-  const topic = GPA_MINIMUMS[sourceIds[0]];
-  const gpa = fold(question).match(/\bgpa\D{0,20}?([0-4](?:[.,]\d+)?)(?![\d.,]*\d)/);
-  if (topic && gpa) {
-    const value = Number(gpa[1].replace(",", "."));
-    if (value <= 4)
+  const training = sourceIds.some((id) => /^(training|scholarship)-/.test(id))
+    ? trainingScoreFor(question)
+    : null;
+  if (training !== null)
+    checks.push(
+      `Điểm rèn luyện ${training}: xếp loại ${trainingRankOf(training)}.`
+    );
+  const q = fold(question);
+  const [, , minimum, topic] =
+    GPA_MINIMUMS.find(([words, id]) => words.test(q) && sourceIds.includes(id)) ??
+    [];
+  const gpa = Number(
+    q
+      .match(/\bgpa\D{0,20}?([0-4](?:[.,]\d+)?)(?![\d.,]*\d)/)?.[1]
+      .replace(",", ".") ?? NaN
+  );
+  if (topic && gpa <= 4) {
+    checks.push(
+      `GPA trong câu hỏi là ${gpa}: ${gpa >= minimum ? "đạt" : "không đạt"} mức tối thiểu ${minimum.toFixed(2).replace(".", ",")} để ${topic}${gpa >= minimum ? "; vẫn cần đủ các điều kiện khác" : ""}.`
+    );
+    if (minimum === 2.5 && training !== null) {
+      const level = scholarshipLevelOf(gpa, training);
       checks.push(
-        `GPA trong câu hỏi là ${value}: ${value >= 2 ? "đạt" : "không đạt"} mức tối thiểu 2,00 để ${topic}${value >= 2 ? "; vẫn cần đủ các điều kiện khác" : ""}.`
+        `GPA ${gpa} và rèn luyện ${training}: ${level ? `đạt điều kiện học bổng loại ${level} (học tập mức ${rankOf(gpa)}, rèn luyện mức ${trainingRankOf(training)}, xét theo mức thấp hơn)` : "không đủ điều kiện học bổng"}.`
       );
+    }
   }
   return checks;
 }
 
 function isOutOfCorpusTopic(query) {
   const q = fold(query);
+  if (/\b(ky tuc xa|tuyen sinh|diem chuan)\b/.test(q)) return true;
   if (
-    /\b(hoc phi|mien giam hoc phi|ky tuc xa|bao hiem y te|diem ren luyen|tuyen sinh)\b/.test(
-      q
-    )
-  ) {
+    /\bhoc phi\b/.test(q) &&
+    /\b(bao nhieu|muc|gia|mot tin chi|1 tin chi)\b/.test(q) &&
+    !/\b(mien|giam|no|muon|tre|cham|qua han|khong dong|chua dong|tru)\b/.test(q)
+  )
     return true;
-  }
   const words = extractWords(q);
   if (!words.length) return true;
   const matchedWords = words.filter((w) => CORPUS_VOCAB.has(w));
@@ -311,6 +371,19 @@ export function searchKnowledge(query, limit = 3) {
 let cachedDenseVectors = null;
 let cachedEmbedKey = null;
 
+async function embedCorpus(embedFn, signal) {
+  const vectors = [];
+  for (let i = 0; i < indexedDocs.length; i += AI_LIMITS.EMBED_INPUTS) {
+    const texts = indexedDocs
+      .slice(i, i + AI_LIMITS.EMBED_INPUTS)
+      .map((d) => d.combinedText);
+    const batch = await embedFn(texts, { signal });
+    if (!Array.isArray(batch) || batch.length !== texts.length) return null;
+    vectors.push(...batch);
+  }
+  return vectors;
+}
+
 export async function searchKnowledgeHybrid(
   query,
   { limit = 3, embedFn = null, embedKey = null, signal = null } = {}
@@ -324,16 +397,17 @@ export async function searchKnowledgeHybrid(
     computeSubwordCosine(doc, queryNgrams)
   );
 
+  // Skip the embedding round trip when the words alone settle the topic.
+  const lexical = selectTop(fuseRanks(bm25Scores, vecScores), limit);
+  if (lexical[0]?.score >= REGULATION_MATCH_SCORE) return lexical;
+
   let denseScores = null;
   if (typeof embedFn === "function") {
     try {
       const key = embedKey || embedFn;
       if (!cachedDenseVectors || cachedEmbedKey !== key) {
-        const vectors = await embedFn(
-          indexedDocs.map((d) => d.combinedText),
-          { signal }
-        );
-        if (Array.isArray(vectors) && vectors.length === indexedDocs.length) {
+        const vectors = await embedCorpus(embedFn, signal);
+        if (vectors) {
           cachedDenseVectors = vectors;
           cachedEmbedKey = key;
         }
@@ -351,6 +425,7 @@ export async function searchKnowledgeHybrid(
     }
   }
 
-  const fused = fuseRanks(bm25Scores, vecScores, denseScores);
-  return selectTop(fused, limit);
+  return denseScores
+    ? selectTop(fuseRanks(bm25Scores, vecScores, denseScores), limit)
+    : lexical;
 }

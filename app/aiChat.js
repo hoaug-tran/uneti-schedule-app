@@ -777,7 +777,9 @@ function mount() {
           el(
             "small",
             "",
-            t("aiSourcePage", { page: source.page, scope: source.scope })
+            source.page
+              ? t("aiSourcePage", { page: source.page, scope: source.scope })
+              : source.scope
           )
         );
       reply.append(details);

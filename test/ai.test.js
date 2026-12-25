@@ -358,18 +358,24 @@ test("Hybrid RAG retrieval prioritizes exact regulations without hardcoded score
     searchKnowledge("canh bao hoc tap va buoc thoi hoc")[0].id,
     "warning"
   );
-  assert.equal(searchKnowledge("Quy định học phí và miễn giảm?").length, 0);
+  assert.equal(
+    searchKnowledge("Quy định học phí và miễn giảm?")[0].id,
+    "fee-exemption-procedure"
+  );
+  assert.equal(searchKnowledge("Học phí kỳ này bao nhiêu tiền?").length, 0);
   assert.ok(
     knowledge.every(
       (row) =>
         new URL(row.url).hostname.endsWith("uneti.edu.vn") &&
-        row.page &&
+        (row.page === null || row.page > 0) &&
         row.scope
     )
   );
-  assert.equal(knowledgeSources.length, 3);
+  assert.equal(
+    new Set(knowledgeSources.map((row) => row.id)).size,
+    knowledgeSources.length
+  );
   assert.equal(new Set(knowledge.map((row) => row.id)).size, knowledge.length);
-  assert.ok(knowledge.length <= AI_LIMITS.EMBED_INPUTS);
   assert.ok(
     knowledge.every(
       (row) => `${row.title} ${row.keywords} ${row.text}`.length <= 2000
@@ -386,16 +392,40 @@ test("Hybrid RAG retrieval prioritizes exact regulations without hardcoded score
     ["Bị ốm nghỉ học nộp đơn trong bao lâu?", "sick-leave"],
     ["Học tối đa bao nhiêu năm?", "study-time"],
     ["Khóa 2019 áp dụng quy chế nào?", "older-cohorts"],
+    ["Bao nhiêu điểm rèn luyện thì loại Tốt?", "training-rank"],
+    ["Quên nộp phiếu rèn luyện thì sao?", "training-limits"],
+    ["GPA bao nhiêu thì được học bổng?", "scholarship-conditions"],
+    ["Học bổng loại giỏi được bao nhiêu tiền?", "scholarship-level"],
+    ["Con thương binh có được miễn học phí không?", "fee-exemption"],
+    ["Nộp đơn phúc khảo ở đâu?", "review-procedure"],
+    ["Đi muộn 5 lần bị gì?", "class-discipline"],
+    ["Không đạt chuẩn đầu ra thì sao?", "learning-outcomes"],
+    ["Quên mật khẩu email trường", "account-support"],
+    ["Thư viện mở cửa mấy giờ?", "library"],
   ])
     assert.equal(searchKnowledge(question)[0]?.id, id, question);
 
   const hybridRes = await searchKnowledgeHybrid("hạ bậc tốt nghiệp 5%", {
-    embedFn: async (texts) =>
-      texts.map((t) =>
-        /hạ bậc|5%/i.test(t) ? [1, 0, 0] : [0, 1, 0]
-      ),
+    embedFn: async () => {
+      throw new Error("a clear question must not need embeddings");
+    },
   });
   assert.equal(hybridRes[0].id, "degree-rank");
+
+  const batches = [];
+  const dense = await searchKnowledgeHybrid("đổi hướng học", {
+    embedFn: async (texts) => {
+      batches.push(texts.length);
+      return texts.map((t) =>
+        texts.length === 1 || t.includes("Điều 28: Chuyển ngành")
+          ? [1, 0]
+          : [0, 1]
+      );
+    },
+  });
+  assert.equal(dense[0].id, "change-program");
+  assert.ok(batches.every((size) => size <= AI_LIMITS.EMBED_INPUTS));
+  assert.equal(batches.reduce((sum, size) => sum + size, 0), knowledge.length + 1);
 });
 
 test("policy questions are grounded when the planner picks no tool", async () => {
