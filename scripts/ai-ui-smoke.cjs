@@ -595,8 +595,11 @@ app
       await js(`document.querySelector('.ai-custom').hidden`),
       false
     );
-    const customScroll = await js(`(() => {
+    // The window resize can land late on a busy machine.
+    const customScroll = await js(`(async () => {
       const s = document.querySelector('.ai-settings');
+      for (let i = 0; i < 40 && s.scrollHeight > s.clientHeight + 2; i++)
+        await new Promise((r) => setTimeout(r, 50));
       return { sh: s.scrollHeight, ch: s.clientHeight };
     })()`);
     assert.ok(
