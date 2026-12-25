@@ -3,17 +3,28 @@
 Các thay đổi được ghi theo phiên bản. Mô tả trên GitHub Release chỉ sử dụng nội
 dung của phiên bản tương ứng trong file này.
 
-## [Unreleased]
+## [1.9.6] - 2026-12-25
+
+Phiên bản này mở rộng kho quy định của Trợ lý học tập AI, sửa cách tính GPA tích lũy và khắc phục lỗi ở màn hình GPA.
 
 ### Đã sửa
 
 - Nút làm mới ở màn hình GPA không còn kẹt thông báo đang tải; mục tiêu, điểm dự kiến và chi tiết học phần đang mở được giữ lại sau khi làm mới.
 - Trạng thái kết nối AI hiển thị bằng chữ, phân biệt mất kết nối với lỗi khi trả lời và không còn kẹt ở bước kiểm tra.
+- GPA tích lũy không tính học phần chưa đạt, khớp với cách tính của cổng UNETI. Trước đây GPA dự kiến và kế hoạch GPA bị thấp hơn khi còn môn nợ.
+- Tuần không có buổi học nào hiển thị lịch trống thay vì báo chưa có dữ liệu.
+- Nút đăng xuất đổi theo ngôn ngữ đang chọn.
+- Khoa, ngành và khóa học được đọc từ hồ sơ đã lưu lúc đăng nhập, nên trợ lý trả lời đúng theo ngành của bạn.
 - Nhãn lịch học trực tuyến có màu riêng; thông báo nhắc lịch theo ngôn ngữ đang chọn.
 
 ### Trợ lý học tập AI
 
 - Sửa trích dẫn về bảo lưu, vắng thi và mức tín chỉ đăng ký theo Quyết định 832; bổ sung chuyên cần, cấm thi, kỳ thi phụ, khóa luận, chuyển ngành, học hai chương trình và xử lý vi phạm.
+- Bổ sung quy định về điểm rèn luyện, học bổng, miễn giảm học phí, chuẩn đầu ra, học trực tuyến, kỷ luật, phúc khảo, thủ tục hành chính, tài khoản sinh viên và thư viện, lấy từ tài liệu công khai của Trường.
+- Hỏi lịch theo thứ, ngày, tuần hoặc tháng cho kết quả đúng ngày; đếm được số buổi còn lại và ngày trống. Khoảng thời gian hỏi được kéo dài đến một năm.
+- Tìm môn theo tên viết tắt, học kỳ, mức điểm hoặc điểm chữ; xem môn cao nhất, thấp nhất và môn đã học lại.
+- Tính điểm thi cần đạt từ điểm quá trình, GPA khi học thêm tín chỉ và mức trung bình cần có để đạt hạng tốt nghiệp.
+- Đối chiếu dữ liệu của bạn với mốc hạ bậc tốt nghiệp, cảnh báo học tập và điều kiện học bổng.
 - Câu hỏi về quy chế luôn được tra nguồn trước khi trả lời.
 - Gateway chỉ báo sẵn sàng khi model đã có trong Ollama.
 

@@ -295,7 +295,7 @@ app
         ok: true,
         data: solveCustomGpaPlan(data.subjects, target, keys, gradeOv),
       }),
-      "app:get-version": () => "1.9.5",
+      "app:get-version": () => "1.9.6",
       "widget:fetch-week": () => schedule,
       "window:resize-height": () => true,
       "app:open-external": () => true,
