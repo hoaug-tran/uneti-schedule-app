@@ -208,8 +208,10 @@ function mount() {
   connection.type = "button";
   connection.dataset.state = "idle";
   const connectionDot = el("span", "ai-connection-dot");
+  connectionDot.setAttribute("aria-hidden", "true");
   const connectionLabel = el("span", "", copy("aiServer"));
-  connection.append(connectionDot, connectionLabel);
+  const connectionStatus = el("span", "ai-connection-status");
+  connection.append(connectionDot, connectionLabel, connectionStatus);
   title.append(back, el("strong", "", copy("aiHeading")), connection);
 
   const actions = el("div", "ai-actions"),
@@ -424,10 +426,12 @@ function mount() {
     draftClearKey = false,
     savedSettings = null,
     lastQuestion = "",
-    statusEpoch = 0,
+    pingEpoch = 0,
+    testEpoch = 0,
     clearArmed = false,
     clearArmTimer = null,
-    savedConnState = { state: "idle", detail: "" },
+    liveConnection = { state: "idle", detail: "" },
+    draftConnection = null,
     pingTimer = null,
     thinkCycleTimer = null;
 
@@ -471,38 +475,61 @@ function mount() {
       messages.scrollTop = messages.scrollHeight;
   };
 
-  function setConnectionState(state, detail = "", persist = true) {
-    connection.dataset.state = state;
-    if (persist) savedConnState = { state, detail };
-    const stateMap = {
-      ready: "aiStateReady",
-      checking: "aiStateChecking",
-      degraded: "aiStateDegraded",
-      error: "aiStateError",
-      idle: "aiStateIdle",
-    };
-    const base = t(stateMap[state] || "aiStateIdle");
-    connection.title = detail ? `${base} - ${detail}` : base;
+  const CONNECTION_STATES = {
+    ready: ["aiStateReady", "aiStateReadyShort"],
+    checking: ["aiStateChecking", "aiStateCheckingShort"],
+    degraded: ["aiStateDegraded", "aiStateDegradedShort"],
+    error: ["aiStateError", "aiStateErrorShort"],
+    idle: ["aiStateIdle", "aiStateIdleShort"],
+  };
+
+  // A connection being tested in settings is shown until the draft changes.
+  function renderConnection() {
+    const { state, detail } = draftConnection || liveConnection;
+    const known = CONNECTION_STATES[state] ? state : "idle";
+    const [longKey, shortKey] = CONNECTION_STATES[known];
+    const description = detail ? `${t(longKey)} - ${detail}` : t(longKey);
+    const activeMode = draftConnection
+      ? mode.value
+      : savedSettings?.mode || mode.value;
+    connection.dataset.state = known;
+    connectionLabel.textContent = t(
+      activeMode === "server" ? "aiServer" : "aiCustom"
+    );
+    connectionStatus.textContent = t(shortKey);
+    connection.title = description;
+    connection.setAttribute(
+      "aria-label",
+      `${connectionLabel.textContent}: ${description}`
+    );
+  }
+
+  function setLiveConnection(state, detail = "") {
+    liveConnection = { state, detail };
+    renderConnection();
+  }
+
+  function setDraftConnection(state, detail = "") {
+    draftConnection = state ? { state, detail } : null;
+    renderConnection();
   }
 
   async function runAutoPing() {
     if (!opened || busy || typeof window.aiAPI.ping !== "function") return;
-    const ticket = ++statusEpoch;
-    setConnectionState("checking");
+    const ticket = ++pingEpoch;
+    if (liveConnection.state !== "ready") setLiveConnection("checking");
     try {
       const response = await window.aiAPI.ping();
-      if (ticket !== statusEpoch) return;
-      if (!response?.ok) throw new Error(response?.error || "offline");
+      if (ticket !== pingEpoch) return;
+      if (!response?.ok) throw new Error(response?.error || "");
       const info = response.data || {};
       const detail =
         info.model && info.latencyMs != null
           ? `${info.model} (${info.latencyMs}ms)`
           : info.model || "";
-      setConnectionState(info.state || "ready", detail);
-    } catch (err) {
-      if (ticket === statusEpoch) {
-        setConnectionState("error", err.message);
-      }
+      setLiveConnection(info.state || "ready", detail);
+    } catch (error) {
+      if (ticket === pingEpoch) setLiveConnection("error", error.message);
     }
   }
 
@@ -552,7 +579,8 @@ function mount() {
     messages.hidden = false;
     form.hidden = false;
     notice.hidden = messages.contains(welcome) ? false : true;
-    setConnectionState(savedConnState.state, savedConnState.detail, false);
+    testEpoch++;
+    setDraftConnection(null);
   };
 
   const close = () => {
@@ -664,7 +692,7 @@ function mount() {
     input.focus();
     if (!savedSettings) await loadSettings();
     await refreshHistoryList();
-    startHeartbeat();
+    if (opened) startHeartbeat();
   }
 
   const reset = async () => {
@@ -842,9 +870,8 @@ function mount() {
       catalog.replaceChildren();
       for (const source of savedSettings.sources || [])
         catalog.append(sourceLink(source));
-      connectionLabel.textContent =
-        mode.value === "server" ? t("aiServer") : t("aiCustom");
-      setConnectionState("idle");
+      pingEpoch++;
+      setLiveConnection("idle");
       historyFootLabel.textContent = t(
         savedSettings.historyProtected
           ? "aiHistoryEncrypted"
@@ -856,7 +883,7 @@ function mount() {
       applyMode();
     } catch (error) {
       setConfigStatus(error.message, "error");
-      setConnectionState("error", error.message);
+      setLiveConnection("error", error.message);
     }
   }
 
@@ -870,34 +897,37 @@ function mount() {
     mode.focus();
   }
 
-  mode.addEventListener("change", () => {
-    statusEpoch++;
-    applyMode();
+  const discardTest = () => {
+    testEpoch++;
     setConfigStatus("");
+    setDraftConnection(null);
+  };
+
+  mode.addEventListener("change", () => {
+    applyMode();
+    discardTest();
   });
 
   for (const control of [endpoint, model, apiKey, provider])
-    control.addEventListener("input", () => {
-      statusEpoch++;
-      setConfigStatus("");
-    });
+    control.addEventListener("input", discardTest);
 
   clearKey.addEventListener("click", () => {
     draftClearKey = true;
     apiKey.value = "";
     apiKey.placeholder = t("aiKeyPendingRemoval");
     clearKey.hidden = true;
+    discardTest();
   });
 
   test.addEventListener("click", async () => {
-    const ticket = ++statusEpoch;
+    const ticket = ++testEpoch;
     test.disabled = true;
     setConfigStatus(t("aiTesting"), "warn", true);
-    setConnectionState("checking", "", false);
+    setDraftConnection("checking");
     const startedAt = performance.now();
     try {
       const response = await window.aiAPI.health(draft());
-      if (ticket !== statusEpoch) return;
+      if (ticket !== testEpoch) return;
       if (!response.ok) throw new Error(response.error);
       modelList.replaceChildren();
       for (const name of (response.data.models || []).slice(
@@ -921,11 +951,11 @@ function mount() {
         unlisted ? "warn" : "ok"
       );
       const detail = `${response.data.model || ""} (${pingMs}ms)`.trim();
-      setConnectionState(unlisted ? "degraded" : "ready", detail, false);
+      setDraftConnection(unlisted ? "degraded" : "ready", detail);
     } catch (error) {
-      if (ticket === statusEpoch) {
+      if (ticket === testEpoch) {
         setConfigStatus(error.message, "error");
-        setConnectionState("error", error.message, false);
+        setDraftConnection("error", error.message);
       }
     } finally {
       test.disabled = false;
@@ -1062,6 +1092,7 @@ function mount() {
     input.style.height = "";
     setBusy(true);
     scroll(true);
+    let failed = false;
     try {
       const shareConsent =
         localStorage.getItem("uneti_ai_share_consent") !== "false";
@@ -1075,9 +1106,18 @@ function mount() {
       if (!response.ok) throw new Error(response.error);
       if (response.data.threadId) activeThreadId = response.data.threadId;
       render(reply, response.data);
-      setConnectionState(
-        response.data.model ? "ready" : connection.dataset.state || "idle"
-      );
+      if (response.data.model) {
+        pingEpoch++;
+        setLiveConnection(
+          "ready",
+          liveConnection.state === "ready"
+            ? liveConnection.detail
+            : response.data.model
+        );
+      } else if (response.data.warning) {
+        pingEpoch++;
+        setLiveConnection("degraded", response.data.warning);
+      }
       await refreshHistoryList();
     } catch (error) {
       if (ticket !== epoch) return;
@@ -1092,13 +1132,14 @@ function mount() {
         form.requestSubmit();
       });
       reply.append(retry);
-      setConnectionState("error", error.message);
+      failed = true;
     } finally {
       if (ticket === epoch) {
         activeReply = null;
         setBusy(false);
         input.focus();
         scroll();
+        if (failed) runAutoPing();
       }
       while (messages.children.length > AI_LIMITS.VISIBLE_MESSAGES)
         messages.firstElementChild.remove();
@@ -1115,10 +1156,7 @@ function mount() {
       for (const update of bindings.get(node) || []) update();
     }
     const activeMode = savedSettings?.mode || mode.value;
-    connectionLabel.textContent = t(
-      activeMode === "server" ? "aiServer" : "aiCustom"
-    );
-    setConnectionState(savedConnState.state, savedConnState.detail, false);
+    renderConnection();
     apiKey.placeholder = t(
       draftClearKey
         ? "aiKeyPendingRemoval"
@@ -1132,7 +1170,7 @@ function mount() {
     historyFootLabel.textContent = t(
       savedSettings?.historyProtected ? "aiHistoryEncrypted" : "aiHistoryLocal"
     );
-    configStatus.textContent = "";
+    setConfigStatus("");
     refreshHistoryList();
   });
 

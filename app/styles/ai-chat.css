@@ -93,6 +93,14 @@
   color: var(--text);
   border-color: color-mix(in srgb, var(--muted) 40%, transparent);
 }
+.ai-connection-status {
+  padding-left: 6px;
+  border-left: 1px solid color-mix(in srgb, var(--muted) 35%, transparent);
+  white-space: nowrap;
+}
+.ai-connection[data-state="error"] .ai-connection-status {
+  color: #ef4444;
+}
 .ai-connection-dot {
   width: 7px;
   height: 7px;
@@ -836,7 +844,6 @@
   margin: 10px 0 4px;
   min-height: 32px;
 }
-.ai-setting-note,
 .ai-setting-status {
   color: var(--muted);
   font-size: 11px;
