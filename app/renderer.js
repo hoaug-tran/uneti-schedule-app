@@ -534,6 +534,9 @@ function registerIpcListeners() {
       titleSpan.innerHTML = `${i18n.t("title")}${version ? ` <span class="version-label">v${escapeHtml(version)}</span>` : ""}`;
     }
 
+    const btnLogin = document.getElementById("btn-login");
+    if (btnLogin) btnLogin.textContent = i18n.t(btnLogin.dataset.label);
+
     const btnLangSpan = document.querySelector("#btn-lang span");
     if (btnLangSpan) btnLangSpan.textContent = i18n.getLang().toUpperCase();
 
@@ -1127,23 +1130,23 @@ async function render(isoDate, options = {}) {
     if (renderId !== gpaOpenId) return;
     let version = appVersionValue || "";
     let state = "first";
-    let loginLabel = i18n.t("login");
+    let loginKey = "login";
 
     if (hasCookies) {
       state = "ok";
-      loginLabel = i18n.t("logout");
+      loginKey = "logout";
       hideToast("login-required-toast");
       if (payload?.weekStart) {
         currentWeek = new Date(payload.weekStart);
       }
     } else if (payload?.weekStart) {
       state = "expired";
-      loginLabel = i18n.t("loginAgain");
+      loginKey = "loginAgain";
       currentWeek = new Date(payload.weekStart);
     } else {
       state = "first";
-      loginLabel = i18n.t("login");
     }
+    const loginLabel = i18n.t(loginKey);
 
     const currentWeekKey = window.dateAPI.weekKey(vietnamNow());
     const thisWeekKey = window.dateAPI.weekKey(isoDate);
@@ -1272,7 +1275,7 @@ async function render(isoDate, options = {}) {
             <span>${i18n.getLang().toUpperCase()}</span>
           </button>
           <button id="btn-update">${i18n.t("checkUpdate")}</button>
-          <button id="btn-login">${loginLabel}</button>
+          <button id="btn-login" data-label="${loginKey}">${loginLabel}</button>
           <button id="btn-refresh">${i18n.t("refresh")}</button>
           <button id="btn-gpa">GPA</button>
           <button id="btn-ai" class="theme-btn" title="${i18n.t("aiTitle")}" aria-label="${i18n.t("aiTitle")}" aria-expanded="false" aria-controls="ai-chat">
