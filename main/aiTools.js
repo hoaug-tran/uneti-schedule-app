@@ -15,6 +15,8 @@ import {
 } from "../app/utils/date.js";
 import { courseKeyOf, rankOf, numberOf } from "../app/utils/format.js";
 import {
+  REGULATION_MATCH_SCORE,
+  regulationChecks,
   fold,
   searchKnowledge,
   searchKnowledgeHybrid,
@@ -1241,7 +1243,7 @@ export function createToolRegistry({
 
         case "search_regulations": {
           const q = String(safeArgs.query || "").trim();
-          const results = embedFn
+          let results = embedFn
             ? await searchKnowledgeHybrid(q, {
                 limit: 3,
                 embedFn,
@@ -1249,10 +1251,24 @@ export function createToolRegistry({
                 signal: context.signal,
               })
             : searchKnowledge(q, 3);
+          // The planner may rephrase the question away from its subject.
+          const [direct] = searchKnowledge(context.message || "", 1);
+          if (
+            direct?.score >= REGULATION_MATCH_SCORE &&
+            results[0]?.id !== direct.id
+          )
+            results = [
+              direct,
+              ...results.filter((r) => r.id !== direct.id),
+            ].slice(0, 3);
           return {
             tool: "search_regulations",
             query: q,
             totalFound: results.length,
+            checks: regulationChecks(
+              context.message || q,
+              results.map((r) => r.id)
+            ),
             sources: results.map((r) => ({
               id: r.id,
               title: r.title,
@@ -1490,6 +1506,7 @@ export function formatToolResultToFacts(toolResult) {
       break;
     }
     case "search_regulations": {
+      facts.push(...(toolResult.checks || []));
       if (toolResult.sources?.length) {
         for (const s of toolResult.sources) {
           facts.push(`${s.title} (Trang ${s.page}): ${s.text}`);

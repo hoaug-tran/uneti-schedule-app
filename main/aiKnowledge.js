@@ -9,6 +9,8 @@ export const fold = (value) =>
     .replaceAll("Đ", "D")
     .toLowerCase();
 
+export const REGULATION_MATCH_SCORE = 19;
+
 const STOP_WORDS = new Set(
   "la va cua cho toi minh tao ban mot nhung cac co khong the nao bao nhieu truong uneti voi ve duoc hay xin hoi sao bi nhu nay kia trong khi neu ma de tu den".split(
     " "
@@ -216,6 +218,65 @@ function formatEntry(doc, score) {
   };
 }
 
+function selectTop(fused, limit) {
+  const ranked = fused
+    .filter((item) => item.score >= 8.5)
+    .sort((a, b) => b.score - a.score);
+  return ranked
+    .filter((item) => item.score >= ranked[0].score * 0.5)
+    .slice(0, limit)
+    .map((item) => formatEntry(item.doc, item.score));
+}
+
+const ATTENDANCE_BANDS = [
+  [0, 10],
+  [10, 8],
+  [20, 6],
+  [35, 4],
+  [50, 2],
+];
+
+function attendanceScoreFor(question) {
+  const text = fold(question);
+  if (!/\b(nghi|vang|chuyen can)\b/.test(text)) return null;
+  const match = text.match(/(\d+(?:[.,]\d+)?)\s*(?:%|phan tram)/);
+  if (!match) return null;
+  const absent = Number(match[1].replace(",", "."));
+  if (absent > 100) return null;
+  const score =
+    absent === 0
+      ? 10
+      : (ATTENDANCE_BANDS.find(([limit]) => absent < limit)?.[1] ?? 0);
+  return { absent, score, banned: absent > 50 };
+}
+
+const GPA_MINIMUMS = {
+  "leave-of-absence": "bảo lưu vì nhu cầu cá nhân",
+  graduation: "xét tốt nghiệp",
+};
+
+// Thresholds in the question are compared here because small models misread them.
+export function regulationChecks(question, sourceIds) {
+  const checks = [];
+  const attendance = sourceIds.includes("attendance")
+    ? attendanceScoreFor(question)
+    : null;
+  if (attendance)
+    checks.push(
+      `Vắng ${attendance.absent}% số tiết: điểm chuyên cần ${attendance.score}, ${attendance.banned ? "bị cấm thi" : "chưa bị cấm thi"}.`
+    );
+  const topic = GPA_MINIMUMS[sourceIds[0]];
+  const gpa = fold(question).match(/\bgpa\D{0,20}?([0-4](?:[.,]\d+)?)(?![\d.,]*\d)/);
+  if (topic && gpa) {
+    const value = Number(gpa[1].replace(",", "."));
+    if (value <= 4)
+      checks.push(
+        `GPA trong câu hỏi là ${value}: ${value >= 2 ? "đạt" : "không đạt"} mức tối thiểu 2,00 để ${topic}${value >= 2 ? "; vẫn cần đủ các điều kiện khác" : ""}.`
+      );
+  }
+  return checks;
+}
+
 function isOutOfCorpusTopic(query) {
   const q = fold(query);
   if (
@@ -244,11 +305,7 @@ export function searchKnowledge(query, limit = 3) {
   );
   const fused = fuseRanks(bm25Scores, vecScores, null);
 
-  return fused
-    .filter((item) => item.score >= 8.5)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map((item) => formatEntry(item.doc, item.score));
+  return selectTop(fused, limit);
 }
 
 let cachedDenseVectors = null;
@@ -295,9 +352,5 @@ export async function searchKnowledgeHybrid(
   }
 
   const fused = fuseRanks(bm25Scores, vecScores, denseScores);
-  return fused
-    .filter((item) => item.score >= 8.5)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map((item) => formatEntry(item.doc, item.score));
+  return selectTop(fused, limit);
 }

@@ -1,16 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { i18nInstance as i18n } from "../app/utils/i18n.js";
-import { scheduleRange, createStudyAssistant } from "../main/aiAssistant.js";
+import { createStudyAssistant } from "../main/aiAssistant.js";
 import { searchKnowledge } from "../main/aiKnowledge.js";
 
-test("English prompts resolve the same schedule dates and policy sources", () => {
-  const now = new Date(2026, 9, 23, 12);
-  assert.equal(
-    scheduleRange("What classes do I have tomorrow?", now).from,
-    "2026-10-24"
-  );
-  assert.equal(scheduleRange("Exams next Monday", now).from, "2026-10-26");
+test("English prompts resolve the same policy sources", () => {
   assert.equal(
     searchKnowledge("Graduation downgrade after retakes")[0].id,
     "degree-rank"

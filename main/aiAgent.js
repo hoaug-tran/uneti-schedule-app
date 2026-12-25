@@ -2,8 +2,6 @@ import {
   AI_AGENT_PLAN_SCHEMA,
   AI_AGENT_SYSTEM_PROMPT,
   AI_LIMITS,
-  AI_SCOPE_PROMPT,
-  AI_SCOPE_SCHEMA,
 } from "../app/constants.js";
 import { i18nInstance as i18n } from "../app/utils/i18n.js";
 import { formatYMDLocal, vietnamNow, weekKey } from "../app/utils/date.js";
@@ -15,6 +13,7 @@ import {
   formatToolResultToFacts,
 } from "./aiTools.js";
 import { verifyAcademicNumbers } from "./aiVerifier.js";
+import { REGULATION_MATCH_SCORE, searchKnowledge } from "./aiKnowledge.js";
 
 const WEEKDAYS_VI = [
   "Chủ nhật",
@@ -241,55 +240,6 @@ async function callModelTurn(client, messages, options) {
   return { content, toolCalls: [], nativeToolsSupported: false };
 }
 
-export async function classifyScope(
-  client,
-  message,
-  { history = [], previous = null, signal, onProgress } = {}
-) {
-  onProgress?.("understanding");
-  const recentHistory = history.slice(-4).map((m) => ({
-    role: m.role,
-    content: String(m.content || "").slice(0, 300),
-  }));
-  const payload = {
-    message,
-    ...(recentHistory.length ? { recentHistory } : {}),
-    ...(previous?.intent
-      ? {
-          previousContext: {
-            intent: previous.intent,
-            subject: previous.subject || null,
-            target: previous.target ?? null,
-          },
-        }
-      : {}),
-  };
-  const turn = await callModelTurn(
-    client,
-    [
-      { role: "system", content: AI_SCOPE_PROMPT },
-      { role: "user", content: JSON.stringify(payload) },
-    ],
-    {
-      schema: AI_SCOPE_SCHEMA,
-      maxTokens: AI_LIMITS.CLASSIFICATION_TOKENS,
-      temperature: 0,
-      signal,
-    }
-  );
-  const parsed = safeJsonParse(turn.content);
-  if (
-    parsed &&
-    ["study", "greeting", "out_of_scope"].includes(parsed.category)
-  ) {
-    return {
-      category: parsed.category,
-      reason: typeof parsed.reason === "string" ? parsed.reason : "",
-    };
-  }
-  return { category: "study", reason: "fallback_to_agent" };
-}
-
 export async function runEnterpriseAgent({
   client,
   message,
@@ -451,6 +401,9 @@ export async function runEnterpriseAgent({
     return outputs;
   };
 
+  const matchesRegulation =
+    searchKnowledge(message, 1)[0]?.score >= REGULATION_MATCH_SCORE;
+
   try {
     const plannerTurn = await callModelTurn(
       client,
@@ -490,7 +443,7 @@ export async function runEnterpriseAgent({
         return answer;
       }
 
-      if (category === "clarify") {
+      if (category === "clarify" && !matchesRegulation) {
         answer.intent = "clarify";
         const candidate =
           typeof plan.clarifyQuestion === "string" &&
@@ -589,6 +542,18 @@ export async function runEnterpriseAgent({
         }
       }
     }
+
+    // Policy questions must be grounded even when the planner picks no tool.
+    if (
+      !executedTools.length &&
+      !rejectedDisallowedTool &&
+      matchesRegulation
+    ) {
+      draftAnswer = "";
+      await executeToolCalls([
+        { name: "search_regulations", arguments: { query: message } },
+      ]);
+    }
   } catch (error) {
     signal?.throwIfAborted();
     answer.facts = collectedFacts.slice(0, AI_LIMITS.CONTEXT_FACTS);
@@ -670,10 +635,13 @@ export async function runEnterpriseAgent({
       const nonRegTools = executedTools.filter(
         (t) => t.name !== "search_regulations"
       );
+      const computedFacts = executedTools.flatMap(
+        (t) => t.result?.checks || []
+      );
       const synthesisMessages = [
         {
           role: "system",
-          content: `${synthesisSystemPrompt}\nWrite a natural, helpful, direct, concise answer in ${lang === "en" ? "English" : "Vietnamese"} strictly grounded in <student_snapshot>, <tool_results>, <regulations>, and recent conversation. Explain math clearly when asked (grade improvement replaces the old score without adding denominator credits). Never dump raw JSON or internal tool IDs. Never use bullet dot symbols or em-dashes; use plain - for lists.`,
+          content: `${synthesisSystemPrompt}\nWrite a natural, helpful, direct, concise answer in ${lang === "en" ? "English" : "Vietnamese"} strictly grounded in <student_snapshot>, <tool_results>, <computed_facts>, <regulations>, and recent conversation. Values in <computed_facts> are authoritative; copy them instead of deriving them from <regulations>. Compare numbers in the question with the thresholds in <regulations> and state the conclusion first. Explain math clearly when asked (grade improvement replaces the old score without adding denominator credits). Never dump raw JSON or internal tool IDs. Never use bullet dot symbols or em-dashes; use plain - for lists.`,
         },
         ...boundedHistory,
         {
@@ -687,10 +655,12 @@ export async function runEnterpriseAgent({
                   )
                 )}\n</tool_results>`
               : "",
+            computedFacts.length
+              ? `<computed_facts>\n${escapeXml(computedFacts.join("\n"))}\n</computed_facts>`
+              : "",
             answer.sources.length
               ? `<regulations>\n${escapeXml(
                   answer.sources
-                    .slice(0, 2)
                     .map((s) => `[${s.title} - Trang ${s.page}]: ${s.text}`)
                     .join("\n")
                 )}\n</regulations>`

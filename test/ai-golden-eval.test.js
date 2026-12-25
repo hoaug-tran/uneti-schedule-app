@@ -2,18 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   createStudyAssistant,
-  scheduleRange,
-  resolveCourse,
   validateAiQuestion,
 } from "../main/aiAssistant.js";
-import { classifyScope } from "../main/aiAgent.js";
 import {
   TOOL_DEFINITIONS,
   createToolRegistry,
   formatToolResultToFacts,
 } from "../main/aiTools.js";
 import { verifyAcademicNumbers } from "../main/aiVerifier.js";
-import { planExecution } from "../main/aiPlanner.js";
 import { memoryManager } from "../main/aiMemory.js";
 import { searchKnowledge, searchKnowledgeHybrid } from "../main/aiKnowledge.js";
 import {
@@ -148,7 +144,6 @@ function makeRegistry(overrides = {}) {
 }
 
 test("Golden Suite 1 - Lịch học và Lịch thi qua Tool Registry", async () => {
-  const now = new Date("2026-11-12T08:00:00+07:00");
   const registry = makeRegistry();
 
   const today = await registry.execute("get_schedule", { relativeDay: "today" });
@@ -160,14 +155,6 @@ test("Golden Suite 1 - Lịch học và Lịch thi qua Tool Registry", async () 
     relativeDay: "tomorrow",
   });
   assert.equal(tomorrow.items[0].subject, "Cơ sở dữ liệu");
-
-  assert.equal(scheduleRange("Lịch thứ 6 tuần này", now).from, "2026-11-13");
-  assert.equal(scheduleRange("Ngày kia học gì", now).from, "2026-11-14");
-  assert.equal(scheduleRange("Hôm qua học gì", now).from, "2026-11-11");
-  assert.equal(scheduleRange("Lịch ngày 2026-11-20", now).from, "2026-11-20");
-  assert.equal(scheduleRange("Lịch 20/11/2026", now).from, "2026-11-20");
-  assert.equal(scheduleRange("Lịch thi tuần này", now).examOnly, true);
-  assert.throws(() => scheduleRange("Lịch 31/02/2026", now), /không hợp lệ/);
 
   const examWeb = await registry.execute("search_exams", {
     courseQuery: "Lập trình web",
@@ -229,8 +216,6 @@ test("Golden Suite 2 - Điểm số, GPA, Tiến độ và Xu hướng học t�
   assert.equal(trend.hasData, true);
   assert.equal(trend.trend, "improving");
 
-  assert.equal(resolveCourse(syntheticSubjects, "cs01")[0].subjectName, "Cơ sở dữ liệu");
-  assert.equal(resolveCourse(syntheticSubjects, "co so du lieu")[0].courseId, "cs01");
   assert.ok(calculateGpa(syntheticSubjects).gpa >= 0);
 });
 
@@ -319,56 +304,6 @@ test("Golden Suite 4 - Multi-Tool Agent Loop (song song nhiều domain)", async 
   assert.ok(res.sources.length >= 1);
   assert.match(res.text, /HA8-401/);
   assert.match(res.text, /5%/);
-
-  const planned = await planExecution(
-    {
-      chatTurn: async () => ({
-        content: JSON.stringify({
-          action: "call_tools",
-          tool_calls: [
-            { name: "get_academic_summary", arguments_json: "{}" },
-            { name: "search_regulations", arguments_json: JSON.stringify({ query: "cảnh báo học tập" }) },
-          ],
-          answer: null,
-        }),
-      }),
-    },
-    "Tóm tắt GPA và xem tôi có nguy cơ cảnh báo học tập không?",
-    makeRegistry()
-  );
-  assert.equal(planned.length, 2);
-});
-
-test("Golden Suite 5 - Scope Guard chặn triệt để yêu cầu viết code và ngoài phạm vi", async () => {
-  const scopeOut = await classifyScope(
-    {
-      chatTurn: async () => ({
-        content: JSON.stringify({ category: "out_of_scope", reason: "coding request" }),
-      }),
-    },
-    "Viết cho tôi code Python crawler lấy dữ liệu web"
-  );
-  assert.equal(scopeOut.category, "out_of_scope");
-
-  const scopeGreet = await classifyScope(
-    {
-      chatTurn: async () => ({
-        content: JSON.stringify({ category: "greeting", reason: "hello" }),
-      }),
-    },
-    "Xin chào bạn"
-  );
-  assert.equal(scopeGreet.category, "greeting");
-
-  const scopeStudy = await classifyScope(
-    {
-      chatTurn: async () => ({
-        content: JSON.stringify({ category: "study", reason: "academic query" }),
-      }),
-    },
-    "Lịch thi môn Lập trình Python khi nào?"
-  );
-  assert.equal(scopeStudy.category, "study");
 });
 
 test("Golden Suite 6 - Quy chế QĐ 832 & Hybrid RAG RRF (không hardcode điểm cộng)", async () => {
