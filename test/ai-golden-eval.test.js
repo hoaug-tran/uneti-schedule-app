@@ -214,7 +214,8 @@ test("Golden Suite 2 - Điểm số, GPA, Tiến độ và Xu hướng học t�
 
   const trend = await registry.execute("get_learning_trend");
   assert.equal(trend.hasData, true);
-  assert.equal(trend.trend, "improving");
+  assert.equal(trend.trend, null);
+  assert.equal(trend.semesters[0].inProgress, true);
 
   assert.ok(calculateGpa(syntheticSubjects).gpa >= 0);
 });
@@ -484,11 +485,11 @@ test("Golden Suite 9 - Audit regressions: schedule cache boundaries, trend null/
   });
   assert.equal(multiSim.scope, "multi_course");
   assert.equal(multiSim.items.length, 2);
-  assert.equal(multiSim.creditsAdded, 0);
+  assert.equal(multiSim.creditsAdded, 3);
   assert.equal(multiSim.projectedGpa, "3.67");
   assert.equal(
     verifyAcademicNumbers(
-      "Khi cải thiện cả 2 môn lên B+ (3.5), tổng tín chỉ tính GPA vẫn là 9 tín chỉ (không cộng thêm) và GPA tăng từ 2.17 lên 3.67 (tăng 1.50).",
+      "Khi cả 2 môn lên B+ (3.5), tổng tín chỉ tính GPA là 9 tín chỉ và GPA tăng từ 3.00 lên 3.67 (tăng 0.67).",
       {
         facts: formatToolResultToFacts(multiSim),
         toolResultsText: [JSON.stringify(multiSim)],

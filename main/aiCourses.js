@@ -1,0 +1,164 @@
+import { calculateGpa, isGpaSubject, parseSemesterOrder } from "../app/utils/gpa.js";
+import { courseKeyOf, numberOf } from "../app/utils/format.js";
+import { fold, normalizeQuery } from "./aiKnowledge.js";
+
+const wordsOf = (text) => fold(text).match(/[a-z0-9+#]+/g) ?? [];
+
+const initialsOf = (name) =>
+  wordsOf(name)
+    .map((word) => (/^\d/.test(word) ? word : word[0]))
+    .join("");
+
+export function matchesName(query, name) {
+  const words = wordsOf(query);
+  const q = words.join(" ");
+  const target = wordsOf(name).join(" ");
+  if (q.length < 2 || !target) return false;
+  return (
+    target.includes(q) ||
+    (target.length > 3 && q.includes(target)) ||
+    words.every((word) => target.split(" ").includes(word)) ||
+    (words.length === 1 && q.length > 2 && initialsOf(name).startsWith(q))
+  );
+}
+
+const uniqueByKey = (rows) => [
+  ...new Map(rows.map((row) => [courseKeyOf(row), row])).values(),
+];
+
+export function matchCourses(subjects, queryText) {
+  const words = wordsOf(queryText).filter((word) => word !== "mon");
+  const q = words.join(" ");
+  if (!q) return [];
+  const nameOf = (row) => wordsOf(row.subjectName).join(" ");
+  const steps = [
+    (row) => {
+      const code = fold(row.courseId).trim();
+      return code.length > 1 && (code === q || words.includes(code));
+    },
+    (row) => nameOf(row) === q,
+    (row) => q.length > 1 && nameOf(row).includes(q),
+    (row) => nameOf(row).length > 2 && q.includes(nameOf(row)),
+    (row) => words.every((word) => nameOf(row).split(" ").includes(word)),
+    (row) => words.every((word) => word.length > 1 && nameOf(row).includes(word)),
+    (row) => q.length > 2 && initialsOf(row.subjectName) === words.join(""),
+    (row) => q.length > 2 && initialsOf(row.subjectName).startsWith(words.join("")),
+  ];
+  for (const step of steps) {
+    const found = subjects.filter(step);
+    if (found.length) return uniqueByKey(found);
+  }
+  return [];
+}
+
+const compact = (label) => fold(label).replace(/\s+/g, "");
+
+// Maps "kỳ này", "kỳ trước", "kỳ 2 năm 3", "hk1 2024-2025" to stored labels.
+export function resolveSemesters(text, data) {
+  const labels = [
+    ...new Set(
+      [
+        ...Object.keys(data?.semesterSummaries || {}),
+        ...(data?.subjects || []).map((row) => row.semester),
+      ].filter(Boolean)
+    ),
+  ].sort((a, b) => parseSemesterOrder(a) - parseSemesterOrder(b));
+  if (!labels.length) return [];
+  const q = normalizeQuery(text)
+    .replace(/\bsemester\b/g, "ky")
+    .replace(/\bhk\s*(\d)/g, "ky $1")
+    .replace(/\bhoc ky\b/g, "ky");
+  const direct = labels.filter((label) => compact(q).includes(compact(label)));
+  if (direct.length) return direct;
+
+  const isMain = (label) => parseSemesterOrder(label) % 10 < 3;
+  const main = labels.filter(isMain);
+  const startYears = [
+    ...new Set(main.map((label) => Math.floor(parseSemesterOrder(label) / 10))),
+  ];
+  const current =
+    labels.find((label) => compact(label) === compact(data.currentSemester)) ??
+    main.at(-1);
+  const inYear = (label, year) =>
+    Math.floor(parseSemesterOrder(label) / 10) === year;
+
+  const term = Number(q.match(/\bky (?:thu )?([1-9]\d?)\b/)?.[1]) || null;
+  const years = q.match(/\b(20\d{2})\s*[-/]\s*(20)?\d{2}\b/);
+  const yearWord = q.match(
+    /\bnam (?:thu )?(nhat|hai|ba|tu|nam|1|2|3|4|5|6)\b/
+  )?.[1];
+  const nth = { nhat: 1, hai: 2, ba: 3, tu: 4, nam: 5 };
+  const wantedYear = years
+    ? Number(years[1])
+    : yearWord
+      ? startYears[(nth[yearWord] ?? Number(yearWord)) - 1]
+      : null;
+  if (/\bky (?:he|phu)\b/.test(q)) {
+    const summers = labels.filter((label) => !isMain(label));
+    return wantedYear
+      ? summers.filter((label) => inYear(label, wantedYear))
+      : summers;
+  }
+  if (wantedYear)
+    return labels.filter(
+      (label) =>
+        inYear(label, wantedYear) &&
+        (!term || parseSemesterOrder(label) % 10 === term)
+    );
+  if (term) return main[term - 1] ? [main[term - 1]] : [];
+  if (/\bky (?:nay|hien tai)\b|\bthis ky\b|\bcurrent ky\b/.test(q))
+    return current ? [current] : [];
+  if (/\bky (?:truoc|vua roi|vua qua|gan nhat)\b|\blast ky\b|\bprevious ky\b/.test(q)) {
+    const previous = main[main.indexOf(current) - 1];
+    return previous ? [previous] : [];
+  }
+  return [];
+}
+
+const pickCourse = (row) => ({
+  subject: row.subjectName,
+  credits: row.credits,
+  score: numberOf(row.bestGraded?.finalScore),
+  letter: row.bestGraded?.letter ?? null,
+});
+
+export function courseStats(courses) {
+  const graded = courses.filter((row) => row.bestGraded);
+  const scored = graded
+    .filter((row) => isGpaSubject(row) && numberOf(row.bestGraded.finalScore) !== null)
+    .sort((a, b) => b.bestGraded.finalScore - a.bestGraded.finalScore);
+  const byLetter = {};
+  for (const row of graded.filter(isGpaSubject)) {
+    const letter = row.bestGraded.letter || "?";
+    byLetter[letter] = (byLetter[letter] || 0) + 1;
+  }
+  const top = scored[0]?.bestGraded.finalScore;
+  const bottom = scored.at(-1)?.bestGraded.finalScore;
+  const { gpa, credits } = calculateGpa(
+    graded.map((row) => ({
+      ...row,
+      finalScore: row.bestGraded.finalScore,
+      gradePoint: row.bestGraded.gradePoint,
+      letter: row.bestGraded.letter,
+    }))
+  );
+  return {
+    courses: courses.length,
+    totalCredits: courses.reduce((sum, row) => sum + (Number(row.credits) || 0), 0),
+    pendingCourses: courses.filter((row) => row.isPending).length,
+    gpaCoursesByLetter: byLetter,
+    ...(credits ? { gpa4: gpa.toFixed(2), gpaCredits: credits } : {}),
+    ...(scored.length
+      ? {
+          highest: scored
+            .filter((row) => row.bestGraded.finalScore === top)
+            .slice(0, 5)
+            .map(pickCourse),
+          lowest: scored
+            .filter((row) => row.bestGraded.finalScore === bottom)
+            .slice(0, 5)
+            .map(pickCourse),
+        }
+      : {}),
+  };
+}

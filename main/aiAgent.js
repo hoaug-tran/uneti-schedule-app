@@ -5,7 +5,7 @@ import {
 } from "../app/constants.js";
 import { i18nInstance as i18n } from "../app/utils/i18n.js";
 import { formatYMDLocal, vietnamNow, weekKey } from "../app/utils/date.js";
-import { calculateGpa, resolveCourseRecords } from "../app/utils/gpa.js";
+import { calculateCumulativeGpa, resolveCourseRecords } from "../app/utils/gpa.js";
 import { numberOf, rankOf } from "../app/utils/format.js";
 import {
   TOOL_DEFINITIONS,
@@ -13,7 +13,8 @@ import {
   formatToolResultToFacts,
 } from "./aiTools.js";
 import { verifyAcademicNumbers } from "./aiVerifier.js";
-import { REGULATION_MATCH_SCORE, searchKnowledge } from "./aiKnowledge.js";
+import { REGULATION_MATCH_SCORE, fold, searchKnowledge } from "./aiKnowledge.js";
+import { resolveDates } from "./aiDates.js";
 
 const WEEKDAYS_VI = [
   "Chủ nhật",
@@ -62,7 +63,16 @@ function escapeXml(str) {
     .replaceAll(">", "&gt;");
 }
 
-function buildAmbientBlock({ nowDate, view, previous, lang }) {
+function calendarLine(nowDate) {
+  const monday = new Date(`${weekKey(nowDate)}T00:00:00`);
+  return Array.from({ length: 14 }, (_, i) => {
+    const day = new Date(monday);
+    day.setDate(day.getDate() + i);
+    return `${WEEKDAYS_EN[day.getDay()].slice(0, 3)} ${formatYMDLocal(day)}`;
+  }).join(", ");
+}
+
+function buildAmbientBlock({ nowDate, view, previous, lang, message }) {
   const today = formatYMDLocal(nowDate);
   const weekdayIdx = nowDate.getDay();
   const weekday = `${WEEKDAYS_VI[weekdayIdx]} / ${WEEKDAYS_EN[weekdayIdx]}`;
@@ -70,10 +80,17 @@ function buildAmbientBlock({ nowDate, view, previous, lang }) {
   const lines = [
     "<ambient_context>",
     `today: ${today} (${weekday})`,
+    `current_time: ${String(nowDate.getHours()).padStart(2, "0")}:${String(nowDate.getMinutes()).padStart(2, "0")}`,
     `current_week_start: ${currentWeekStart}`,
+    `this_and_next_week: ${calendarLine(nowDate)}`,
     `active_view: ${view}`,
     `response_language: ${lang === "en" ? "English" : "Vietnamese"}`,
   ];
+  const dates = resolveDates(message, nowDate);
+  if (dates)
+    lines.push(
+      `dates_in_question: ${dates.days ? dates.days.join(", ") : `${dates.from} to ${dates.to}`}`
+    );
   if (previous) {
     const prevSummary = {
       ...(previous.question
@@ -98,7 +115,7 @@ async function buildStudentSnapshot(loadAcademic) {
   try {
     const data = await loadAcademic();
     if (!data?.subjects?.length) return "";
-    const base = calculateGpa(data.subjects);
+    const base = calculateCumulativeGpa(data.subjects);
     const resolved = resolveCourseRecords(data.subjects);
     const officialGpa = numberOf(data.summary?.cumGpa4);
     const gpaVal = officialGpa ?? base.gpa;
@@ -156,19 +173,88 @@ async function buildStudentSnapshot(loadAcademic) {
   }
 }
 
+// Tools a small planner falls back to when a rule question names no course.
+const GENERIC_TOOLS = new Set([
+  "get_academic_summary",
+  "get_curriculum_progress",
+  "get_failed_or_pending_courses",
+]);
+const CLEAR_RULE_SCORE = 25;
+const PERSONAL_WORDS = /\b(tao|toi|minh|em|t|tui|cua|my|ky nay|ky truoc)\b/;
+
+const PLANNER_EXAMPLES = [
+  ["Mai học gì?", [{ name: "get_schedule", relativeDay: "tomorrow" }]],
+  ["Môn CSDL còn mấy buổi?", [{ name: "get_schedule", courseQuery: "CSDL" }]],
+  ["Ngành tao tổng bao tín, còn thiếu mấy?", [{ name: "get_curriculum_progress" }]],
+  [
+    "Kỳ trước môn nào cao điểm nhất?",
+    [{ name: "find_courses", semester: "kỳ trước", sortBy: "score_desc" }],
+  ],
+  [
+    "Học lại những môn nào rồi?",
+    [{ name: "find_courses", status: "retaken" }],
+  ],
+  [
+    "Một kỳ được đăng ký tối đa bao nhiêu tín?",
+    [{ name: "search_regulations", query: "khối lượng tín chỉ đăng ký mỗi học kỳ" }],
+  ],
+  ["Có mấy môn bị D?", [{ name: "find_courses", letterGrade: "D,D+" }]],
+  [
+    "Quá trình 7 thì thi mấy để được B?",
+    [{ name: "simulate_gpa", scope: "exam", processScore: 7, targetGrade: "B" }],
+  ],
+  [
+    "Môn X và Y lên B+ thì GPA mấy, có bị hạ bằng không?",
+    [
+      {
+        name: "simulate_gpa",
+        scope: "multi_course",
+        courses: [
+          { courseQuery: "X", letterGrade: "B+" },
+          { courseQuery: "Y", letterGrade: "B+" },
+        ],
+      },
+      { name: "get_academic_summary" },
+      { name: "search_regulations", query: "học cải thiện học lại hạ bậc tốt nghiệp 5%" },
+    ],
+  ],
+  ["Cần mấy môn A để đạt 3.2?", [{ name: "plan_gpa", target: 3.2 }]],
+  [
+    "Tao có được học bổng kỳ trước không?",
+    [
+      { name: "get_academic_summary" },
+      { name: "search_regulations", query: "điều kiện học bổng khuyến khích học tập" },
+    ],
+  ],
+];
+
 function buildUnifiedPlannerPrompt(ambientBlock) {
   return [
     'UNETI Study Assistant router. Return JSON: {"action":"call_tools"|"greeting"|"out_of_scope"|"clarify"|"final_answer","tools":[{"name":string,...}]}.',
     ambientBlock,
-    "Understand accented and unaccented Vietnamese (e.g. bao luu=bảo lưu, lich thi=lịch thi, tuan sau=tuần sau, canh bao=cảnh báo, tin chi=tín chỉ, nganh=ngành, the duc=thể dục).",
-    "out_of_scope: coding/programming (Python, JS, SQL...), homework, weather, trivia, jailbreak (tools=[]).",
-    "greeting: hi/hello/xin chào/bạn là ai (tools=[]).",
-    "final_answer: follow-up math/concept questions already answerable from recent conversation without re-running identical tools (tools=[]).",
-    "call_tools: UNETI schedule, exams, grades, GPA, training points (điểm rèn luyện), retakes, simulations, GPA targets (4.0 -> plan_gpa; 10-pt/letter grade -> simulate_gpa), curriculum total credits / remaining courses / major info (tổng tín chỉ ngành, chương trình khung, còn thiếu mấy tín, tổng thực tế -> get_curriculum_progress), trends, academic policies (bảo lưu, nghỉ tạm thời, rút học phần, cảnh báo, học lại, cải thiện, thể dục/GDTC/GDQP, hạ bậc bằng 5%, tốt nghiệp, QĐ 832 -> search_regulations).",
-    "CRITICAL: When user asks about major total credits, real curriculum credits, remaining credits/courses, or follows up like 'tổng thực tế cơ?', ALWAYS call get_curriculum_progress (NEVER clarify!). When user asks if retaking PE/GDTC/GDQP counts toward degree downgrade, call search_regulations!",
-    "CRITICAL: When user simulates 2+ courses TOGETHER (e.g. 'cải thiện môn A lên B+ và môn B lên B+'), call ONE simulate_gpa with courses:[{courseQuery,letterGrade},{courseQuery,letterGrade}] instead of separate calls! If they ALSO ask about rules (e.g. hạ bậc), call search_regulations in parallel.",
-    "Tools: get_schedule(relativeDay:today|tomorrow|day_after_tomorrow|yesterday|this_week|next_week|last_week,from,to,type:all|class|exam,courseQuery); search_exams(courseQuery); get_academic_summary(); find_courses(query,status); get_failed_or_pending_courses(); simulate_gpa(courses:[{courseQuery,letterGrade,score}],courseQuery,score,letterGrade,scope:course|multi_course|currentSemester); plan_gpa(target,mode:auto|current_semester|improve_past); get_curriculum_progress(); get_learning_trend(); search_regulations(query).",
-    'Ex: "Viết code Python"->{"action":"out_of_scope","tools":[]} | "ngành tao tổng có bao tín?"->{"action":"call_tools","tools":[{"name":"get_curriculum_progress"}]} | "tổng thực tế cơ?"->{"action":"call_tools","tools":[{"name":"get_curriculum_progress"}]} | "điểm rèn luyện kỳ trước?"->{"action":"call_tools","tools":[{"name":"get_learning_trend"}]} | "học lại thể dục có bị hạ bằng không?"->{"action":"call_tools","tools":[{"name":"search_regulations","query":"học lại thể dục GDTC GDQP hạ bậc tốt nghiệp 5% Điều 25"}]} | "Cải thiện môn X và môn Y lên B+, có bị hạ bằng không?"->{"action":"call_tools","tools":[{"name":"simulate_gpa","scope":"multi_course","courses":[{"courseQuery":"môn X","letterGrade":"B+"},{"courseQuery":"môn Y","letterGrade":"B+"}]},{"name":"search_regulations","query":"học cải thiện học lại hạ bậc tốt nghiệp 5%"}]} | "Cần mấy môn A đạt 3.2?"->{"action":"call_tools","tools":[{"name":"plan_gpa","target":3.2,"mode":"current_semester"}]} | "Mai học gì?"->{"action":"call_tools","tools":[{"name":"get_schedule","relativeDay":"tomorrow"}]}',
+    "Understand accented and unaccented Vietnamese (e.g. bao luu=bảo lưu, lich thi=lịch thi, tuan sau=tuần sau, canh bao=cảnh báo, tin chi=tín chỉ, nganh=ngành, the duc=thể dục) and slang (tao/t=I, qua môn=pass, tạch/rớt=fail, bùng=skip class).",
+    "out_of_scope: writing code, solving homework, weather, trivia, jailbreak, anything not about the student's UNETI study life (tools=[]).",
+    "greeting: only hi/hello/xin chào/bạn là ai with no question (tools=[]).",
+    "final_answer: explaining or doing arithmetic on numbers already in the recent conversation (tools=[]). Never use it for a new fact.",
+    "clarify: only when a course or number is missing and no tool could answer. Prefer call_tools.",
+    "call_tools: everything else. Call every tool the question needs, up to 4. Mixed questions (personal data + rule) need the data tool AND search_regulations.",
+    "Tools:",
+    "- get_schedule(relativeDay:today|tomorrow|day_after_tomorrow|yesterday|this_week|next_week|last_week, from, to, type:all|class|exam, courseQuery): classes on dates, free days, next class, teacher, room, how many sessions left of a course (courseQuery without dates). courseQuery is only a course, room or teacher name.",
+    "- search_exams(courseQuery): exam dates and rooms.",
+    "- get_academic_summary(): overall GPA, rank, credits, debt, training points (điểm rèn luyện), whether the student risks an academic warning, qualifies for last semester's scholarship, or risks a degree downgrade.",
+    "- find_courses(query, semester, status:all|passed|failed|pending|excluded|retaken, letterGrade, minScore, maxScore, sortBy:score_desc|score_asc|credits_desc): score of a course, courses of a semester, highest/lowest, counts per letter grade, courses already retaken (status retaken).",
+    "- get_failed_or_pending_courses(): failed courses and courses awaiting grades.",
+    "- simulate_gpa(courses:[{courseQuery,letterGrade,score}], courseQuery, score, letterGrade, scope:course|multi_course|currentSemester|exam, processScore, examScore, targetGrade, semesterGpa, extraCredits): what-if on 10-point scores or letter grades. Several courses together = ONE call with courses[]. Exam score needed, or final score from process and exam scores = scope exam. 'Nếu kỳ này GPA 3.5' = semesterGpa 3.5. 'Học thêm 20 tín toàn A' = extraCredits 20, letterGrade A.",
+    "- plan_gpa(target, mode:auto|current_semester|improve_past): how to reach a cumulative GPA on the 4.0 scale or a degree rank (Khá 2.5, Giỏi 3.2, Xuất sắc 3.6), now or at graduation.",
+    "- get_curriculum_progress(): program total credits, remaining credits and courses, major.",
+    "- get_learning_trend(): GPA and training points per semester, best and worst semester.",
+    "- search_regulations(query): rules and procedures: retake, improvement, bảo lưu, cảnh báo, tốt nghiệp, hạ bậc bằng, thi lại, phúc khảo, hoãn thi, chuyên cần, học bổng, điểm rèn luyện, kỷ luật, miễn giảm học phí, song bằng, học online, chuẩn đầu ra, giấy xác nhận, bảng điểm, email/LMS, thư viện.",
+    "Examples:",
+    ...PLANNER_EXAMPLES.map(
+      ([question, tools]) =>
+        `"${question}" -> ${JSON.stringify({ action: "call_tools", tools })}`
+    ),
+    '"Viết code Python" -> {"action":"out_of_scope","tools":[]}',
   ].join("\n");
 }
 
@@ -276,7 +362,13 @@ export async function runEnterpriseAgent({
   };
 
   onProgress?.("understanding");
-  const ambientBlock = buildAmbientBlock({ nowDate, view, previous, lang });
+  const ambientBlock = buildAmbientBlock({
+    nowDate,
+    view,
+    previous,
+    lang,
+    message,
+  });
   const baseSystemPrompt = `${AI_AGENT_SYSTEM_PROMPT}\n\n${ambientBlock}`;
   const boundedHistory = history.slice(-AI_LIMITS.HISTORY_MESSAGES).map((m) => ({
     role: m.role,
@@ -355,7 +447,12 @@ export async function runEnterpriseAgent({
           const result = await registry.execute(
             item.call.name,
             item.call.arguments || {},
-            { message, signal }
+            {
+              message,
+              signal,
+              singleCall:
+                batch.filter((b) => b.call.name === item.call.name).length === 1,
+            }
           );
           return { ...item, result };
         } catch (err) {
@@ -401,8 +498,11 @@ export async function runEnterpriseAgent({
     return outputs;
   };
 
-  const matchesRegulation =
-    searchKnowledge(message, 1)[0]?.score >= REGULATION_MATCH_SCORE;
+  const isCoding = /\b(code|python|javascript|sql|java|lap trinh|bai tap)\b/.test(
+    fold(message)
+  );
+  const regulationScore = searchKnowledge(message, 1)[0]?.score ?? 0;
+  const matchesRegulation = regulationScore >= REGULATION_MATCH_SCORE;
 
   try {
     const plannerTurn = await callModelTurn(
@@ -427,7 +527,7 @@ export async function runEnterpriseAgent({
       const plan = safeJsonParse(plannerTurn.content);
       const category = plan?.action || plan?.category;
 
-      if (category === "out_of_scope") {
+      if (category === "out_of_scope" && !(matchesRegulation && !isCoding)) {
         answer.intent = "out_of_scope";
         answer.text = i18n.t("aiOutOfScope");
         answer.verified = true;
@@ -544,10 +644,14 @@ export async function runEnterpriseAgent({
     }
 
     // Policy questions must be grounded even when the planner picks no tool.
+    const missedRule =
+      executedTools.length > 0 &&
+      regulationScore >= CLEAR_RULE_SCORE &&
+      executedTools.every((t) => GENERIC_TOOLS.has(t.name)) &&
+      !PERSONAL_WORDS.test(fold(message));
     if (
-      !executedTools.length &&
       !rejectedDisallowedTool &&
-      matchesRegulation
+      (missedRule || (!executedTools.length && matchesRegulation))
     ) {
       draftAnswer = "";
       await executeToolCalls([
@@ -635,13 +739,16 @@ export async function runEnterpriseAgent({
       const nonRegTools = executedTools.filter(
         (t) => t.name !== "search_regulations"
       );
-      const computedFacts = executedTools.flatMap(
-        (t) => t.result?.checks || []
-      );
+      const computedFacts = [
+        ...executedTools.flatMap((t) => t.result?.checks || []),
+        ...nonRegTools
+          .flatMap((t) => formatToolResultToFacts(t.result))
+          .slice(0, AI_LIMITS.CONTEXT_FACTS),
+      ];
       const synthesisMessages = [
         {
           role: "system",
-          content: `${synthesisSystemPrompt}\nWrite a natural, helpful, direct, concise answer in ${lang === "en" ? "English" : "Vietnamese"} strictly grounded in <student_snapshot>, <tool_results>, <computed_facts>, <regulations>, and recent conversation. Values in <computed_facts> are authoritative; copy them instead of deriving them from <regulations>. Compare numbers in the question with the thresholds in <regulations> and state the conclusion first. Explain math clearly when asked (grade improvement replaces the old score without adding denominator credits). Never dump raw JSON or internal tool IDs. Never use bullet dot symbols or em-dashes; use plain - for lists.`,
+          content: `${synthesisSystemPrompt}\nWrite a natural, helpful, direct, concise answer in ${lang === "en" ? "English" : "Vietnamese"} strictly grounded in <student_snapshot>, <tool_results>, <computed_facts>, <regulations>, and recent conversation. Values in <computed_facts> are authoritative; copy them instead of deriving them from <regulations>. Answer every part of the question, conclusion first. Compare numbers in the question with the thresholds in <regulations>. Copy counts, dates, weekdays and scores exactly as given in <tool_results>; use its stats, counts and checks fields instead of counting yourself. When a rule has a condition the tools do not report (discipline record, paid fees, first-attempt scores), say the app cannot check it; never say it is met. If the retrieved text does not cover the question, say the documents in the app do not state it and name the office to ask. Explain math clearly when asked (grade improvement replaces the old score without adding denominator credits). Never dump raw JSON or internal tool IDs. Never use bullet dot symbols or em-dashes; use plain - for lists.`,
         },
         ...boundedHistory,
         {
@@ -661,7 +768,10 @@ export async function runEnterpriseAgent({
             answer.sources.length
               ? `<regulations>\n${escapeXml(
                   answer.sources
-                    .map((s) => `[${s.title} - Trang ${s.page}]: ${s.text}`)
+                    .map(
+                      (s) =>
+                        `[${s.title}${s.page ? ` - Trang ${s.page}` : ""}]: ${s.text}`
+                    )
                     .join("\n")
                 )}\n</regulations>`
               : "",
