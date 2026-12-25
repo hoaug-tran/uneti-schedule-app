@@ -127,8 +127,10 @@ Ví dụ:
 - “Kỳ này toàn B+ thì có lên được 3.2 không?”
 - “Điểm rèn luyện kỳ trước của mình?”
 - “Học lại thể dục có bị hạ bằng không?”
+- “Quá trình 7 thì thi mấy để được B?”
+- “Kỳ trước mình có đủ điều kiện học bổng không?”
 
-Trợ lý tra cứu lịch, điểm, tiến độ tín chỉ theo ngành, chuyên ngành và khóa; mô phỏng nhiều môn hoặc cả học kỳ; phân tích kết quả học tập và tìm quy chế, gồm Quyết định 832.
+Trợ lý tra cứu lịch, điểm, tiến độ tín chỉ theo ngành, chuyên ngành và khóa; mô phỏng nhiều môn hoặc cả học kỳ; tính điểm thi cần đạt và phân tích kết quả học tập. Kho quy định gồm Quyết định 832 và các tài liệu công khai của Trường về điểm rèn luyện, học bổng, miễn giảm học phí, kỷ luật, thủ tục và thư viện.
 
 <p align="center">
   <a href="assets/img/ai-assistant.png"><img src="assets/img/ai-assistant.png" width="80%" alt="Trợ lý học tập AI và lịch sử trò chuyện" /></a>

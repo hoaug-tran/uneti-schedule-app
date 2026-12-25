@@ -127,8 +127,10 @@ Ask in Vietnamese, with or without diacritics, or in English. For example:
 - "Can I reach 3.2 if I get B+ in every course this semester?"
 - "What was my conduct score last semester?"
 - "Does retaking Physical Education lower my degree classification?"
+- "With a process score of 7, what exam score do I need for a B?"
+- "Did I meet the scholarship conditions last semester?"
 
-The assistant can look up schedules, grades, credit progress for your major, specialization, and cohort; simulate several courses together; examine academic trends; and search academic regulations, including UNETI's Decision 832.
+The assistant can look up schedules, grades, credit progress for your major, specialization, and cohort; simulate several courses together; work out required exam scores; and examine academic trends. Its regulation library covers UNETI's Decision 832 and the university's public documents on conduct scores, scholarships, tuition exemptions, discipline, procedures, and the library.
 
 <p align="center">
   <a href="assets/img/ai-assistant.png"><img src="assets/img/ai-assistant.png" width="80%" alt="AI study assistant and conversation history" /></a>

@@ -34,7 +34,7 @@ flowchart TD
 
 1. **Kiểm tra đầu vào:** `validateAiQuestion` chặn câu rỗng, quá dài, có mật khẩu hoặc API key. Khi công tắc chia sẻ tắt, AI không đọc dữ liệu cá nhân.
 2. **Phân loại và chọn công cụ:** một lượt gọi model trả về JSON gồm hành động và danh sách công cụ. Yêu cầu ngoài học vụ (viết code, giải bài tập, thời tiết, ép bỏ quy tắc) bị chặn trước khi chạm vào dữ liệu.
-3. **Chạy công cụ:** nếu model không trả kế hoạch, agent chuyển sang `tool_calls` gốc, tối đa 3 bước. Câu hỏi khớp rõ với quy chế luôn được tra `search_regulations`, kể cả khi model không chọn công cụ nào.
+3. **Chạy công cụ:** nếu model không trả kế hoạch, agent chuyển sang `tool_calls` gốc, tối đa 3 bước. Câu hỏi khớp rõ với quy chế luôn được tra `search_regulations`, kể cả khi model không chọn công cụ hoặc chọn nhầm công cụ tổng quan. Ngày trong câu hỏi, điểm quá trình và điểm thi được đọc bằng code, ưu tiên hơn tham số model đưa ra.
 4. **Tổng hợp và kiểm tra:** câu trả lời được đối chiếu với kết quả công cụ. Số nào không có trong dữ liệu sẽ bị chặn, lệch thì tự sửa một lần, vẫn lệch thì dùng kết quả công cụ.
 
 ## 2. Thành phần chính
@@ -44,16 +44,21 @@ flowchart TD
 | Agent | `main/aiAgent.js` | Phân loại, chọn công cụ, vòng lặp công cụ, tự sửa |
 | Điều phối | `main/aiAssistant.js` | Kiểm tra câu hỏi, làm sạch đầu ra, gọi agent |
 | Công cụ | `main/aiTools.js` | 10 công cụ chỉ đọc, loại bỏ thông tin định danh |
+| Lịch | `main/aiScheduleTools.js`, `main/aiDates.js` | Đổi thứ, ngày, tuần, tháng trong câu hỏi thành ngày cụ thể; lọc và đếm buổi học, buổi thi |
+| Môn học | `main/aiCourses.js` | Khớp tên môn, tên viết tắt, mã môn và học kỳ |
+| Đối chiếu quy chế | `main/aiAcademicChecks.js` | Mốc hạ bậc tốt nghiệp, cảnh báo học tập, học bổng, kế hoạch tốt nghiệp |
 | Kết nối model | `main/aiClient.js` | OpenAI-compatible và Ollama, `ping`, `health`, `chatTurn`, `embed` |
 | Gateway | `scripts/ai-gateway.js` | Lọc tool, chặn role `system` từ client, giới hạn hàng đợi và tốc độ |
-| Kiến thức quy chế | `main/aiKnowledge.js`, `app/knowledge/uneti.js` | Tra cứu quy chế QĐ 832, tài liệu Phòng Đào tạo và chương trình 2026 kèm nguồn, số trang |
+| Kiến thức quy chế | `main/aiKnowledge.js`, `app/knowledge/uneti.js` | Tra cứu QĐ 832, các quyết định về rèn luyện, học bổng, miễn giảm, kỷ luật, hướng dẫn thủ tục và chương trình 2026 kèm nguồn, số trang nếu có |
 | Kiểm tra số liệu | `main/aiVerifier.js` | Đối chiếu số trong câu trả lời với dữ liệu gốc |
 | Lịch sử chat | `main/aiChatStore.js`, `main/aiMemory.js` | Lưu theo tài khoản, mã hóa, cô lập phiên |
 | Giao diện | `app/aiChat.js` | Khung chat, lịch sử, cài đặt, hiển thị Markdown bằng DOM thuần |
 
 ### Tra cứu quy chế
 
-Kết hợp ba cách xếp hạng rồi gộp bằng Reciprocal Rank Fusion: BM25F (tiêu đề > từ khóa > nội dung), cosine trên n-gram con của từ, và embedding (tùy chọn qua Ollama `/api/embed`). Không cộng điểm thủ công theo từ khóa. Mỗi đoạn kiến thức có nguồn, số trang và phạm vi áp dụng.
+Kết hợp ba cách xếp hạng rồi gộp bằng Reciprocal Rank Fusion: BM25F (tiêu đề > từ khóa > nội dung), cosine trên n-gram con của từ, và embedding (tùy chọn qua Ollama `/api/embed`). Không cộng điểm thủ công theo từ khóa. Khi hai cách đầu đã khớp rõ, bước embedding được bỏ qua để trả lời nhanh hơn. Mỗi đoạn kiến thức có nguồn, phạm vi áp dụng và số trang nếu tài liệu có.
+
+Các ngưỡng dễ đọc nhầm (chuyên cần, xếp loại rèn luyện, GPA tối thiểu, loại học bổng) được so sánh bằng code rồi đưa kết luận cho model.
 
 ### Tương thích nhiều nhà cung cấp
 
@@ -65,16 +70,16 @@ Chỉ 10 công cụ này nằm trong `AI_ALLOWED_TOOLS`, ở cả client, agent 
 
 | Công cụ | Dùng để |
 | --- | --- |
-| `get_schedule` | Đọc lịch học, lịch thi theo ngày tương đối hoặc khoảng ngày. Báo rõ khi chưa có dữ liệu tuần đó thay vì kết luận được nghỉ |
-| `search_exams` | Tìm lịch thi trên các tuần đã lưu |
-| `get_academic_summary` | GPA, xếp loại, tín chỉ tích lũy, tín chỉ nợ, tín chỉ học lại, điểm rèn luyện, thông tin ngành và khóa |
-| `find_courses` | Tìm môn theo tên, mã, học kỳ hoặc trạng thái |
-| `get_failed_or_pending_courses` | Môn chưa đạt và môn chờ điểm |
-| `simulate_gpa` | Mô phỏng GPA cho một môn, nhiều môn cùng lúc hoặc cả kỳ, nhận điểm hệ 10 và điểm chữ |
-| `plan_gpa` | Điểm cần đạt để lên mục tiêu GPA, cho kỳ hiện tại và phương án cải thiện môn cũ |
+| `get_schedule` | Đọc lịch học, lịch thi theo ngày tương đối hoặc khoảng ngày. Tuần nằm giữa các tuần đã đồng bộ mà không có buổi nào là tuần trống; ngoài khoảng đó thì báo chưa có lịch |
+| `search_exams` | Tìm lịch thi trên các tuần đã lưu, buổi sắp thi xếp trước |
+| `get_academic_summary` | GPA, xếp loại, tín chỉ tích lũy, tín chỉ nợ, tín chỉ học lại, điểm rèn luyện, thông tin ngành và khóa; đối chiếu mốc hạ bậc, cảnh báo và học bổng |
+| `find_courses` | Tìm môn theo tên, mã, học kỳ, trạng thái, điểm chữ hoặc khoảng điểm; sắp xếp và thống kê |
+| `get_failed_or_pending_courses` | Môn chưa đạt, môn chờ điểm và môn đã học lại |
+| `simulate_gpa` | Mô phỏng GPA cho một môn, nhiều môn cùng lúc hoặc cả kỳ, nhận điểm hệ 10 và điểm chữ; tính điểm thi cần đạt và GPA khi học thêm tín chỉ |
+| `plan_gpa` | Điểm cần đạt để lên mục tiêu GPA, cho kỳ hiện tại, đến khi tốt nghiệp và phương án cải thiện môn cũ |
 | `get_curriculum_progress` | Đối chiếu với chương trình khung đúng ngành, chuyên ngành. Tách tín chỉ tính GPA và không tính GPA (GDTC, GDQP) |
 | `get_learning_trend` | Diễn biến GPA và điểm rèn luyện qua các kỳ |
-| `search_regulations` | Tra quy chế QĐ 832 và tài liệu Phòng Đào tạo |
+| `search_regulations` | Tra QĐ 832 và các quy định, hướng dẫn công khai của Trường |
 
 ## 4. Dữ liệu gửi cho AI
 
