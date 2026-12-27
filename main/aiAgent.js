@@ -22,7 +22,7 @@ import {
   searchKnowledge,
 } from "./aiKnowledge.js";
 import { resolveDates } from "./aiDates.js";
-import { coursesNamedIn } from "./aiCourses.js";
+import { LECTURER_WORDS, coursesNamedIn } from "./aiCourses.js";
 
 const WEEKDAYS_VI = [
   "Chủ nhật",
@@ -200,11 +200,30 @@ const DEGREE_TARGETS = [
   [/\bkha\b/, 2.5],
 ];
 
+const isCourseListing = (message, tools) =>
+  tools.length === 1 &&
+  tools[0].name === "find_courses" &&
+  tools[0].result?.totalFound > 5 &&
+  /\b(?:(?:may|bao nhieu|nhung|cac) mon|mon nao|liet ke|danh sach)\b/.test(
+    fold(message)
+  ) &&
+  !/\b(?:nhat|so sanh|vi sao|tai sao|nen|neu|trung binh)\b/.test(fold(message));
+
+// "thi" with a date asks for exam sessions; "thì" is only a particle.
+const asksExamDates = (message) =>
+  /(?:^|\s)(?:lịch )?thi(?=[\s?.,!]|$)/i.test(message) &&
+  !/\b(?:diem|qua trinh|duoc may|hoc phan|quy dinh|cam thi)\b/.test(
+    fold(message)
+  ) &&
+  Boolean(resolveDates(message, new Date()));
+
 // Tools a question cannot be answered without, whatever the planner chose.
 async function requiredTools(message, loadAcademic) {
   const q = fold(message);
-  if (!PERSONAL_WORDS.test(q)) return [];
-  const calls = [];
+  const calls = asksExamDates(message)
+    ? [{ name: "search_exams", arguments: {} }]
+    : [];
+  if (!PERSONAL_WORDS.test(q)) return calls;
   const target = DEGREE_TARGETS.find(([words]) => words.test(q))?.[1];
   if (
     target &&
@@ -217,8 +236,25 @@ async function requiredTools(message, loadAcademic) {
     !/\d+ ?(?:%|phan tram)/.test(q) &&
     /\b(?:may|bao nhieu|nao|chua|so buoi|co bi|nguy co|sap)\b/.test(q) &&
     !/\b(?:lich|tru|quy dinh|tet|le)\b/.test(q);
-  const needsScores = /\b(?:diem|qua trinh)\b/.test(q) && !needsAttendance;
-  if (needsAttendance || needsScores) {
+  const needsLecturer = LECTURER_WORDS.test(q);
+  const needsScores =
+    /\b(?:diem|qua trinh|qua chua|qua mon|dau chua|truot|rot|pass)\b/.test(q) &&
+    !needsAttendance &&
+    !needsLecturer;
+  const pendingGrade = /\b(?:neu|gia su|gia dinh)\b/.test(q)
+    ? /\b(?:toan|deu|tat ca|ca \d mon)\b.{0,20}?\b([abcd](?:\+|\b))(?!\w)/.exec(
+        q
+      )
+    : null;
+  if (pendingGrade && /\b(?:con lai|cho diem|chua co diem|ky nay)\b/.test(q))
+    calls.push({
+      name: "simulate_gpa",
+      arguments: {
+        scope: "currentSemester",
+        letterGrade: pendingGrade[1].toUpperCase(),
+      },
+    });
+  if (needsAttendance || needsScores || needsLecturer) {
     const data = await loadAcademic?.();
     const named = coursesNamedIn(message, data?.subjects || []).slice(0, 2);
     if (needsScores)
@@ -227,6 +263,10 @@ async function requiredTools(message, loadAcademic) {
           name: "find_courses",
           arguments: { query: course.courseId },
         });
+    else if (needsLecturer)
+      for (const course of named)
+        for (const name of ["get_schedule", "get_attendance"])
+          calls.push({ name, arguments: { courseQuery: course.subjectName } });
     else if (named.length)
       for (const course of named)
         calls.push({
@@ -690,9 +730,15 @@ export async function runEnterpriseAgent({
           !PERSONAL_WORDS.test(fold(message)) &&
           plannedTools.some((t) => t?.name === "search_regulations");
         await executeToolCalls(
-          isRuleOnly
-            ? plannedTools.filter((t) => !GENERIC_TOOLS.has(t?.name))
-            : plannedTools
+          plannedTools.filter(
+            (t) =>
+              !(isRuleOnly && GENERIC_TOOLS.has(t?.name)) &&
+              !(
+                t?.name === "find_courses" &&
+                asksExamDates(message) &&
+                !(t.query || t.arguments?.query)
+              )
+          )
         );
       } else if (
         (category === "study" || category === "call_tools") &&
@@ -888,6 +934,16 @@ export async function runEnterpriseAgent({
     })),
   };
 
+  // Long course lists are printed as computed: small models drop or miscount rows.
+  if (lang !== "en" && isCourseListing(message, executedTools)) {
+    const [heading, ...rows] = formatToolResultToFacts(executedTools[0].result);
+    answer.text = [heading, ...rows.map((row) => `- ${row}`)].join("\n");
+    answer.verified = true;
+    answer.elapsedMs = Date.now() - started;
+    onDelta?.(answer.text);
+    return answer;
+  }
+
   try {
     if (!draftAnswer) {
       onProgress?.("synthesizing");
@@ -897,13 +953,16 @@ export async function runEnterpriseAgent({
       const computedFacts = [
         ...executedTools.flatMap((t) => t.result?.checks || []),
         ...nonRegTools
+          .sort(
+            (a, b) => (b.name === "simulate_gpa") - (a.name === "simulate_gpa")
+          )
           .flatMap((t) => formatToolResultToFacts(t.result))
           .slice(0, AI_LIMITS.SYNTHESIS_FACTS),
       ];
       const synthesisMessages = [
         {
           role: "system",
-          content: `${synthesisSystemPrompt}\nWrite a natural, helpful, direct, concise answer in ${lang === "en" ? "English" : "Vietnamese"} strictly grounded in <student_snapshot>, <computed_facts>, <regulations>, and recent conversation. Values in <computed_facts> are authoritative; copy them instead of deriving them from <regulations>. Answer every part of the question, conclusion first. Compare numbers in the question with the thresholds in <regulations>. Copy counts, dates, weekdays and scores exactly as given in <computed_facts>; never count or recompute yourself. When asked which courses, sessions or conditions, name every one of them. When a rule has a condition the tools do not report (discipline record, paid fees, first-attempt scores), say the app cannot check it; never say it is met. If the retrieved text does not cover the question, say the documents in the app do not state it and name the office to ask. Explain math clearly when asked (grade improvement replaces the old score without adding denominator credits). Never dump raw JSON or internal tool IDs. Never use bullet dot symbols or em-dashes; use plain - for lists.`,
+          content: `${synthesisSystemPrompt}\nWrite a natural, helpful, direct, concise answer in ${lang === "en" ? "English" : "Vietnamese"} strictly grounded in <student_snapshot>, <computed_facts>, <regulations>, and recent conversation. Values in <computed_facts> are authoritative; copy them instead of deriving them from <regulations>. Answer every part of the question, conclusion first. Compare numbers in the question with the thresholds in <regulations>. Copy counts, dates, weekdays and scores exactly as given in <computed_facts>; never count or recompute yourself. When asked which courses, sessions or conditions, name every one of them. When a rule has a condition the tools do not report (discipline record, paid fees, first-attempt scores), say the app cannot check it; never say it is met. If the retrieved text does not cover the question, say the documents in the app do not state it and point to support.uneti.edu.vn. Never give a person or office name that is not in the data. Explain math clearly when asked (grade improvement replaces the old score without adding denominator credits). Never dump raw JSON or internal tool IDs. Never use bullet dot symbols or em-dashes; use plain - for lists.`,
         },
         ...boundedHistory,
         {

@@ -36,6 +36,9 @@ export function matchesName(query, name) {
 }
 
 // Words the planner copies into a course query along with the name.
+export const LECTURER_WORDS =
+  /\b(?:giang vien|giao vien|thay co|thay giao|co giao|ai day|gv|(?:thay|co) nao day)\b/;
+
 const SCORE_WORDS =
   /\b(?:diem|qua trinh|thuong ky|cuoi ky|ket thuc|tong ket|thi lai|hoc lai|thi)\b/g;
 
@@ -77,12 +80,38 @@ export function coursesNamedIn(message, courses) {
   const found = uniqueByKey(courses)
     .map((row) => ({ row, name: wordsOf(row.subjectName).join(" ") }))
     .filter(({ name }) => name.length > 5 && text.includes(` ${name} `));
+  if (!found.length) return coursesPartlyNamedIn(text, courses);
   return found
     .filter(
       ({ name }) =>
         !found.some((other) => other.name !== name && other.name.includes(name))
     )
     .map(({ row }) => row);
+}
+
+const COMMON_PAIRS =
+  /^(?:tot nghiep|tin chi|hoc phan|chuyen nganh|sinh vien|thuc tap|hoc tap|mon hoc|ky nang)$/;
+
+// "Lịch sử Đảng" or "Tư tưởng" is enough when only one course contains it.
+function coursesPartlyNamedIn(text, courses) {
+  const names = uniqueByKey(courses).map((row) => ({
+    row,
+    words: wordsOf(row.subjectName),
+  }));
+  const hits = new Map();
+  for (const { row, words } of names)
+    for (let size = Math.min(4, words.length); size >= 1; size--)
+      for (let i = 0; i + size <= words.length; i++) {
+        const part = words.slice(i, i + size).join(" ");
+        if (part.length < (size === 1 ? 8 : 6) || COMMON_PAIRS.test(part))
+          continue;
+        if (!text.includes(` ${part} `)) continue;
+        const owners = names.filter(({ words: other }) =>
+          ` ${other.join(" ")} `.includes(` ${part} `)
+        );
+        if (owners.length === 1) hits.set(row, true);
+      }
+  return [...hits.keys()];
 }
 
 const compact = (label) => fold(label).replace(/\s+/g, "");

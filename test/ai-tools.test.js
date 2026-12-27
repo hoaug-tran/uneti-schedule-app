@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createStudyAssistant } from "../main/aiAssistant.js";
 import {
   createToolRegistry,
   formatToolResultToFacts,
@@ -344,4 +345,51 @@ test("attendance reports the current semester and the exam ban limit", async () 
     formatToolResultToFacts(past)[1],
     /24\/45 tiết = 53\.3%.*bị cấm thi/
   );
+});
+
+test("a past exam month reads the timetable, not the transcript", async () => {
+  let turns = 0;
+  const loads = [];
+  const answer = await createStudyAssistant({
+    client: {
+      chat: async () =>
+        turns++
+          ? "Xong."
+          : '{"action":"call_tools","tools":[{"name":"find_courses","semester":"tháng 12"}]}',
+    },
+    loadAcademic: async () => academic,
+    loadSchedule: async () => null,
+    loadAllSchedules: async () => {
+      loads.push("schedule");
+      return {};
+    },
+    runGpa: async () => null,
+  }).answer({ message: "Tháng 12 tao thi những môn gì?", shareData: true });
+  assert.ok(loads.length);
+  assert.ok(!answer.facts?.some((fact) => fact.includes("Không có học kỳ")));
+});
+
+test("a course is recognised by a distinctive part of its name", () => {
+  const courses = [
+    { courseId: "1", subjectName: "Lịch sử Đảng cộng sản Việt Nam" },
+    { courseId: "2", subjectName: "Mạng máy tính" },
+    { courseId: "3", subjectName: "Kiến trúc máy tính" },
+  ];
+  const named = (text) => coursesNamedIn(text, courses).map((c) => c.courseId);
+  assert.deepEqual(named("Lịch sử Đảng tao qua chưa?"), ["1"]);
+  assert.deepEqual(named("Tao có hay dùng máy tính không?"), []);
+});
+
+test("names of lecturers and offices must come from the data", () => {
+  const facts = ["Tư tưởng Hồ Chí Minh: giảng viên Trần Thị Bình."];
+  const ok = (text) => verifyAcademicNumbers(text, { facts }).ok;
+  assert.equal(ok("Môn này do cô Trần Thị Bình dạy."), true);
+  assert.equal(ok("Môn này do thầy Nguyễn Văn A dạy."), false);
+  assert.equal(ok("Bạn liên hệ Phòng Công nghệ thông tin."), false);
+});
+
+test("letter grade questions carry both scales", () => {
+  const checks = regulationChecks("F với F+ khác gì nhau?", ["course-score"]);
+  assert.equal(checks.length, 2);
+  assert.match(checks[0], /3,0 đến 3,9.*0\.5 theo thang 4, không đạt/);
 });

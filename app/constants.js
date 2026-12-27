@@ -25,6 +25,7 @@ export const API_FIELDS = {
   ATTENDANCE_SEMESTER: "TC_SV_KetQuaHocTap_DiemDanhSinhVien_TenDot",
   ATTENDANCE_CLASS_SECTION_ID: "TC_SV_KetQuaHocTap_DiemDanhSinhVien_MaLopHocPhan",
   ATTENDANCE_SUBJECT_NAME: "TC_SV_KetQuaHocTap_DiemDanhSinhVien_TenLopHocPhan",
+  ATTENDANCE_LECTURER: "TC_SV_KetQuaHocTap_DiemDanhSinhVien_TenGiangVien",
   ATTENDANCE_EXCUSED: "TC_SV_KetQuaHocTap_DiemDanhSinhVien_CoPhep",
   ATTENDANCE_UNEXCUSED: "TC_SV_KetQuaHocTap_DiemDanhSinhVien_KhongPhep",
   ATTENDANCE_ABSENT_PERIODS: "TC_SV_KetQuaHocTap_DiemDanhSinhVien_SoTietNghi",

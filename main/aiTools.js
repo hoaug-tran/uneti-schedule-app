@@ -23,6 +23,7 @@ import {
 } from "./aiKnowledge.js";
 import { AI_ALLOWED_TOOLS, GRADE_BANDS } from "../app/constants.js";
 import {
+  LECTURER_WORDS,
   courseInSemesters,
   courseStats,
   matchCourses,
@@ -1518,6 +1519,7 @@ export function createToolRegistry({
             query: course || null,
             currentSemester: data.currentSemester ?? null,
             totalFound: rows.length,
+            asksLecturer: LECTURER_WORDS.test(fold(context.message || "")),
             absentPeriods: rows.reduce((sum, r) => sum + r.absentPeriods, 0),
             unexcused: rows.reduce((sum, r) => sum + r.unexcused, 0),
             excused: rows.reduce((sum, r) => sum + r.excused, 0),
@@ -1689,7 +1691,7 @@ export function formatToolResultToFacts(toolResult) {
         for (const r of toolResult.items) {
           const status = r.isPending
             ? "Đang chờ điểm"
-            : `Điểm ${r.score ?? "?"} (${r.letter || "?"})`;
+            : `Điểm ${r.score ?? "?"} (${r.letter || "?"}${r.letter ? (/^F/.test(r.letter) ? ", chưa đạt" : ", đã đạt") : ""})`;
           const extraParts = [];
           if (r.avgProcess != null)
             extraParts.push(`điểm quá trình ${r.avgProcess}`);
@@ -1815,6 +1817,10 @@ export function formatToolResultToFacts(toolResult) {
         facts.push(
           `Mô phỏng ${toolResult.subject} (${toolResult.code}) đạt ${toolResult.score}/10 (${toolResult.letter})${oldDesc}: GPA tích lũy từ ${toolResult.currentGpa} thành ${toolResult.projectedGpa} (${toolResult.projectedRank}).`
         );
+        if (Number(toolResult.currentGpa) === Number(toolResult.projectedGpa))
+          facts.push(
+            `GPA gần như không đổi vì môn này chỉ chiếm ${toolResult.credits}/${toolResult.gpaCreditsAfter} tín chỉ tính GPA.${toolResult.oldPoint != null && toolResult.oldPoint < 1 && toolResult.newPoint >= 1 ? ` Môn chuyển từ chưa đạt sang đạt, bớt ${toolResult.credits} tín chỉ nợ.` : ""}`
+          );
       }
       break;
     }
@@ -1939,6 +1945,17 @@ export function formatToolResultToFacts(toolResult) {
         : "tất cả các kỳ";
       const missed = toolResult.items.filter((r) => r.absentPeriods > 0);
       const present = toolResult.items.filter((r) => !r.absentPeriods);
+      if (toolResult.asksLecturer) {
+        facts.push(
+          ...toolResult.items
+            .filter((r) => r.lecturer)
+            .map(
+              (r) =>
+                `${r.subjectName} (kỳ ${r.semester}): giảng viên ${r.lecturer}.`
+            )
+        );
+        break;
+      }
       if (!toolResult.items.length) {
         facts.push(
           `Không có dữ liệu điểm danh${toolResult.query ? ` của môn "${toolResult.query}"` : ""} trong ${where}.`

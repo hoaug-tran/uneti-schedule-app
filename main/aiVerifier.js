@@ -44,6 +44,19 @@ function unsupportedMoney(text, evidence) {
     .filter((digits) => !known.has(digits));
 }
 
+const LECTURER =
+  /(?:[Tt]hầy|[Cc]ô|[Gg]iảng viên|GV)(?: giáo)?:? ((?:\p{Lu}\p{Ll}*)(?: \p{Lu}\p{Ll}*)+)/gu;
+const OFFICE = /(?:Phòng|Trung tâm|Viện) \p{Lu}[\p{L}&]*(?: \p{L}+)?/gu;
+
+// Names of people and offices must be in the evidence, never made up.
+function unsupportedNames(text, evidence) {
+  const known = evidence.toLowerCase();
+  return [
+    ...[...text.matchAll(LECTURER)].map((match) => match[1]),
+    ...(text.match(OFFICE) ?? []).filter((name) => !/^Phòng Đào/.test(name)),
+  ].filter((name) => !known.includes(name.toLowerCase()));
+}
+
 const RANK_THRESHOLDS = new Set([1, 2, 2.2, 2.5, 3.2, 3.6, 4]);
 
 export function verifyAcademicNumbers(answerText, context = {}) {
@@ -70,6 +83,9 @@ export function verifyAcademicNumbers(answerText, context = {}) {
 
   const money = unsupportedMoney(String(answerText), evidenceText);
   if (money.length) return { ok: false, unsupportedNumbers: money };
+
+  const names = unsupportedNames(String(answerText), evidenceText);
+  if (names.length) return { ok: false, unsupportedNumbers: names };
 
   const textTokens = extractNumberTokens(answerText);
   if (!textTokens.length) return { ok: true };

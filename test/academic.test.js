@@ -273,6 +273,7 @@ test("attendance rows keep counts and drop rows without a course", async () => {
         semester: "1 (2026 - 2027)",
         classSectionId: null,
         subjectName: "Mạng máy tính",
+        lecturer: null,
         excused: 0,
         unexcused: 3,
         absentPeriods: 15,

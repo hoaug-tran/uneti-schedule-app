@@ -43,6 +43,7 @@ export function normalizeAttendance(rows) {
       semester: cleanStr(row[API_FIELDS.ATTENDANCE_SEMESTER]),
       classSectionId: cleanStr(row[API_FIELDS.ATTENDANCE_CLASS_SECTION_ID]),
       subjectName: cleanStr(row[API_FIELDS.ATTENDANCE_SUBJECT_NAME]),
+      lecturer: cleanStr(row[API_FIELDS.ATTENDANCE_LECTURER]),
       excused: numberOf(row[API_FIELDS.ATTENDANCE_EXCUSED]) ?? 0,
       unexcused: numberOf(row[API_FIELDS.ATTENDANCE_UNEXCUSED]) ?? 0,
       absentPeriods: numberOf(row[API_FIELDS.ATTENDANCE_ABSENT_PERIODS]) ?? 0,

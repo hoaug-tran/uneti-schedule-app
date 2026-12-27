@@ -317,6 +317,18 @@ function trainingScoreFor(question) {
   return trainingRankOf(score) ? score : null;
 }
 
+const LETTER_SCALE = [
+  ["8,5", "10", 4, "A"],
+  ["7,8", "8,4", 3.5, "B+"],
+  ["7,0", "7,7", 3, "B"],
+  ["6,3", "6,9", 2.5, "C+"],
+  ["5,5", "6,2", 2, "C"],
+  ["4,8", "5,4", 1.5, "D+"],
+  ["4,0", "4,7", 1, "D"],
+  ["3,0", "3,9", 0.5, "F+"],
+  ["0", "2,9", 0, "F"],
+];
+
 const RULE_ANSWERS = [
   [
     /\brut\b/,
@@ -353,6 +365,17 @@ export function regulationChecks(question, sourceIds) {
       `Điểm rèn luyện ${training}: xếp loại ${trainingRankOf(training)}.`
     );
   const q = fold(question);
+  if (sourceIds.some((id) => /^(course-score|gpa|retake)$/.test(id)))
+    for (const [low, high, point, letter] of LETTER_SCALE)
+      if (
+        new RegExp(
+          `(?:^|[^\\p{L}\\d])${letter.replace("+", "\\+")}(?![\\p{L}\\d+])`,
+          "u"
+        ).test(question)
+      )
+        checks.push(
+          `Điểm ${letter}: từ ${low} đến ${high} theo thang 10, bằng ${point} theo thang 4, ${point >= 1 ? "đạt" : "không đạt"}.`
+        );
   for (const [words, id, answer] of RULE_ANSWERS)
     if (words.test(q) && sourceIds.includes(id)) checks.push(answer);
   const [, , minimum, topic] =
@@ -380,7 +403,7 @@ export function regulationChecks(question, sourceIds) {
 
 // Campus topics the documents do not cover but share words with ones they do.
 const UNCOVERED_TOPICS =
-  /\b(ky tuc xa|tuyen sinh|diem chuan|can ?tin|cang tin|nha an|xe buyt|gui xe|ve xe|wifi|dong phuc|hieu truong|nghi (?:tet|he|le)|tet .*nghi|(?:han|lich|khi nao|bao gio) (?:dong|nop) hoc phi)\b/;
+  /\b(ky tuc xa|tuyen sinh|diem chuan|can ?tin|cang tin|nha an|xe buyt|gui xe|ve xe|wifi|dong phuc|(?:mat|lam lai|cap lai) the|hieu truong|nghi (?:tet|he|le)|tet .*nghi|(?:han|lich|khi nao|bao gio) (?:dong|nop) hoc phi)\b/;
 
 function isOutOfCorpusTopic(query) {
   const q = fold(query);
