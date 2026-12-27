@@ -277,6 +277,8 @@ function mount() {
 
   const notice = el("small", "ai-notice", copy("aiServerNotice"));
 
+  const disclaimer = el("small", "ai-notice", copy("aiDisclaimer"));
+
   const settings = el("form", "ai-settings");
   settings.hidden = true;
   const mode = el("select"),
@@ -413,7 +415,7 @@ function mount() {
   );
   settings.append(settingsInner);
 
-  mainCol.append(settings, messages, form, notice);
+  mainCol.append(settings, messages, disclaimer, form, notice);
   body.append(historyDrawer, mainCol);
   panel.append(header, body);
   document.body.append(panel);
@@ -577,7 +579,7 @@ function mount() {
   const showChat = () => {
     settings.hidden = true;
     messages.hidden = false;
-    form.hidden = false;
+    form.hidden = disclaimer.hidden = false;
     notice.hidden = messages.contains(welcome) ? false : true;
     testEpoch++;
     setDraftConnection(null);
@@ -891,7 +893,11 @@ function mount() {
 
   function openSettings() {
     settings.hidden = false;
-    messages.hidden = form.hidden = notice.hidden = true;
+    messages.hidden =
+      form.hidden =
+      disclaimer.hidden =
+      notice.hidden =
+        true;
     historyDrawer.hidden = true;
     historyToggle.classList.remove("active");
     setConfigStatus("");
