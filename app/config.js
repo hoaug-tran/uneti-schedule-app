@@ -29,6 +29,8 @@ export const CONFIG = {
     "https://apiv3.uneti.edu.vn/api/SP_TC_SV_KetQuaHocTap_TiepNhan/EDU_Load_Para_MaSinhVien_ChiTiet",
   UNETI_GPA_ENDPOINT:
     "https://apiv3.uneti.edu.vn/api/SP_TC_SV_KetQuaHocTap_TiepNhan/EDU_Load_Para_MaSinhVien_DiemTrungBinhHocKy",
+  UNETI_ATTENDANCE_ENDPOINT:
+    "https://apiv3.uneti.edu.vn/api/SP_TC_SV_KetQuaHocTap_TiepNhan/EDU_Load_Para_MaSinhVien_DiemDanhSinhVien",
   UNETI_CURRICULUM_ENDPOINT:
     "https://apiv3.uneti.edu.vn/api/SP_TC_SV_KetQuaHocTap_TiepNhan/ChuongTrinhKhung_Load_ByMaSinhVien",
   UNETI_CURRICULUM_EQUIV_ENDPOINT:

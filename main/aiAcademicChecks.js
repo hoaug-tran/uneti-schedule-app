@@ -1,6 +1,6 @@
 import { parseSemesterOrder } from "../app/utils/gpa.js";
 import { numberOf } from "../app/utils/format.js";
-import { scholarshipLevelOf } from "./aiKnowledge.js";
+import { attendanceResult, scholarshipLevelOf } from "./aiKnowledge.js";
 
 const fixed = (value) => Number(value).toFixed(2);
 
@@ -17,7 +17,8 @@ export function retakeLimitCheck(resolved, programCredits) {
     (row) => row.resolution === "failed" && row.attemptCount === 1
   );
   const possible =
-    retaken + unresolved.reduce((sum, row) => sum + Number(row.credits || 0), 0);
+    retaken +
+    unresolved.reduce((sum, row) => sum + Number(row.credits || 0), 0);
   return {
     limitCredits: limit,
     retakenCredits: retaken,
@@ -42,7 +43,9 @@ function gradedSemesters(data) {
 
 function lastCompleted(data) {
   const pending = new Set(
-    (data.subjects || []).filter((row) => row.isPending).map((row) => row.semester)
+    (data.subjects || [])
+      .filter((row) => row.isPending)
+      .map((row) => row.semester)
   );
   return gradedSemesters(data).find(
     (row) => !pending.has(row.name) && row.order % 10 < 3
@@ -108,8 +111,24 @@ export function scholarshipCheck(data) {
     meetsBasicConditions:
       training === null ? null : level !== null && credits >= minimumCredits,
     level,
-    notChecked: ["kỷ luật", "đóng học phí", "điểm thi lần thứ nhất", "quỹ học bổng"],
+    notChecked: [
+      "kỷ luật",
+      "đóng học phí",
+      "điểm thi lần thứ nhất",
+      "quỹ học bổng",
+    ],
     note: "App chưa kiểm tra được các mục trong notChecked, nên đạt điều kiện cơ bản không có nghĩa chắc chắn được nhận.",
+  };
+}
+
+export function attendanceCheck(row) {
+  const { totalPeriods: total, absentPeriods: absent } = row;
+  if (!(total > 0)) return null;
+  const percent = Number(((absent / total) * 100).toFixed(1));
+  return {
+    percent,
+    ...attendanceResult(percent),
+    periodsLeftBeforeBan: Math.max(0, Math.floor(total / 2) - absent),
   };
 }
 
@@ -118,7 +137,10 @@ export function graduationPlan(data, base, target) {
   if (!required) return null;
   const passed = base.subjects.filter((row) => row.point >= 1);
   const passedCredits = passed.reduce((sum, row) => sum + row.credit, 0);
-  const passedPoints = passed.reduce((sum, row) => sum + row.credit * row.point, 0);
+  const passedPoints = passed.reduce(
+    (sum, row) => sum + row.credit * row.point,
+    0
+  );
   const remaining = required - passedCredits;
   if (remaining <= 0) return null;
   const needed = (target * required - passedPoints) / remaining;
@@ -126,7 +148,9 @@ export function graduationPlan(data, base, target) {
     programGpaCredits: required,
     passedCredits,
     remainingCredits: remaining,
-    averageNeededOverRemaining: fixed(Math.max(0, Math.ceil(needed * 100 - 1e-9) / 100)),
+    averageNeededOverRemaining: fixed(
+      Math.max(0, Math.ceil(needed * 100 - 1e-9) / 100)
+    ),
     possibleWithoutImprovingPast: needed <= 4 + 1e-9,
     maxFinalGpa: fixed((passedPoints + 4 * remaining) / required),
   };

@@ -1,8 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createToolRegistry } from "../main/aiTools.js";
+import {
+  createToolRegistry,
+  formatToolResultToFacts,
+} from "../main/aiTools.js";
 import { resolveDates } from "../main/aiDates.js";
-import { matchCourses, resolveSemesters } from "../main/aiCourses.js";
+import {
+  coursesNamedIn,
+  matchCourses,
+  matchesName,
+  resolveSemesters,
+} from "../main/aiCourses.js";
+import { verifyAcademicNumbers } from "../main/aiVerifier.js";
 import { regulationChecks } from "../main/aiKnowledge.js";
 import { planGpa, simulateGpa } from "../app/utils/gpa.js";
 import { SCHEDULE_TYPES } from "../app/constants.js";
@@ -39,6 +48,24 @@ const academic = {
     [LAST]: { semGpa4: 3.3, cumGpa4: 3.13, trainingPoint: 75 },
     [CURRENT]: { semGpa4: 0, cumGpa4: 3.13, trainingPoint: null },
   },
+  attendance: [
+    {
+      semester: CURRENT,
+      subjectName: "Tư tưởng Hồ Chí Minh",
+      excused: 1,
+      unexcused: 2,
+      absentPeriods: 9,
+      totalPeriods: 30,
+    },
+    {
+      semester: LAST,
+      subjectName: "Mạng máy tính",
+      excused: 0,
+      unexcused: 6,
+      absentPeriods: 24,
+      totalPeriods: 45,
+    },
+  ],
   curriculum: { totalRequiredCredits: 40, totalProgramCredits: 52 },
 };
 
@@ -105,7 +132,10 @@ test("dates in a question resolve to calendar days", () => {
 
 test("courses and semesters match how students write them", () => {
   assert.equal(matchCourses(academic.subjects, "CSDL")[0].courseId, "c1");
-  assert.equal(matchCourses(academic.subjects, "mang may tinh")[0].courseId, "c3");
+  assert.equal(
+    matchCourses(academic.subjects, "mang may tinh")[0].courseId,
+    "c3"
+  );
   assert.deepEqual(matchCourses(academic.subjects, "Vật lý"), []);
   assert.deepEqual(resolveSemesters("kỳ trước", academic), [LAST]);
   assert.deepEqual(resolveSemesters("hk2 2025-2026", academic), [LAST]);
@@ -181,6 +211,74 @@ test("exam scores needed follow the 40/60 formula", async () => {
   assert.equal(misread.finalScore, 3.9);
 });
 
+test("an exam score is not mistaken for a course score", async () => {
+  const result = await run(
+    "simulate_gpa",
+    { courseQuery: "Mạng máy tính", score: 7 },
+    "Nếu thi mạng máy tính được 7 thì tổng kết mấy?"
+  );
+  assert.match(result.error, /chưa có điểm quá trình/);
+});
+
+test("remaining courses are simulated without touching published grades", async () => {
+  const result = await run(
+    "simulate_gpa",
+    { courses: [{ courseQuery: "môn 1", letterGrade: "A" }] },
+    "Nếu các môn còn lại kỳ này đều A thì GPA bao nhiêu?"
+  );
+  assert.deepEqual(result.simulatedCourses, ["Tư tưởng Hồ Chí Minh"]);
+  assert.equal(result.simulatedCredits, 2);
+});
+
+test("abbreviated names match and generic words do not filter exams", async () => {
+  assert.ok(matchesName("Tư tưởng HCM", "Tư tưởng Hồ Chí Minh"));
+  assert.ok(!matchesName("Tư tưởng ABC", "Tư tưởng Hồ Chí Minh"));
+  const exams = await run(
+    "search_exams",
+    { courseQuery: "lịch thi" },
+    "lịch thi"
+  );
+  assert.equal(exams.totalFound, 1);
+  assert.match(formatToolResultToFacts(exams)[1], /còn 27 ngày/);
+  const ranged = await run(
+    "search_exams",
+    { courseQuery: "18/1 đến 24/1" },
+    "Từ 18/1 đến 24/1 có mấy buổi thi?"
+  );
+  assert.equal(ranged.totalFound, 1);
+  const [match] = matchCourses(academic.subjects, "mạng máy tính quá trình");
+  assert.equal(match.courseId, "c3");
+  assert.deepEqual(
+    coursesNamedIn("điểm môn Hệ điều hành của tao", academic.subjects).map(
+      (row) => row.courseId
+    ),
+    ["c4"]
+  );
+});
+
+test("a named semester brings its own GPA and training score", async () => {
+  const trend = await run(
+    "get_learning_trend",
+    {},
+    "rèn luyện kỳ 2 năm 2025-2026"
+  );
+  assert.match(formatToolResultToFacts(trend)[0], /3\.30.*rèn luyện 75/);
+});
+
+test("amounts of money must come from the evidence", () => {
+  const context = { facts: ["Học phí nộp theo kỳ, 3 tín chỉ."] };
+  assert.equal(
+    verifyAcademicNumbers("Một tín chỉ 3.000.000 đồng.", context).ok,
+    false
+  );
+  assert.equal(
+    verifyAcademicNumbers("Lệ phí 25.000 đồng.", {
+      facts: ["Lệ phí 25.000 đồng"],
+    }).ok,
+    true
+  );
+});
+
 test("extra credits project the cumulative GPA", async () => {
   const result = await run("simulate_gpa", {
     extraCredits: 12,
@@ -232,4 +330,18 @@ test("course lists filter by grade and semester", async () => {
   assert.equal(best.items[0].subject, "Lập trình web");
   const letters = await run("find_courses", { letterGrade: "C,F" });
   assert.equal(letters.totalFound, 2);
+});
+
+test("attendance reports the current semester and the exam ban limit", async () => {
+  const now = await run("get_attendance", {}, "Tao vắng mấy buổi rồi?");
+  assert.equal(now.totalFound, 1);
+  assert.equal(now.items[0].percent, 30);
+  assert.equal(now.items[0].score, 4);
+  assert.equal(now.items[0].periodsLeftBeforeBan, 6);
+  const past = await run("get_attendance", { courseQuery: "mạng máy tính" });
+  assert.equal(past.items[0].banned, true);
+  assert.match(
+    formatToolResultToFacts(past)[1],
+    /24\/45 tiết = 53\.3%.*bị cấm thi/
+  );
 });

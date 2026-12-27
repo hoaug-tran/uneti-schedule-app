@@ -25,10 +25,17 @@ export function semesterCourses(data) {
   };
 }
 
+// Grades already published stay as they are.
+export function pendingFirst(courses) {
+  const pending = courses.filter((row) => row.isPending);
+  return pending.length ? pending : courses;
+}
+
 export async function simulateSemester(data, selection, score, runGpa) {
   const grade = gradeOfScore10(score);
   if (!grade) throw new Error("Invalid simulation grade");
-  const selected = new Set(selection.courses);
+  const selected = new Set(pendingFirst(selection.courses));
+  const inTerm = new Set(selection.courses);
   const predicted = data.subjects.map((row) =>
     selected.has(row)
       ? {
@@ -42,7 +49,7 @@ export async function simulateSemester(data, selection, score, runGpa) {
   );
   const result = await runGpa("simulate", predicted, {});
   const term = calculateGpa(
-    predicted.filter((_, index) => selected.has(data.subjects[index]))
+    predicted.filter((_, index) => inTerm.has(data.subjects[index]))
   );
-  return { result, term };
+  return { result, term, simulated: [...selected] };
 }

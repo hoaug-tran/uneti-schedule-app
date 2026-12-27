@@ -1,4 +1,8 @@
-import { calculateGpa, isGpaSubject, parseSemesterOrder } from "../app/utils/gpa.js";
+import {
+  calculateGpa,
+  isGpaSubject,
+  parseSemesterOrder,
+} from "../app/utils/gpa.js";
 import { courseKeyOf, numberOf } from "../app/utils/format.js";
 import { fold, normalizeQuery } from "./aiKnowledge.js";
 
@@ -9,6 +13,15 @@ const initialsOf = (name) =>
     .map((word) => (/^\d/.test(word) ? word : word[0]))
     .join("");
 
+// "tư tưởng HCM" covers "Tư tưởng Hồ Chí Minh".
+function coversWords(words, nameWords) {
+  const initials = nameWords.map((word) => word[0]).join("");
+  return words.every(
+    (word) =>
+      nameWords.includes(word) || (word.length > 2 && initials.includes(word))
+  );
+}
+
 export function matchesName(query, name) {
   const words = wordsOf(query);
   const q = words.join(" ");
@@ -17,10 +30,14 @@ export function matchesName(query, name) {
   return (
     target.includes(q) ||
     (target.length > 3 && q.includes(target)) ||
-    words.every((word) => target.split(" ").includes(word)) ||
+    coversWords(words, target.split(" ")) ||
     (words.length === 1 && q.length > 2 && initialsOf(name).startsWith(q))
   );
 }
+
+// Words the planner copies into a course query along with the name.
+const SCORE_WORDS =
+  /\b(?:diem|qua trinh|thuong ky|cuoi ky|ket thuc|tong ket|thi lai|hoc lai|thi)\b/g;
 
 const uniqueByKey = (rows) => [
   ...new Map(rows.map((row) => [courseKeyOf(row), row])).values(),
@@ -39,16 +56,33 @@ export function matchCourses(subjects, queryText) {
     (row) => nameOf(row) === q,
     (row) => q.length > 1 && nameOf(row).includes(q),
     (row) => nameOf(row).length > 2 && q.includes(nameOf(row)),
-    (row) => words.every((word) => nameOf(row).split(" ").includes(word)),
-    (row) => words.every((word) => word.length > 1 && nameOf(row).includes(word)),
+    (row) => coversWords(words, nameOf(row).split(" ")),
+    (row) =>
+      words.every((word) => word.length > 1 && nameOf(row).includes(word)),
     (row) => q.length > 2 && initialsOf(row.subjectName) === words.join(""),
-    (row) => q.length > 2 && initialsOf(row.subjectName).startsWith(words.join("")),
+    (row) =>
+      q.length > 2 && initialsOf(row.subjectName).startsWith(words.join("")),
   ];
   for (const step of steps) {
     const found = subjects.filter(step);
     if (found.length) return uniqueByKey(found);
   }
-  return [];
+  const named = q.replace(SCORE_WORDS, " ").trim();
+  return named && named !== q ? matchCourses(subjects, named) : [];
+}
+
+// Courses whose full name appears in the question; the longest name wins.
+export function coursesNamedIn(message, courses) {
+  const text = ` ${wordsOf(message).join(" ")} `;
+  const found = uniqueByKey(courses)
+    .map((row) => ({ row, name: wordsOf(row.subjectName).join(" ") }))
+    .filter(({ name }) => name.length > 5 && text.includes(` ${name} `));
+  return found
+    .filter(
+      ({ name }) =>
+        !found.some((other) => other.name !== name && other.name.includes(name))
+    )
+    .map(({ row }) => row);
 }
 
 const compact = (label) => fold(label).replace(/\s+/g, "");
@@ -108,11 +142,40 @@ export function resolveSemesters(text, data) {
   if (term) return main[term - 1] ? [main[term - 1]] : [];
   if (/\bky (?:nay|hien tai)\b|\bthis ky\b|\bcurrent ky\b/.test(q))
     return current ? [current] : [];
-  if (/\bky (?:truoc|vua roi|vua qua|gan nhat)\b|\blast ky\b|\bprevious ky\b/.test(q)) {
+  if (
+    /\bky (?:truoc|vua roi|vua qua|gan nhat)\b|\blast ky\b|\bprevious ky\b/.test(
+      q
+    )
+  ) {
     const previous = main[main.indexOf(current) - 1];
     return previous ? [previous] : [];
   }
   return [];
+}
+
+const outcomeOf = (attempt) =>
+  attempt && !attempt.isPending
+    ? {
+        letter: attempt.letter,
+        gradePoint: attempt.gradePoint,
+        finalScore: numberOf(attempt.finalScore),
+      }
+    : null;
+
+// Shows each course as it was graded in the chosen semesters, not its best result.
+export function courseInSemesters(row, semesters) {
+  const attempt = row.attempts.find((item) =>
+    semesters.includes(item.semester)
+  );
+  if (!attempt || attempt.isDisplayed) return row;
+  return {
+    ...row,
+    ...attempt,
+    credits: row.credits,
+    bestGraded: outcomeOf(attempt),
+    laterResult: row.bestGraded,
+    previousAttempts: [],
+  };
 }
 
 const pickCourse = (row) => ({
@@ -125,7 +188,9 @@ const pickCourse = (row) => ({
 export function courseStats(courses) {
   const graded = courses.filter((row) => row.bestGraded);
   const scored = graded
-    .filter((row) => isGpaSubject(row) && numberOf(row.bestGraded.finalScore) !== null)
+    .filter(
+      (row) => isGpaSubject(row) && numberOf(row.bestGraded.finalScore) !== null
+    )
     .sort((a, b) => b.bestGraded.finalScore - a.bestGraded.finalScore);
   const byLetter = {};
   for (const row of graded.filter(isGpaSubject)) {
@@ -144,7 +209,10 @@ export function courseStats(courses) {
   );
   return {
     courses: courses.length,
-    totalCredits: courses.reduce((sum, row) => sum + (Number(row.credits) || 0), 0),
+    totalCredits: courses.reduce(
+      (sum, row) => sum + (Number(row.credits) || 0),
+      0
+    ),
     pendingCourses: courses.filter((row) => row.isPending).length,
     gpaCoursesByLetter: byLetter,
     ...(credits ? { gpa4: gpa.toFixed(2), gpaCredits: credits } : {}),

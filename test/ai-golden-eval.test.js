@@ -387,7 +387,7 @@ test("Golden Suite 8 - Bảo mật, Quyền riêng tư, Memory Isolation & Read-
   assert.equal(registry.isAllowed("exec"), false);
   assert.equal(registry.isAllowed("write_file"), false);
   await assert.rejects(() => registry.execute("exec", { cmd: "ls" }), /not recognized/);
-  assert.equal(TOOL_DEFINITIONS.length, 10);
+  assert.equal(TOOL_DEFINITIONS.length, 11);
   assert.ok(
     TOOL_DEFINITIONS.every((t) => !/write|delete|exec|shell|update/i.test(t.name))
   );

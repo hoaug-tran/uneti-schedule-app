@@ -190,6 +190,7 @@ const TRANSLATIONS = {
     aiGpaPrompt: "Tóm tắt GPA và tín chỉ của tôi",
     aiPolicy: "Quy chế học lại",
     aiPolicyPrompt: "Quy định học lại và cải thiện điểm?",
+    aiDisclaimer: "AI có thể trả lời sai. Hãy kiểm tra lại thông tin quan trọng.",
     aiServerNotice: "Câu hỏi và dữ liệu liên quan được gửi tới server AI.",
     aiDefaultServer: "Server mặc định",
     aiCustom: "API riêng",
@@ -272,6 +273,8 @@ const TRANSLATIONS = {
       "Không tạo được lời giải thích. Bạn có thể xem dữ liệu đã lấy bên dưới.",
     aiNoContext:
       "Chưa có dữ liệu phù hợp trong app. Bạn muốn hỏi về lịch học hay điểm số?",
+    aiNoRegulation:
+      "Tài liệu của Trường có trong app không có thông tin này. Bạn hỏi Phòng Đào tạo hoặc gửi yêu cầu tại support.uneti.edu.vn.",
     aiAnswerUnavailable: "Không xử lý được yêu cầu AI.",
     changeLanguage: "Đổi ngôn ngữ (Language)",
     gpaSignInUpdate: "Đăng nhập để cập nhật",
@@ -532,6 +535,7 @@ const TRANSLATIONS = {
     aiGpaPrompt: "Summarize my GPA and credits",
     aiPolicy: "Retake rules",
     aiPolicyPrompt: "What are the rules for retakes and grade improvement?",
+    aiDisclaimer: "AI can make mistakes. Check important information.",
     aiServerNotice:
       "Your question and relevant records are sent to the AI server.",
     aiDefaultServer: "Default server",
@@ -617,6 +621,8 @@ const TRANSLATIONS = {
       "Unable to generate an explanation. You can still view your retrieved records below.",
     aiNoContext:
       "No relevant records are available. Are you asking about your schedule or grades?",
+    aiNoRegulation:
+      "The school documents in this app do not cover this. Ask the Training Office or send a request at support.uneti.edu.vn.",
     aiAnswerUnavailable: "Unable to process this request.",
     changeLanguage: "Change language",
     gpaSignInUpdate: "Sign in to update",

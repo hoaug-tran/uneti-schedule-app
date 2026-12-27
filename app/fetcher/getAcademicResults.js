@@ -35,6 +35,22 @@ export function extractSafeStudentProfile(row) {
   return Object.values(profile).some(Boolean) ? profile : null;
 }
 
+export function normalizeAttendance(rows) {
+  if (!Array.isArray(rows)) return null;
+  return rows
+    .filter((row) => row && typeof row === "object")
+    .map((row) => ({
+      semester: cleanStr(row[API_FIELDS.ATTENDANCE_SEMESTER]),
+      classSectionId: cleanStr(row[API_FIELDS.ATTENDANCE_CLASS_SECTION_ID]),
+      subjectName: cleanStr(row[API_FIELDS.ATTENDANCE_SUBJECT_NAME]),
+      excused: numberOf(row[API_FIELDS.ATTENDANCE_EXCUSED]) ?? 0,
+      unexcused: numberOf(row[API_FIELDS.ATTENDANCE_UNEXCUSED]) ?? 0,
+      absentPeriods: numberOf(row[API_FIELDS.ATTENDANCE_ABSENT_PERIODS]) ?? 0,
+      totalPeriods: numberOf(row[API_FIELDS.ATTENDANCE_TOTAL_PERIODS]) ?? 0,
+    }))
+    .filter((row) => row.subjectName);
+}
+
 function parseBoolField(raw) {
   return (
     raw === true ||
@@ -281,8 +297,14 @@ export async function getAcademicResults(options = {}) {
         CONFIG.UNETI_CURRICULUM_EQUIV_ENDPOINT || CONFIG.UNETI_CURRICULUM_ENDPOINT;
       const curriculumUrl = `${curriculumEquivEndpoint}?${API_FIELDS.CURRICULUM_STUDENT_ID}=${encodeURIComponent(studentId)}`;
 
-      const [gradesJson, gpaJson, schedJson, curriculumJson, user] =
-        await Promise.all([
+      const [
+        gradesJson,
+        gpaJson,
+        schedJson,
+        curriculumJson,
+        attendanceJson,
+        user,
+      ] = await Promise.all([
           callSupportApi({
             signal: snapshot.signal,
             endpoint: gradesUrl,
@@ -325,6 +347,15 @@ export async function getAcademicResults(options = {}) {
                 return null;
               });
             }
+            return null;
+          }),
+          callSupportApi({
+            signal: snapshot.signal,
+            endpoint: `${CONFIG.UNETI_ATTENDANCE_ENDPOINT}?${API_FIELDS.GRADES_STUDENT_ID}=${encodeURIComponent(studentId)}`,
+            method: "GET",
+            label: "academic-attendance",
+          }).catch((error) => {
+            if (isAuthError(error) || snapshot.signal.aborted) throw error;
             return null;
           }),
           loadUser(),
@@ -647,6 +678,7 @@ export async function getAcademicResults(options = {}) {
         semesterSummaries,
         currentSemester: latestSchedDot,
         curriculum,
+        attendance: normalizeAttendance(attendanceJson?.body),
       };
 
       assertSession(snapshot);

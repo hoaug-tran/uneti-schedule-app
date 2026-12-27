@@ -5,7 +5,10 @@ import {
 } from "../app/constants.js";
 import { i18nInstance as i18n } from "../app/utils/i18n.js";
 import { formatYMDLocal, vietnamNow, weekKey } from "../app/utils/date.js";
-import { calculateCumulativeGpa, resolveCourseRecords } from "../app/utils/gpa.js";
+import {
+  calculateCumulativeGpa,
+  resolveCourseRecords,
+} from "../app/utils/gpa.js";
 import { numberOf, rankOf } from "../app/utils/format.js";
 import {
   TOOL_DEFINITIONS,
@@ -13,8 +16,13 @@ import {
   formatToolResultToFacts,
 } from "./aiTools.js";
 import { verifyAcademicNumbers } from "./aiVerifier.js";
-import { REGULATION_MATCH_SCORE, fold, searchKnowledge } from "./aiKnowledge.js";
+import {
+  REGULATION_MATCH_SCORE,
+  fold,
+  searchKnowledge,
+} from "./aiKnowledge.js";
 import { resolveDates } from "./aiDates.js";
+import { coursesNamedIn } from "./aiCourses.js";
 
 const WEEKDAYS_VI = [
   "Chủ nhật",
@@ -119,7 +127,8 @@ async function buildStudentSnapshot(loadAcademic) {
     const resolved = resolveCourseRecords(data.subjects);
     const officialGpa = numberOf(data.summary?.cumGpa4);
     const gpaVal = officialGpa ?? base.gpa;
-    const accCredits = numberOf(data.summary?.accumulatedCredits) ?? base.credits;
+    const accCredits =
+      numberOf(data.summary?.accumulatedCredits) ?? base.credits;
     const regCredits = numberOf(data.summary?.registeredCredits);
     const curr = data.curriculum;
     const profile = data.profile;
@@ -127,8 +136,10 @@ async function buildStudentSnapshot(loadAcademic) {
       curr &&
       (curr.totalProgramCredits != null ||
         curr.courses?.some((c) => c.category));
-    const totalReqGpa = isFreshCurr ? numberOf(curr.totalRequiredCredits) : null;
-    const nonGpaCurr = isFreshCurr ? numberOf(curr.nonGpaCredits) ?? 0 : null;
+    const totalReqGpa = isFreshCurr
+      ? numberOf(curr.totalRequiredCredits)
+      : null;
+    const nonGpaCurr = isFreshCurr ? (numberOf(curr.nonGpaCredits) ?? 0) : null;
     const totalProg = isFreshCurr ? numberOf(curr.totalProgramCredits) : null;
     const pendingCourses = resolved.courses.filter((c) => c.isPending);
     const pendingGpaCredits = pendingCourses
@@ -180,28 +191,87 @@ const GENERIC_TOOLS = new Set([
   "get_failed_or_pending_courses",
 ]);
 const CLEAR_RULE_SCORE = 25;
-const PERSONAL_WORDS = /\b(tao|toi|minh|em|t|tui|cua|my|ky nay|ky truoc)\b/;
+const PERSONAL_WORDS =
+  /\b(tao|toi|minh|em|t|tui|cua|my|nguy co|hien tai|ky nay|ky truoc)\b/;
+
+const DEGREE_TARGETS = [
+  [/\bxuat sac\b/, 3.6],
+  [/\bgioi\b/, 3.2],
+  [/\bkha\b/, 2.5],
+];
+
+// Tools a question cannot be answered without, whatever the planner chose.
+async function requiredTools(message, loadAcademic) {
+  const q = fold(message);
+  if (!PERSONAL_WORDS.test(q)) return [];
+  const calls = [];
+  const target = DEGREE_TARGETS.find(([words]) => words.test(q))?.[1];
+  if (
+    target &&
+    /\b(tot nghiep|ra truong|bang|len|dat)\b/.test(q) &&
+    !/\b(ha bac|ha bang|bi ha|hoc bong|ren luyen)\b/.test(q)
+  )
+    calls.push({ name: "plan_gpa", arguments: { target } });
+  const needsAttendance =
+    /\b(?:vang|nghi|bung|cup|diem danh|chuyen can|cam thi)\b/.test(q) &&
+    !/\d+ ?(?:%|phan tram)/.test(q) &&
+    /\b(?:may|bao nhieu|nao|chua|so buoi|co bi|nguy co|sap)\b/.test(q) &&
+    !/\b(?:lich|tru|quy dinh|tet|le)\b/.test(q);
+  const needsScores = /\b(?:diem|qua trinh)\b/.test(q) && !needsAttendance;
+  if (needsAttendance || needsScores) {
+    const data = await loadAcademic?.();
+    const named = coursesNamedIn(message, data?.subjects || []).slice(0, 2);
+    if (needsScores)
+      for (const course of named)
+        calls.push({
+          name: "find_courses",
+          arguments: { query: course.courseId },
+        });
+    else if (named.length)
+      for (const course of named)
+        calls.push({
+          name: "get_attendance",
+          arguments: { courseQuery: course.subjectName },
+        });
+    else calls.push({ name: "get_attendance", arguments: {} });
+  }
+  if (/\bnam (?:thu )?may\b/.test(q))
+    calls.push({ name: "get_academic_summary", arguments: {} });
+  return calls;
+}
 
 const PLANNER_EXAMPLES = [
   ["Mai học gì?", [{ name: "get_schedule", relativeDay: "tomorrow" }]],
   ["Môn CSDL còn mấy buổi?", [{ name: "get_schedule", courseQuery: "CSDL" }]],
-  ["Ngành tao tổng bao tín, còn thiếu mấy?", [{ name: "get_curriculum_progress" }]],
+  [
+    "Ngành tao tổng bao tín, còn thiếu mấy?",
+    [{ name: "get_curriculum_progress" }],
+  ],
   [
     "Kỳ trước môn nào cao điểm nhất?",
     [{ name: "find_courses", semester: "kỳ trước", sortBy: "score_desc" }],
   ],
-  [
-    "Học lại những môn nào rồi?",
-    [{ name: "find_courses", status: "retaken" }],
-  ],
+  ["Học lại những môn nào rồi?", [{ name: "find_courses", status: "retaken" }]],
   [
     "Một kỳ được đăng ký tối đa bao nhiêu tín?",
-    [{ name: "search_regulations", query: "khối lượng tín chỉ đăng ký mỗi học kỳ" }],
+    [
+      {
+        name: "search_regulations",
+        query: "khối lượng tín chỉ đăng ký mỗi học kỳ",
+      },
+    ],
   ],
   ["Có mấy môn bị D?", [{ name: "find_courses", letterGrade: "D,D+" }]],
   [
     "Quá trình 7 thì thi mấy để được B?",
-    [{ name: "simulate_gpa", scope: "exam", processScore: 7, targetGrade: "B" }],
+    [
+      {
+        name: "simulate_gpa",
+        scope: "exam",
+        processScore: 7,
+        targetGrade: "B",
+      },
+    ],
   ],
   [
     "Môn X và Y lên B+ thì GPA mấy, có bị hạ bằng không?",
@@ -215,15 +285,45 @@ const PLANNER_EXAMPLES = [
         ],
       },
       { name: "get_academic_summary" },
-      { name: "search_regulations", query: "học cải thiện học lại hạ bậc tốt nghiệp 5%" },
+      {
+        name: "search_regulations",
+        query: "học cải thiện học lại hạ bậc tốt nghiệp 5%",
+      },
     ],
+  ],
+  [
+    "Quá trình môn X của tao như vậy thì thi mấy để qua môn?",
+    [
+      {
+        name: "simulate_gpa",
+        scope: "exam",
+        courseQuery: "X",
+        targetGrade: "D",
+      },
+    ],
+  ],
+  [
+    "Thi môn X được 6 thì tổng kết mấy?",
+    [{ name: "simulate_gpa", scope: "exam", courseQuery: "X", examScore: 6 }],
+  ],
+  [
+    "Các môn còn lại kỳ này đều B+ thì GPA mấy?",
+    [{ name: "simulate_gpa", scope: "currentSemester", letterGrade: "B+" }],
+  ],
+  ["Rèn luyện kỳ 2 năm 2024-2025 bao nhiêu?", [{ name: "get_learning_trend" }]],
+  [
+    "Tao vắng mấy buổi môn X rồi?",
+    [{ name: "get_attendance", courseQuery: "X" }],
   ],
   ["Cần mấy môn A để đạt 3.2?", [{ name: "plan_gpa", target: 3.2 }]],
   [
     "Tao có được học bổng kỳ trước không?",
     [
       { name: "get_academic_summary" },
-      { name: "search_regulations", query: "điều kiện học bổng khuyến khích học tập" },
+      {
+        name: "search_regulations",
+        query: "điều kiện học bổng khuyến khích học tập",
+      },
     ],
   ],
 ];
@@ -248,6 +348,7 @@ function buildUnifiedPlannerPrompt(ambientBlock) {
     "- plan_gpa(target, mode:auto|current_semester|improve_past): how to reach a cumulative GPA on the 4.0 scale or a degree rank (Khá 2.5, Giỏi 3.2, Xuất sắc 3.6), now or at graduation.",
     "- get_curriculum_progress(): program total credits, remaining credits and courses, major.",
     "- get_learning_trend(): GPA and training points per semester, best and worst semester.",
+    "- get_attendance(courseQuery, semester): the student's own recorded absences, absence rate, attendance score, periods left before an exam ban.",
     "- search_regulations(query): rules and procedures: retake, improvement, bảo lưu, cảnh báo, tốt nghiệp, hạ bậc bằng, thi lại, phúc khảo, hoãn thi, chuyên cần, học bổng, điểm rèn luyện, kỷ luật, miễn giảm học phí, song bằng, học online, chuẩn đầu ra, giấy xác nhận, bảng điểm, email/LMS, thư viện.",
     "Examples:",
     ...PLANNER_EXAMPLES.map(
@@ -263,7 +364,11 @@ function normalizeToolEntry(raw, idx) {
   const name = raw.name;
   if (typeof name !== "string" || !name.trim()) return null;
   if (raw.arguments && typeof raw.arguments === "object") {
-    return { id: raw.id || `call_${idx + 1}`, name: name.trim(), arguments: raw.arguments };
+    return {
+      id: raw.id || `call_${idx + 1}`,
+      name: name.trim(),
+      arguments: raw.arguments,
+    };
   }
   if (typeof raw.arguments_json === "string") {
     return {
@@ -274,11 +379,21 @@ function normalizeToolEntry(raw, idx) {
   }
   const args = {};
   for (const [k, v] of Object.entries(raw)) {
-    if (k !== "name" && k !== "id" && v !== null && v !== undefined && v !== "") {
+    if (
+      k !== "name" &&
+      k !== "id" &&
+      v !== null &&
+      v !== undefined &&
+      v !== ""
+    ) {
       args[k] = v;
     }
   }
-  return { id: raw.id || `call_${idx + 1}`, name: name.trim(), arguments: args };
+  return {
+    id: raw.id || `call_${idx + 1}`,
+    name: name.trim(),
+    arguments: args,
+  };
 }
 
 function inferIntentFromTools(executedTools) {
@@ -286,7 +401,8 @@ function inferIntentFromTools(executedTools) {
   const names = new Set(executedTools.map((t) => t.name));
   const domains = new Set();
   for (const name of names) {
-    if (name === "get_schedule" || name === "search_exams") domains.add("schedule");
+    if (name === "get_schedule" || name === "search_exams")
+      domains.add("schedule");
     else if (name === "simulate_gpa") domains.add("simulate");
     else if (name === "plan_gpa") domains.add("plan");
     else if (name === "search_regulations") domains.add("policy");
@@ -370,10 +486,12 @@ export async function runEnterpriseAgent({
     message,
   });
   const baseSystemPrompt = `${AI_AGENT_SYSTEM_PROMPT}\n\n${ambientBlock}`;
-  const boundedHistory = history.slice(-AI_LIMITS.HISTORY_MESSAGES).map((m) => ({
-    role: m.role,
-    content: String(m.content || "").slice(0, AI_LIMITS.HISTORY_REPLY_CHARS),
-  }));
+  const boundedHistory = history
+    .slice(-AI_LIMITS.HISTORY_MESSAGES)
+    .map((m) => ({
+      role: m.role,
+      content: String(m.content || "").slice(0, AI_LIMITS.HISTORY_REPLY_CHARS),
+    }));
 
   const embedFn =
     typeof client.embed === "function"
@@ -451,7 +569,8 @@ export async function runEnterpriseAgent({
               message,
               signal,
               singleCall:
-                batch.filter((b) => b.call.name === item.call.name).length === 1,
+                batch.filter((b) => b.call.name === item.call.name).length ===
+                1,
             }
           );
           return { ...item, result };
@@ -498,9 +617,10 @@ export async function runEnterpriseAgent({
     return outputs;
   };
 
-  const isCoding = /\b(code|python|javascript|sql|java|lap trinh|bai tap)\b/.test(
-    fold(message)
-  );
+  const isCoding =
+    /\b(code|python|javascript|sql|java|lap trinh|bai tap)\b/.test(
+      fold(message)
+    );
   const regulationScore = searchKnowledge(message, 1)[0]?.score ?? 0;
   const matchesRegulation = regulationScore >= REGULATION_MATCH_SCORE;
 
@@ -565,7 +685,15 @@ export async function runEnterpriseAgent({
           : [];
 
       if (plannedTools.length > 0) {
-        await executeToolCalls(plannedTools);
+        const isRuleOnly =
+          regulationScore >= CLEAR_RULE_SCORE &&
+          !PERSONAL_WORDS.test(fold(message)) &&
+          plannedTools.some((t) => t?.name === "search_regulations");
+        await executeToolCalls(
+          isRuleOnly
+            ? plannedTools.filter((t) => !GENERIC_TOOLS.has(t?.name))
+            : plannedTools
+        );
       } else if (
         (category === "study" || category === "call_tools") &&
         typeof client.chatTurn === "function"
@@ -643,6 +771,21 @@ export async function runEnterpriseAgent({
       }
     }
 
+    if (!rejectedDisallowedTool) {
+      const missing = (await requiredTools(message, loadAcademic)).filter(
+        ({ name }) =>
+          !executedTools.some(
+            (t) =>
+              t.name === name ||
+              (name === "find_courses" && t.name === "simulate_gpa")
+          )
+      );
+      if (missing.length) {
+        draftAnswer = "";
+        await executeToolCalls(missing);
+      }
+    }
+
     // Policy questions must be grounded even when the planner picks no tool.
     const missedRule =
       executedTools.length > 0 &&
@@ -679,6 +822,18 @@ export async function runEnterpriseAgent({
   }
 
   answer.intent = inferIntentFromTools(executedTools);
+  if (
+    executedTools.length &&
+    executedTools.every(
+      (t) => t.name === "search_regulations" && !t.result?.totalFound
+    )
+  ) {
+    answer.text = i18n.t("aiNoRegulation");
+    answer.verified = true;
+    answer.elapsedMs = Date.now() - started;
+    onDelta?.(answer.text);
+    return answer;
+  }
   answer.facts = collectedFacts.slice(0, AI_LIMITS.CONTEXT_FACTS);
   answer.sources = collectedSources.slice(0, AI_LIMITS.SOURCES);
   answer.updatedAt = latestUpdatedAt;
@@ -743,25 +898,18 @@ export async function runEnterpriseAgent({
         ...executedTools.flatMap((t) => t.result?.checks || []),
         ...nonRegTools
           .flatMap((t) => formatToolResultToFacts(t.result))
-          .slice(0, AI_LIMITS.CONTEXT_FACTS),
+          .slice(0, AI_LIMITS.SYNTHESIS_FACTS),
       ];
       const synthesisMessages = [
         {
           role: "system",
-          content: `${synthesisSystemPrompt}\nWrite a natural, helpful, direct, concise answer in ${lang === "en" ? "English" : "Vietnamese"} strictly grounded in <student_snapshot>, <tool_results>, <computed_facts>, <regulations>, and recent conversation. Values in <computed_facts> are authoritative; copy them instead of deriving them from <regulations>. Answer every part of the question, conclusion first. Compare numbers in the question with the thresholds in <regulations>. Copy counts, dates, weekdays and scores exactly as given in <tool_results>; use its stats, counts and checks fields instead of counting yourself. When a rule has a condition the tools do not report (discipline record, paid fees, first-attempt scores), say the app cannot check it; never say it is met. If the retrieved text does not cover the question, say the documents in the app do not state it and name the office to ask. Explain math clearly when asked (grade improvement replaces the old score without adding denominator credits). Never dump raw JSON or internal tool IDs. Never use bullet dot symbols or em-dashes; use plain - for lists.`,
+          content: `${synthesisSystemPrompt}\nWrite a natural, helpful, direct, concise answer in ${lang === "en" ? "English" : "Vietnamese"} strictly grounded in <student_snapshot>, <computed_facts>, <regulations>, and recent conversation. Values in <computed_facts> are authoritative; copy them instead of deriving them from <regulations>. Answer every part of the question, conclusion first. Compare numbers in the question with the thresholds in <regulations>. Copy counts, dates, weekdays and scores exactly as given in <computed_facts>; never count or recompute yourself. When asked which courses, sessions or conditions, name every one of them. When a rule has a condition the tools do not report (discipline record, paid fees, first-attempt scores), say the app cannot check it; never say it is met. If the retrieved text does not cover the question, say the documents in the app do not state it and name the office to ask. Explain math clearly when asked (grade improvement replaces the old score without adding denominator credits). Never dump raw JSON or internal tool IDs. Never use bullet dot symbols or em-dashes; use plain - for lists.`,
         },
         ...boundedHistory,
         {
           role: "user",
           content: [
             `<user_question>${escapeXml(message)}</user_question>`,
-            nonRegTools.length
-              ? `<tool_results>\n${escapeXml(
-                  JSON.stringify(
-                    nonRegTools.map((t) => ({ tool: t.name, result: t.result }))
-                  )
-                )}\n</tool_results>`
-              : "",
             computedFacts.length
               ? `<computed_facts>\n${escapeXml(computedFacts.join("\n"))}\n</computed_facts>`
               : "",

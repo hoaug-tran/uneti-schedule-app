@@ -85,6 +85,15 @@ function describe(row, today, withLink) {
   };
 }
 
+// The planner sometimes repeats these instead of naming a course.
+const GENERIC_QUERY =
+  /^(?:(?:tat ca|all|lich|buoi|ky|cac|mon|hoc|thi|exams?|class(?:es)?) ?)+$/;
+
+const courseOf = (query, now) =>
+  query && !GENERIC_QUERY.test(fold(query).trim()) && !resolveDates(query, now)
+    ? query
+    : null;
+
 function matchesRow(row, query) {
   const q = fold(query)
     .replace(/^(?:mon|phong|thay|co)\s+/, "")
@@ -148,11 +157,18 @@ function resolveRange(args, message, today, singleCall) {
 const clockOf = (date) =>
   `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 
-export async function getSchedule(args, context, deps) {
-  const now = typeof deps.now === "function" ? deps.now() : deps.now ?? vietnamNow();
+export async function getSchedule(input, context, deps) {
+  const now =
+    typeof deps.now === "function" ? deps.now() : (deps.now ?? vietnamNow());
+  const args = { ...input, courseQuery: courseOf(input.courseQuery, now) };
   const today = formatYMDLocal(now);
   const message = context.message || "";
-  const range = resolveRange(args, message, today, context.singleCall !== false);
+  const range = resolveRange(
+    args,
+    message,
+    today,
+    context.singleCall !== false
+  );
   if (!range)
     return {
       tool: "get_schedule",
@@ -204,7 +220,11 @@ export async function getSchedule(args, context, deps) {
     range.days ? range.days.includes(row.day) : row.day >= from && row.day <= to
   );
   const typed = inRange.filter((row) =>
-    args.type === "exam" ? isExam(row) : args.type === "class" ? !isExam(row) : true
+    args.type === "exam"
+      ? isExam(row)
+      : args.type === "class"
+        ? !isExam(row)
+        : true
   );
   const found = (
     args.courseQuery
@@ -251,8 +271,24 @@ export async function getSchedule(args, context, deps) {
   };
 }
 
-export async function searchExams(args, context, deps) {
-  const now = typeof deps.now === "function" ? deps.now() : deps.now ?? vietnamNow();
+// Date of the exam each course has in the saved weeks.
+export function examDays(all, courses, now) {
+  const today = formatYMDLocal(now);
+  const exams = Object.values(all || {})
+    .flatMap((week) => week?.data || [])
+    .filter(isExam)
+    .sort(byTime);
+  return courses.map((name) => {
+    const rows = exams.filter((row) => fold(row.subject) === fold(name));
+    const row = rows.find((item) => item.day >= today) ?? rows.at(-1);
+    return row ? { day: row.day, done: row.day < today } : null;
+  });
+}
+
+export async function searchExams(input, context, deps) {
+  const now =
+    typeof deps.now === "function" ? deps.now() : (deps.now ?? vietnamNow());
+  const args = { ...input, courseQuery: courseOf(input.courseQuery, now) };
   const today = formatYMDLocal(now);
   const all = deps.loadAllSchedules ? await deps.loadAllSchedules() : null;
   const keys = Object.keys(all || {}).length
@@ -305,8 +341,16 @@ export async function searchExams(args, context, deps) {
   };
 }
 
+const distanceOf = (days) =>
+  days === 0 ? "hôm nay" : days > 0 ? `còn ${days} ngày` : "đã qua";
+
 const lineOf = (item) =>
-  `${item.weekday} ${item.day}: ${item.kind} ${item.subject} (${item.time}, ${item.room === "Trực tuyến" ? "trực tuyến" : `phòng ${item.room}`}${item.teacher ? `, GV ${item.teacher}` : ""}).`;
+  `${item.weekday} ${item.day}: ${item.kind} ${item.subject} (${item.time}, ${item.room === "Trực tuyến" ? "trực tuyến" : `phòng ${item.room}`}${item.teacher ? `, GV ${item.teacher}` : ""}${item.link ? `, link ${item.link}` : ""}).`;
+
+const countsOf = (counts) =>
+  Object.entries(counts)
+    .map(([name, count]) => `${name}: ${count}`)
+    .join("; ");
 
 export function scheduleFacts(result) {
   if (result.error) return [result.error];
@@ -318,10 +362,13 @@ export function scheduleFacts(result) {
           : "Không có lịch thi trong dữ liệu đã lưu.",
       ];
     return [
-      `Lịch thi: ${result.upcomingCount} buổi sắp tới, ${result.pastCount} buổi đã qua.`,
+      `${result.from ? `Lịch thi từ ${result.from} đến ${result.to}: ${result.totalFound} buổi, gồm ` : "Lịch thi: "}${result.upcomingCount} buổi sắp tới, ${result.pastCount} buổi đã qua.`,
       ...result.exams
         .slice(0, 15)
-        .map((item) => `${lineOf(item).slice(0, -1)}, ${item.status}.`),
+        .map(
+          (item) =>
+            `${lineOf(item).slice(0, -1)}, ${distanceOf(item.daysFromToday)}.`
+        ),
     ];
   }
   const span =
@@ -330,11 +377,29 @@ export function scheduleFacts(result) {
       : `Từ ${result.from} đến ${result.to}`;
   const facts = result.items.length
     ? [
-        `${span}: ${result.totalFound} buổi.`,
+        `${span}: ${result.totalFound} buổi (${countsOf(result.countByKind)}).`,
+        ...(result.countBySubject
+          ? [`Số buổi theo môn: ${countsOf(result.countBySubject)}.`]
+          : []),
+        ...(result.next
+          ? [
+              `Buổi sắp tới gần nhất: ${lineOf(result.next).slice(0, -1)}, ${distanceOf(result.next.daysFromToday)}.`,
+            ]
+          : []),
         ...result.items.slice(0, 17).map(lineOf),
       ]
-    : [`${span} không có tiết học hay lịch thi nào${result.query ? ` khớp "${result.query}"` : ""}.`];
+    : [
+        `${span} không có tiết học hay lịch thi nào${result.query ? ` khớp "${result.query}"` : ""}.`,
+      ];
+  if (result.items.length > 17)
+    facts.push(
+      `Danh sách trên mới gồm 17 buổi đầu trong ${result.totalFound} buổi.`
+    );
+  if (result.daysWithoutClass?.length && result.from !== result.to)
+    facts.push(`Ngày trống lịch: ${result.daysWithoutClass.join(", ")}.`);
   if (result.missingWeeks)
-    facts.push(`Chưa có dữ liệu lịch các tuần: ${result.missingWeeks.join(", ")}.`);
+    facts.push(
+      `Chưa có dữ liệu lịch các tuần: ${result.missingWeeks.join(", ")}.`
+    );
   return facts;
 }

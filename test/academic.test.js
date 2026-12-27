@@ -50,7 +50,7 @@ test("academic preserves mapped course/grade rules, owner and deduplicated activ
   ]);
   assert.equal(first, second);
   assert.equal(writes, 1);
-  assert.equal(calls, 4);
+  assert.equal(calls, 5);
   assert.equal(first.subjects[0].letter, "A");
   assert.equal(first.profile.faculty, "CNTT");
 });
@@ -249,4 +249,35 @@ test("invalid academic payload rejects without overwriting cached data", async (
   );
   await assert.rejects(mod.getAcademicResults(), /Invalid academic response/);
   assert.equal(writes, 0);
+});
+
+test("attendance rows keep counts and drop rows without a course", async () => {
+  const { normalizeAttendance } = await loadSource(
+    "app/fetcher/getAcademicResults.js",
+    mocks(async () => ({ body: [] }))
+  );
+  assert.equal(normalizeAttendance(undefined), null);
+  assert.deepEqual(
+    normalizeAttendance([
+      {
+        [F.ATTENDANCE_SEMESTER]: "1 (2026 - 2027)",
+        [F.ATTENDANCE_SUBJECT_NAME]: "Mạng máy tính",
+        [F.ATTENDANCE_UNEXCUSED]: 3,
+        [F.ATTENDANCE_ABSENT_PERIODS]: 15,
+        [F.ATTENDANCE_TOTAL_PERIODS]: 30,
+      },
+      {},
+    ]),
+    [
+      {
+        semester: "1 (2026 - 2027)",
+        classSectionId: null,
+        subjectName: "Mạng máy tính",
+        excused: 0,
+        unexcused: 3,
+        absentPeriods: 15,
+        totalPeriods: 30,
+      },
+    ]
+  );
 });
