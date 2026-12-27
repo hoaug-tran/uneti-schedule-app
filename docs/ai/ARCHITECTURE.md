@@ -34,8 +34,8 @@ flowchart TD
 
 1. **Kiểm tra đầu vào:** `validateAiQuestion` chặn câu rỗng, quá dài, có mật khẩu hoặc API key. Khi công tắc chia sẻ tắt, AI không đọc dữ liệu cá nhân.
 2. **Phân loại và chọn công cụ:** một lượt gọi model trả về JSON gồm hành động và danh sách công cụ. Yêu cầu ngoài học vụ (viết code, giải bài tập, thời tiết, ép bỏ quy tắc) bị chặn trước khi chạm vào dữ liệu.
-3. **Chạy công cụ:** nếu model không trả kế hoạch, agent chuyển sang `tool_calls` gốc, tối đa 3 bước. Câu hỏi khớp rõ với quy chế luôn được tra `search_regulations`, kể cả khi model không chọn công cụ hoặc chọn nhầm công cụ tổng quan. Ngày trong câu hỏi, điểm quá trình và điểm thi được đọc bằng code, ưu tiên hơn tham số model đưa ra.
-4. **Tổng hợp và kiểm tra:** câu trả lời được đối chiếu với kết quả công cụ. Số nào không có trong dữ liệu sẽ bị chặn, lệch thì tự sửa một lần, vẫn lệch thì dùng kết quả công cụ.
+3. **Chạy công cụ:** nếu model không trả kế hoạch, agent chuyển sang `tool_calls` gốc, tối đa 3 bước. Câu hỏi khớp rõ với quy chế luôn được tra `search_regulations`, kể cả khi model không chọn công cụ hoặc chọn nhầm công cụ tổng quan. Ngày trong câu hỏi, điểm quá trình và điểm thi được đọc bằng code, ưu tiên hơn tham số model đưa ra. Các câu cần dữ liệu cụ thể (mục tiêu GPA, điểm danh, tên môn có trong bảng điểm) được bổ sung công cụ còn thiếu bằng code.
+4. **Tổng hợp và kiểm tra:** kết quả công cụ được đổi thành các câu ngắn trong `<computed_facts>`, model chỉ viết lại từ đó. Câu trả lời được đối chiếu với kết quả công cụ, số tiền cũng phải có trong dữ liệu. Câu hỏi về quy định mà kho tài liệu không có thì trả lời thẳng là chưa có thông tin, không gọi model. Số nào không có trong dữ liệu sẽ bị chặn, lệch thì tự sửa một lần, vẫn lệch thì dùng kết quả công cụ.
 
 ## 2. Thành phần chính
 
@@ -43,7 +43,7 @@ flowchart TD
 | --- | --- | --- |
 | Agent | `main/aiAgent.js` | Phân loại, chọn công cụ, vòng lặp công cụ, tự sửa |
 | Điều phối | `main/aiAssistant.js` | Kiểm tra câu hỏi, làm sạch đầu ra, gọi agent |
-| Công cụ | `main/aiTools.js` | 10 công cụ chỉ đọc, loại bỏ thông tin định danh |
+| Công cụ | `main/aiTools.js` | 11 công cụ chỉ đọc, loại bỏ thông tin định danh |
 | Lịch | `main/aiScheduleTools.js`, `main/aiDates.js` | Đổi thứ, ngày, tuần, tháng trong câu hỏi thành ngày cụ thể; lọc và đếm buổi học, buổi thi |
 | Môn học | `main/aiCourses.js` | Khớp tên môn, tên viết tắt, mã môn và học kỳ |
 | Đối chiếu quy chế | `main/aiAcademicChecks.js` | Mốc hạ bậc tốt nghiệp, cảnh báo học tập, học bổng, kế hoạch tốt nghiệp |
@@ -66,7 +66,7 @@ Cùng một vòng lặp chạy được với server mặc định, OpenAI, Gemi
 
 ## 3. Bộ công cụ chỉ đọc
 
-Chỉ 10 công cụ này nằm trong `AI_ALLOWED_TOOLS`, ở cả client, agent lẫn gateway. Công cụ lạ (`exec`, `shell`...) bị từ chối.
+Chỉ 11 công cụ này nằm trong `AI_ALLOWED_TOOLS`, ở cả client, agent lẫn gateway. Công cụ lạ (`exec`, `shell`...) bị từ chối.
 
 | Công cụ | Dùng để |
 | --- | --- |
@@ -79,6 +79,7 @@ Chỉ 10 công cụ này nằm trong `AI_ALLOWED_TOOLS`, ở cả client, agent 
 | `plan_gpa` | Điểm cần đạt để lên mục tiêu GPA, cho kỳ hiện tại, đến khi tốt nghiệp và phương án cải thiện môn cũ |
 | `get_curriculum_progress` | Đối chiếu với chương trình khung đúng ngành, chuyên ngành. Tách tín chỉ tính GPA và không tính GPA (GDTC, GDQP) |
 | `get_learning_trend` | Diễn biến GPA và điểm rèn luyện qua các kỳ |
+| `get_attendance` | Số buổi, số tiết đã vắng theo môn và học kỳ; tính tỷ lệ vắng, điểm chuyên cần và số tiết còn được vắng trước khi bị cấm thi |
 | `search_regulations` | Tra QĐ 832 và các quy định, hướng dẫn công khai của Trường |
 
 ## 4. Dữ liệu gửi cho AI

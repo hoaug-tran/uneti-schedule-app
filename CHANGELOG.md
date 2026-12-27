@@ -26,6 +26,10 @@ Phiên bản này mở rộng kho quy định của Trợ lý học tập AI, s�
 - Tính điểm thi cần đạt từ điểm quá trình, GPA khi học thêm tín chỉ và mức trung bình cần có để đạt hạng tốt nghiệp.
 - Đối chiếu dữ liệu của bạn với mốc hạ bậc tốt nghiệp, cảnh báo học tập và điều kiện học bổng.
 - Câu hỏi về quy chế luôn được tra nguồn trước khi trả lời.
+- Hỏi được số buổi, số tiết đã vắng của từng môn, điểm chuyên cần và số tiết còn được vắng trước khi bị cấm thi, lấy từ dữ liệu điểm danh của Trường.
+- Câu hỏi về học kỳ đã qua dùng đúng điểm của học kỳ đó; danh sách môn dài không còn bị cắt bớt.
+- Không tự đưa ra số tiền hoặc quy định khi tài liệu không có thông tin.
+- Thêm dòng nhắc kiểm tra lại thông tin quan trọng phía trên ô nhập câu hỏi.
 - Gateway chỉ báo sẵn sàng khi model đã có trong Ollama.
 
 ## [1.9.5] - 2026-12-05

@@ -128,9 +128,10 @@ Ví dụ:
 - “Điểm rèn luyện kỳ trước của mình?”
 - “Học lại thể dục có bị hạ bằng không?”
 - “Quá trình 7 thì thi mấy để được B?”
+- “Mình vắng mấy buổi rồi, có bị cấm thi không?”
 - “Kỳ trước mình có đủ điều kiện học bổng không?”
 
-Trợ lý tra cứu lịch, điểm, tiến độ tín chỉ theo ngành, chuyên ngành và khóa; mô phỏng nhiều môn hoặc cả học kỳ; tính điểm thi cần đạt và phân tích kết quả học tập. Kho quy định gồm Quyết định 832 và các tài liệu công khai của Trường về điểm rèn luyện, học bổng, miễn giảm học phí, kỷ luật, thủ tục và thư viện.
+Trợ lý tra cứu lịch, điểm, điểm danh, tiến độ tín chỉ theo ngành, chuyên ngành và khóa; mô phỏng nhiều môn hoặc cả học kỳ; tính điểm thi cần đạt và phân tích kết quả học tập. Kho quy định gồm Quyết định 832 và các tài liệu công khai của Trường về điểm rèn luyện, học bổng, miễn giảm học phí, kỷ luật, thủ tục và thư viện.
 
 <p align="center">
   <a href="assets/img/ai-assistant.png"><img src="assets/img/ai-assistant.png" width="80%" alt="Trợ lý học tập AI và lịch sử trò chuyện" /></a>
@@ -138,7 +139,7 @@ Trợ lý tra cứu lịch, điểm, tiến độ tín chỉ theo ngành, chuyê
 
 **Số liệu và nguồn trả lời**
 
-Các phép tính GPA, điểm dự kiến và tín chỉ được thực hiện bằng công cụ của ứng dụng, thay vì để model tự tính. Trợ lý sử dụng 10 công cụ chỉ đọc để lấy dữ liệu, chạy mô phỏng và tra cứu quy chế.
+Các phép tính GPA, điểm dự kiến và tín chỉ được thực hiện bằng công cụ của ứng dụng, thay vì để model tự tính. Trợ lý sử dụng 11 công cụ chỉ đọc để lấy dữ liệu, chạy mô phỏng và tra cứu quy chế.
 
 Ứng dụng đối chiếu số liệu trong câu trả lời với kết quả công cụ. Khi phát hiện lệch, trợ lý thử sửa hoặc trả dữ liệu tính toán trực tiếp. Quy chế có thể kèm tài liệu nguồn, điều khoản và số trang nếu kho kiến thức có thông tin đó. AI vẫn có thể trả lời sai; nếu thiếu dữ liệu, hãy làm mới lịch hoặc bảng điểm rồi hỏi lại.
 
