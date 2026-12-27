@@ -765,3 +765,20 @@ test("official QD832 F+ and academic rank boundaries are represented in calculat
   assert.equal(rankOf(2.2), "Trung bình khá");
   assert.equal(rankOf(0.99), "Kém");
 });
+
+test("search finds the leave rule and skips campus topics without a source", () => {
+  assert.match(
+    searchKnowledge("Bảo lưu cần điều kiện gì?")[0].title,
+    /Điều 27/
+  );
+  assert.match(
+    searchKnowledge("Thư viện mở cửa mấy giờ?")[0].title,
+    /Thư viện/
+  );
+  for (const question of [
+    "Căng tin mở cửa mấy giờ?",
+    "Tết này được nghỉ mấy ngày?",
+    "Hạn đóng học phí kỳ này?",
+  ])
+    assert.deepEqual(searchKnowledge(question), []);
+});

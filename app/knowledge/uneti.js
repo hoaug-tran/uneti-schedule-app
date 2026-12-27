@@ -78,7 +78,7 @@ export const knowledge = [
     "Điều 27: Nghỉ học tạm thời (bảo lưu) và thôi học tự nguyện",
     20,
     "Sinh viên được xin nghỉ học tạm thời và bảo lưu kết quả khi được điều động vào lực lượng vũ trang, đại diện quốc gia dự thi, ốm, thai sản hoặc tai nạn phải điều trị dài ngày có xác nhận y tế, hoặc vì nhu cầu cá nhân. Nghỉ vì nhu cầu cá nhân cần đã học ít nhất một học kỳ, không thuộc diện bị xem xét buộc thôi học hoặc kỷ luật và GPA tích lũy từ 2,00; thời gian nghỉ này tính vào thời gian học tối đa. Muốn học lại phải gửi đơn ít nhất một tuần trước khi bắt đầu học kỳ mới. Sinh viên tự nguyện thôi học muốn quay lại phải dự tuyển như thí sinh khác.",
-    "bao luu nghi hoc tam thoi xin nghi thoi hoc tu nguyen bao luu ket qua tro lai hoc"
+    "bao luu nghi hoc tam thoi xin nghi thoi hoc tu nguyen bao luu ket qua tro lai hoc dieu kien bao luu can dieu kien gi"
   ),
   chunk(
     "course-score",
@@ -511,6 +511,21 @@ addDocument({
       "Thư viện: giờ mở cửa, mượn và gia hạn sách",
       "Mở cửa thứ Hai đến thứ Sáu, trừ ngày lễ. Minh Khai (tầng 1 HA5) và Lĩnh Nam (tầng 2 HA10): 8:00-12:00 và 13:00-17:00; Nam Định: 7:30-11:30 và 13:00-17:00. Sinh viên mượn tối đa 6 tài liệu, mượn về nhà 30 ngày mỗi tài liệu, gia hạn 1 lần thêm 15 ngày, thực hiện trước hạn 3 ngày. Quá hạn từ 3 ngày bị phạt 2.000 đồng mỗi cuốn mỗi ngày. Phòng học nhóm miễn phí tại Nam Định, nhóm từ 3 người, mỗi lần 60 đến 180 phút, đặt tại lib.uneti.edu.vn.",
       "thu vien mo cua may gio muon sach bao nhieu cuon bao lau gia han qua han phat dat phong hoc nhom"
+    ],
+  ],
+});
+
+addDocument({
+  id: "support-portal",
+  title: "Cổng hỗ trợ UNETI (support.uneti.edu.vn)",
+  url: "https://support.uneti.edu.vn",
+  scope: "Thông tin liên hệ công khai của Trường.",
+  chunks: [
+    [
+      "contact",
+      "Địa chỉ các cơ sở và số điện thoại của Trường",
+      "Cơ sở Hà Nội: số 454-456 Minh Khai, phường Vĩnh Tuy và số 218 Lĩnh Nam, phường Hoàng Mai; điện thoại 024.38621504, 024.38623938. Cơ sở Ninh Bình: số 353 Trần Hưng Đạo, phường Nam Định và khu xưởng Thực hành, phường Thành Nam; điện thoại 0228.3848706, 0228.3845747. Website uneti.edu.vn; sinh viên gửi yêu cầu trực tuyến tại support.uneti.edu.vn.",
+      "dia chi truong o dau co so ha noi minh khai linh nam nam dinh ninh binh so dien thoai lien he hotline website"
     ],
   ],
 });

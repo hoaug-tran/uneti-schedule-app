@@ -13,12 +13,13 @@ export const fold = (value) =>
 export const REGULATION_MATCH_SCORE = 19;
 
 const STOP_WORDS = new Set(
-  "la va cua cho toi minh tao ban mot nhung cac co khong the nao bao nhieu truong uneti voi ve duoc hay xin hoi sao bi nhu nay kia trong khi neu ma de tu den".split(
+  "la va cua cho toi minh tao ban mot nhung cac co khong the nao bao nhieu truong uneti voi ve duoc hay xin hoi sao bi nhu nay kia trong khi neu ma de tu den gi dau lau can lam".split(
     " "
   )
 );
 
-const cleanText = (str) => String(str ?? "").replace(/[\u2022\u00B7\u2014\u2013]/g, "-");
+const cleanText = (str) =>
+  String(str ?? "").replace(/[\u2022\u00B7\u2014\u2013]/g, "-");
 
 export function normalizeQuery(value) {
   return AI_QUERY_TERMS.reduce(
@@ -27,10 +28,15 @@ export function normalizeQuery(value) {
   );
 }
 
+// Without accents these pairs lose a syllable to the stop words.
+const COMPOUNDS = /\b(bao) (luu|hiem|ve)\b|\b(mot|mo) (cua)\b/g;
+
 function extractWords(text) {
-  return (fold(text).match(/[a-z0-9+%]+/g) ?? []).filter(
-    (t) => t.length > 1 && !STOP_WORDS.has(t)
-  );
+  return (
+    fold(text)
+      .replace(COMPOUNDS, (pair) => pair.replace(" ", "_"))
+      .match(/[a-z0-9+%_]+/g) ?? []
+  ).filter((t) => t.length > 1 && !STOP_WORDS.has(t));
 }
 
 function extractLexicalTerms(text) {
@@ -51,7 +57,9 @@ function buildFieldFreq(terms) {
 }
 
 function extractCharNgrams(text) {
-  const cleaned = ` ${fold(text).replace(/[^a-z0-9+%]+/g, " ").trim()} `;
+  const cleaned = ` ${fold(text)
+    .replace(/[^a-z0-9+%]+/g, " ")
+    .trim()} `;
   const grams = new Map();
   for (const n of [3, 4]) {
     for (let i = 0; i <= cleaned.length - n; i++) {
@@ -237,6 +245,17 @@ const ATTENDANCE_BANDS = [
   [50, 2],
 ];
 
+// QĐ 832, Điều 13.
+export function attendanceResult(absent) {
+  return {
+    score:
+      absent === 0
+        ? 10
+        : (ATTENDANCE_BANDS.find(([limit]) => absent < limit)?.[1] ?? 0),
+    banned: absent > 50,
+  };
+}
+
 function attendanceScoreFor(question) {
   const text = fold(question);
   if (!/\b(nghi|vang|chuyen can)\b/.test(text)) return null;
@@ -244,16 +263,17 @@ function attendanceScoreFor(question) {
   if (!match) return null;
   const absent = Number(match[1].replace(",", "."));
   if (absent > 100) return null;
-  const score =
-    absent === 0
-      ? 10
-      : (ATTENDANCE_BANDS.find(([limit]) => absent < limit)?.[1] ?? 0);
-  return { absent, score, banned: absent > 50 };
+  return { absent, ...attendanceResult(absent) };
 }
 
 const GPA_MINIMUMS = [
   [/\bbao luu\b/, "leave-of-absence", 2, "bảo lưu vì nhu cầu cá nhân"],
-  [/\bhoc bong\b/, "scholarship-conditions", 2.5, "xét học bổng khuyến khích học tập"],
+  [
+    /\bhoc bong\b/,
+    "scholarship-conditions",
+    2.5,
+    "xét học bổng khuyến khích học tập",
+  ],
   [/\b(tot nghiep|ra truong)\b/, "graduation", 2, "xét tốt nghiệp"],
 ];
 
@@ -297,6 +317,24 @@ function trainingScoreFor(question) {
   return trainingRankOf(score) ? score : null;
 }
 
+const RULE_ANSWERS = [
+  [
+    /\brut\b/,
+    "withdraw",
+    "Hạn rút học phần ở học kỳ chính (kỳ 1, kỳ 2) là hết tuần thứ 2; ở học kỳ phụ là hết tuần thứ 1.",
+  ],
+  [
+    /\bthi lai\b/,
+    "scholarship-conditions",
+    "Sinh viên phải thi lại trong kỳ xét thì bị loại khỏi danh sách xét học bổng của kỳ đó, vì học bổng chỉ tính điểm thi lần thứ nhất.",
+  ],
+  [
+    /\bha (?:bac|bang|hang)\b/,
+    "degree-rank",
+    "Quy định hạ bậc bằng chỉ áp dụng cho hạng Xuất sắc và Giỏi; hạng Khá trở xuống không bị hạ.",
+  ],
+];
+
 // Thresholds in the question are compared here because small models misread them.
 export function regulationChecks(question, sourceIds) {
   const checks = [];
@@ -315,9 +353,12 @@ export function regulationChecks(question, sourceIds) {
       `Điểm rèn luyện ${training}: xếp loại ${trainingRankOf(training)}.`
     );
   const q = fold(question);
+  for (const [words, id, answer] of RULE_ANSWERS)
+    if (words.test(q) && sourceIds.includes(id)) checks.push(answer);
   const [, , minimum, topic] =
-    GPA_MINIMUMS.find(([words, id]) => words.test(q) && sourceIds.includes(id)) ??
-    [];
+    GPA_MINIMUMS.find(
+      ([words, id]) => words.test(q) && sourceIds.includes(id)
+    ) ?? [];
   const gpa = Number(
     q
       .match(/\bgpa\D{0,20}?([0-4](?:[.,]\d+)?)(?![\d.,]*\d)/)?.[1]
@@ -337,9 +378,13 @@ export function regulationChecks(question, sourceIds) {
   return checks;
 }
 
+// Campus topics the documents do not cover but share words with ones they do.
+const UNCOVERED_TOPICS =
+  /\b(ky tuc xa|tuyen sinh|diem chuan|can ?tin|cang tin|nha an|xe buyt|gui xe|ve xe|wifi|dong phuc|hieu truong|nghi (?:tet|he|le)|tet .*nghi|(?:han|lich|khi nao|bao gio) (?:dong|nop) hoc phi)\b/;
+
 function isOutOfCorpusTopic(query) {
   const q = fold(query);
-  if (/\b(ky tuc xa|tuyen sinh|diem chuan)\b/.test(q)) return true;
+  if (UNCOVERED_TOPICS.test(q)) return true;
   if (
     /\bhoc phi\b/.test(q) &&
     /\b(bao nhieu|muc|gia|mot tin chi|1 tin chi)\b/.test(q) &&
