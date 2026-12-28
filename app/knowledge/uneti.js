@@ -126,7 +126,7 @@ export const knowledge = [
     "thesis",
     "Điều 17-18: Khóa luận tốt nghiệp và học phần thay thế",
     14,
-    "Khóa luận tốt nghiệp có khối lượng 9 tín chỉ, thực hiện trong 9 đến 12 tuần. Sinh viên không làm khóa luận học các học phần chuyên môn thay thế. Khóa luận bị F hoặc F+ phải làm lại hoặc học học phần chuyên môn thay thế có số tín chỉ tương đương.",
+    "Khóa luận tốt nghiệp có khối lượng 9 tín chỉ, thực hiện trong 9 đến 12 tuần. Sinh viên không làm khóa luận học các học phần chuyên môn thay thế. Khóa luận bị F hoặc F+ phải làm lại hoặc học học phần chuyên môn thay thế có số tín chỉ tương đương. Phần trích này không nêu điều kiện GPA hay tín chỉ để đăng ký làm khóa luận; cần hỏi khoa quản lý ngành.",
     "khoa luan do an tot nghiep 9 tin chi hoc phan thay the bao ve truot khoa luan"
   ),
   chunk(

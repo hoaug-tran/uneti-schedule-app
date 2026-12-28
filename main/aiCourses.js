@@ -169,17 +169,19 @@ export function resolveSemesters(text, data) {
         (!term || parseSemesterOrder(label) % 10 === term)
     );
   if (term) return main[term - 1] ? [main[term - 1]] : [];
+  const position = main.indexOf(current);
+  const beforeLast = /\bky truoc nua\b/;
+  const found = [];
   if (/\bky (?:nay|hien tai)\b|\bthis ky\b|\bcurrent ky\b/.test(q))
-    return current ? [current] : [];
+    found.push(current);
   if (
     /\bky (?:truoc|vua roi|vua qua|gan nhat)\b|\blast ky\b|\bprevious ky\b/.test(
-      q
+      q.replace(beforeLast, "")
     )
-  ) {
-    const previous = main[main.indexOf(current) - 1];
-    return previous ? [previous] : [];
-  }
-  return [];
+  )
+    found.push(main[position - 1]);
+  if (beforeLast.test(q)) found.push(main[position - 2]);
+  return found.filter(Boolean);
 }
 
 const outcomeOf = (attempt) =>

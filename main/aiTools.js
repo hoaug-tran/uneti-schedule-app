@@ -796,6 +796,13 @@ export function createToolRegistry({
             list = list.filter(
               (r) => scoreOf(r) !== null && scoreOf(r) <= maxScore
             );
+          const askedCredits = fold(context.message || "").match(
+            /\bmon(?: nao)? (?:co )?(\d) (?:tin|tc)\b/
+          );
+          if (askedCredits)
+            list = list.filter(
+              (r) => Number(r.credits) === Number(askedCredits[1])
+            );
           const order = safeArgs.sortBy;
           if (order === "credits_desc")
             list = [...list].sort((a, b) => b.credits - a.credits);
@@ -1771,7 +1778,13 @@ export function formatToolResultToFacts(toolResult) {
           .map(([letter, score]) => `${letter}: ${score}`)
           .join("; ");
         const wanted = toolResult.examScoreNeeded[toolResult.targetGrade];
-        if (wanted !== undefined && toolResult.finalScore == null)
+        if (toolResult.finalScore != null) {
+          facts.push(
+            `${toolResult.subject ? `${toolResult.subject}: ` : ""}Quá trình ${toolResult.processScore}, thi ${toolResult.examScore} thì điểm học phần ${toolResult.finalScore} (${toolResult.letter}), ${toolResult.passed ? "đạt" : "không đạt"}${toolResult.projectedGpa ? `; GPA tích lũy từ ${toolResult.currentGpa} thành ${toolResult.projectedGpa}` : ""}.`
+          );
+          break;
+        }
+        if (wanted !== undefined)
           facts.push(
             typeof wanted === "number"
               ? `Muốn được ${toolResult.targetGrade} với điểm quá trình ${toolResult.processScore} thì phải thi ít nhất ${wanted} điểm.`
@@ -1780,10 +1793,6 @@ export function formatToolResultToFacts(toolResult) {
         facts.push(
           `${toolResult.subject ? `${toolResult.subject}, ` : ""}điểm quá trình ${toolResult.processScore}: điểm thi tối thiểu cho từng mức là ${needed}.`
         );
-        if (toolResult.finalScore != null)
-          facts.push(
-            `Thi được ${toolResult.examScore} thì điểm học phần ${toolResult.finalScore} (${toolResult.letter}), ${toolResult.passed ? "đạt" : "không đạt"}${toolResult.projectedGpa ? `; GPA tích lũy từ ${toolResult.currentGpa} thành ${toolResult.projectedGpa}` : ""}.`
-          );
       } else if (toolResult.assumedCredits) {
         facts.push(
           `Giả định ${toolResult.assumedCredits} tín chỉ ${toolResult.scope === "semesterGpa" ? "của kỳ này" : "học thêm"} đạt GPA ${toolResult.assumedGpa}: GPA tích lũy từ ${toolResult.currentGpa} thành ${toolResult.projectedGpa} (${toolResult.projectedRank}).`

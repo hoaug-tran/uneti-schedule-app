@@ -232,7 +232,7 @@ function selectTop(fused, limit) {
     .filter((item) => item.score >= 8.5)
     .sort((a, b) => b.score - a.score);
   return ranked
-    .filter((item) => item.score >= ranked[0].score * 0.5)
+    .filter((item) => item.score >= ranked[0].score * 0.65)
     .slice(0, limit)
     .map((item) => formatEntry(item.doc, item.score));
 }
@@ -308,7 +308,7 @@ export function trainingRankOf(score) {
     : null;
 }
 
-function trainingScoreFor(question) {
+export function trainingScoreFor(question) {
   const match = fold(question).match(
     /\b(?:ren luyen|drl)\D{0,20}?(\d{1,3}(?:[.,]\d+)?)|(\d{1,3}(?:[.,]\d+)?)\s*(?:diem )?(?:ren luyen|drl)\b/
   );
@@ -348,7 +348,11 @@ const RULE_ANSWERS = [
 ];
 
 // Thresholds in the question are compared here because small models misread them.
-export function regulationChecks(question, sourceIds) {
+export function regulationChecks(
+  question,
+  sourceIds,
+  { thresholdsOnly = false } = {}
+) {
   const checks = [];
   const attendance = sourceIds.includes("attendance")
     ? attendanceScoreFor(question)
@@ -365,7 +369,10 @@ export function regulationChecks(question, sourceIds) {
       `Điểm rèn luyện ${training}: xếp loại ${trainingRankOf(training)}.`
     );
   const q = fold(question);
-  if (sourceIds.some((id) => /^(course-score|gpa|retake)$/.test(id)))
+  if (
+    !thresholdsOnly &&
+    sourceIds.some((id) => /^(course-score|gpa|retake)$/.test(id))
+  )
     for (const [low, high, point, letter] of LETTER_SCALE)
       if (
         new RegExp(
@@ -377,7 +384,8 @@ export function regulationChecks(question, sourceIds) {
           `Điểm ${letter}: từ ${low} đến ${high} theo thang 10, bằng ${point} theo thang 4, ${point >= 1 ? "đạt" : "không đạt"}.`
         );
   for (const [words, id, answer] of RULE_ANSWERS)
-    if (words.test(q) && sourceIds.includes(id)) checks.push(answer);
+    if (!thresholdsOnly && words.test(q) && sourceIds.includes(id))
+      checks.push(answer);
   const [, , minimum, topic] =
     GPA_MINIMUMS.find(
       ([words, id]) => words.test(q) && sourceIds.includes(id)

@@ -20,8 +20,10 @@ import {
   REGULATION_MATCH_SCORE,
   fold,
   searchKnowledge,
+  trainingScoreFor,
 } from "./aiKnowledge.js";
 import { resolveDates } from "./aiDates.js";
+import { directAnswer } from "./aiDirect.js";
 import { LECTURER_WORDS, coursesNamedIn } from "./aiCourses.js";
 
 const WEEKDAYS_VI = [
@@ -200,14 +202,30 @@ const DEGREE_TARGETS = [
   [/\bkha\b/, 2.5],
 ];
 
-const isCourseListing = (message, tools) =>
-  tools.length === 1 &&
-  tools[0].name === "find_courses" &&
-  tools[0].result?.totalFound > 5 &&
-  /\b(?:(?:may|bao nhieu|nhung|cac) mon|mon nao|liet ke|danh sach)\b/.test(
-    fold(message)
-  ) &&
-  !/\b(?:nhat|so sanh|vi sao|tai sao|nen|neu|trung binh)\b/.test(fold(message));
+// Shown when the model fails twice: the data itself, without an explanation.
+function fallbackText(tools, sources, lang) {
+  const facts = tools
+    .filter((tool) => tool.name !== "search_regulations")
+    .flatMap((tool) => formatToolResultToFacts(tool.result))
+    .slice(0, 12);
+  if (lang === "en" || (!facts.length && !sources.length))
+    return i18n.t(
+      facts.length || sources.length ? "aiFallback" : "aiNoContext"
+    );
+  return facts.length
+    ? facts.map((fact) => `- ${fact}`).join("\n")
+    : `${sources[0].title}: ${sources[0].text}`;
+}
+
+const ENGLISH_WORDS =
+  /\b(?:what|when|which|where|how|who|why|is|are|am|do|does|did|my|the|have|many|much|can|should|will|for|and)\b/g;
+
+// Replies follow the language of the question, not only the app setting.
+function answerLanguage(message, fallback) {
+  if (/[à-ỹđ]/i.test(message)) return "vi";
+  const hits = new Set(message.toLowerCase().match(ENGLISH_WORDS) ?? []);
+  return hits.size >= 2 ? "en" : fallback;
+}
 
 // "thi" with a date asks for exam sessions; "thì" is only a particle.
 const asksExamDates = (message) =>
@@ -223,6 +241,8 @@ async function requiredTools(message, loadAcademic) {
   const calls = asksExamDates(message)
     ? [{ name: "search_exams", arguments: {} }]
     : [];
+  if (trainingScoreFor(message) !== null)
+    calls.push({ name: "search_regulations", arguments: { query: message } });
   if (!PERSONAL_WORDS.test(q)) return calls;
   const target = DEGREE_TARGETS.find(([words]) => words.test(q))?.[1];
   if (
@@ -254,6 +274,8 @@ async function requiredTools(message, loadAcademic) {
         letterGrade: pendingGrade[1].toUpperCase(),
       },
     });
+  if (/\bso sanh\b/.test(q) && /\bky\b/.test(q))
+    calls.push({ name: "get_learning_trend", arguments: {} });
   if (needsAttendance || needsScores || needsLecturer) {
     const data = await loadAcademic?.();
     const named = coursesNamedIn(message, data?.subjects || []).slice(0, 2);
@@ -275,7 +297,7 @@ async function requiredTools(message, loadAcademic) {
         });
     else calls.push({ name: "get_attendance", arguments: {} });
   }
-  if (/\bnam (?:thu )?may\b/.test(q))
+  if (/\bnam (?:thu )?may\b|\bha (?:bac|bang|hang)\b/.test(q))
     calls.push({ name: "get_academic_summary", arguments: {} });
   return calls;
 }
@@ -499,7 +521,7 @@ export async function runEnterpriseAgent({
   onDelta,
 }) {
   const started = Date.now();
-  const lang = i18n.getLang();
+  const lang = answerLanguage(message, i18n.getLang());
   const nowDate = typeof now === "function" ? now() : now;
   const answer = {
     question: message,
@@ -934,10 +956,9 @@ export async function runEnterpriseAgent({
     })),
   };
 
-  // Long course lists are printed as computed: small models drop or miscount rows.
-  if (lang !== "en" && isCourseListing(message, executedTools)) {
-    const [heading, ...rows] = formatToolResultToFacts(executedTools[0].result);
-    answer.text = [heading, ...rows.map((row) => `- ${row}`)].join("\n");
+  const direct = lang === "en" ? null : directAnswer(message, executedTools);
+  if (direct) {
+    answer.text = direct;
     answer.verified = true;
     answer.elapsedMs = Date.now() - started;
     onDelta?.(answer.text);
@@ -1058,7 +1079,7 @@ export async function runEnterpriseAgent({
     }
   } catch (error) {
     signal?.throwIfAborted();
-    answer.text = i18n.t(answer.facts.length ? "aiFallback" : "aiNoContext");
+    answer.text = fallbackText(executedTools, answer.sources, lang);
     answer.warning = [answer.warning, error.message].filter(Boolean).join(" ");
   }
 

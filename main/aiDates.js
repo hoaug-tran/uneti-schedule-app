@@ -45,6 +45,21 @@ function monthRange(month, year, today) {
     : null;
 }
 
+// First day of Tết in Vietnam. The calendar data in Node is a day late for 2027
+// and follows China, which differs from Vietnam in 2030.
+const LUNAR_NEW_YEARS = [
+  [2027, 2, 6],
+  [2028, 1, 26],
+  [2029, 2, 13],
+  [2030, 2, 2],
+  [2031, 1, 23],
+];
+
+const nextLunarNewYear = (today) =>
+  LUNAR_NEW_YEARS.map(
+    ([year, month, day]) => new Date(year, month - 1, day)
+  ).find((date) => date > today) ?? null;
+
 function weekOffsetOf(text) {
   if (/\btuan (?:sau|toi) nua\b/.test(text)) return 2;
   if (/\btuan (?:sau|toi|ke tiep)\b/.test(text)) return 1;
@@ -117,13 +132,22 @@ export function resolveDates(message, now) {
       new Date(today.getFullYear(), today.getMonth() + monthOffset + 1, 0),
     ]);
 
+  if (/\btet\b/.test(rest) && !/\btet (?:duong|tay)\b/.test(rest)) {
+    const newYear = nextLunarNewYear(today);
+    if (newYear) ranges.push([today, addDays(newYear, -1)]);
+  }
+
   if (/\bhom nay\b|\b(?:sang|chieu|toi) nay\b/.test(rest)) addDay(today);
-  if (/\b(?:ngay|sang|chieu|toi) mai\b|(?<!\b(?:co|thay|ten) )\bmai\b/.test(rest))
+  if (
+    /\b(?:ngay|sang|chieu|toi) mai\b|(?<!\b(?:co|thay|ten) )\bmai\b/.test(rest)
+  )
     addDay(addDays(today, 1));
   if (/\b(?:ngay kia|ngay mot|mot nua)\b/.test(rest)) addDay(addDays(today, 2));
   if (/\bhom qua\b/.test(rest)) addDay(addDays(today, -1));
   if (/\bhom kia\b/.test(rest)) addDay(addDays(today, -2));
-  const ahead = rest.match(/\b(\d{1,2}) (ngay|tuan) (?:toi|sap toi|tiep theo)\b/);
+  const ahead = rest.match(
+    /\b(\d{1,2}) (ngay|tuan) (?:toi|sap toi|tiep theo)\b/
+  );
   if (ahead)
     ranges.push([
       today,
@@ -151,9 +175,14 @@ export function resolveDates(message, now) {
     const monday = addDays(new Date(`${weekKey(today)}T00:00:00`), offset * 7);
     ranges.push([monday, addDays(monday, 6)]);
     if (offset && /\btuan nay\b/.test(rest))
-      ranges.push([addDays(monday, -7 * offset), addDays(monday, 6 - 7 * offset)]);
+      ranges.push([
+        addDays(monday, -7 * offset),
+        addDays(monday, 6 - 7 * offset),
+      ]);
   }
   if (!ranges.length) return null;
+  if (/\b(?:tu (?:gio|nay|hom nay)|(?:den|toi) het|con lai)\b/.test(rest))
+    ranges.push([today, today]);
   const from = ranges.reduce((min, [a]) => (a < min ? a : min), ranges[0][0]);
   const to = ranges.reduce((max, [, b]) => (b > max ? b : max), ranges[0][1]);
   return { from: formatYMDLocal(from), to: formatYMDLocal(to), days: null };
