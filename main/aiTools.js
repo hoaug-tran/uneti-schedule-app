@@ -925,7 +925,9 @@ export function createToolRegistry({
             .map((r) => ({
               subject: r.subjectName,
               credits: r.credits,
+              score: r.bestGraded.finalScore ?? null,
               letter: r.bestGraded.letter ?? null,
+              semester: r.semester || null,
             }));
           const retaken = records
             .filter((r) => r.attemptCount > 1)
@@ -1254,6 +1256,14 @@ export function createToolRegistry({
             targetRank: rankOf(target),
             currentSemesterPlan,
             graduationPlan: graduationPlan(data, base, target),
+            ...(numberOf(data.curriculum?.totalRequiredCredits)
+              ? {
+                  retakeLimit: retakeLimitCheck(
+                    resolveCourseRecords(data.subjects),
+                    numberOf(data.curriculum.totalRequiredCredits)
+                  ),
+                }
+              : {}),
             pastImprovementPlan: improveResult
               ? {
                   possible: Boolean(improveResult.possible),
@@ -1512,12 +1522,19 @@ export function createToolRegistry({
             ? asked
             : resolveSemesters(safeArgs.semester || "", data);
           const wanted =
-            semesters.length || course
+            semesters.length || course || safeArgs.semester === "all"
               ? semesters
               : [data.currentSemester ?? all.at(-1).semester];
+          const isExact = all.some((r) => fold(r.subjectName) === fold(course));
           const rows = all
             .filter((r) => !wanted.length || wanted.includes(r.semester))
-            .filter((r) => !course || matchesName(course, r.subjectName))
+            .filter(
+              (r) =>
+                !course ||
+                (isExact
+                  ? fold(r.subjectName) === fold(course)
+                  : matchesName(course, r.subjectName))
+            )
             .map((r) => ({ ...r, ...attendanceCheck(r) }));
           return {
             tool: "get_attendance",
@@ -1791,7 +1808,7 @@ export function formatToolResultToFacts(toolResult) {
               : `Với điểm quá trình ${toolResult.processScore} thì không thể đạt ${toolResult.targetGrade}.`
           );
         facts.push(
-          `${toolResult.subject ? `${toolResult.subject}, ` : ""}điểm quá trình ${toolResult.processScore}: điểm thi tối thiểu cho từng mức là ${needed}.`
+          `${toolResult.subject ? `${toolResult.subject}, điểm` : "Điểm"} quá trình ${toolResult.processScore}: điểm thi tối thiểu cho từng mức là ${needed}.`
         );
       } else if (toolResult.assumedCredits) {
         facts.push(

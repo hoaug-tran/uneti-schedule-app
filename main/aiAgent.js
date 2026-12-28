@@ -24,6 +24,7 @@ import {
 } from "./aiKnowledge.js";
 import { resolveDates } from "./aiDates.js";
 import { directAnswer } from "./aiDirect.js";
+import { isThanks, routeQuestion } from "./aiRouter.js";
 import { LECTURER_WORDS, coursesNamedIn } from "./aiCourses.js";
 
 const WEEKDAYS_VI = [
@@ -217,8 +218,9 @@ function fallbackText(tools, sources, lang) {
     : `${sources[0].title}: ${sources[0].text}`;
 }
 
+// Words such as "the", "do" and "can" are also unaccented Vietnamese.
 const ENGLISH_WORDS =
-  /\b(?:what|when|which|where|how|who|why|is|are|am|do|does|did|my|the|have|many|much|can|should|will|for|and)\b/g;
+  /\b(?:what|when|which|where|how|who|why|is|are|does|did|my|have|many|much|should|will|for|and|there|any|this|next|week|exam|class|course|credits?|grades?|scores?|get|show)\b/g;
 
 // Replies follow the language of the question, not only the app setting.
 function answerLanguage(message, fallback) {
@@ -679,6 +681,14 @@ export async function runEnterpriseAgent({
     return outputs;
   };
 
+  if (isThanks(message)) {
+    answer.intent = "greeting";
+    answer.text = i18n.t("aiThanks");
+    answer.verified = true;
+    answer.elapsedMs = Date.now() - started;
+    return answer;
+  }
+
   const isCoding =
     /\b(code|python|javascript|sql|java|lap trinh|bai tap)\b/.test(
       fold(message)
@@ -686,24 +696,33 @@ export async function runEnterpriseAgent({
   const regulationScore = searchKnowledge(message, 1)[0]?.score ?? 0;
   const matchesRegulation = regulationScore >= REGULATION_MATCH_SCORE;
 
-  try {
-    const plannerTurn = await callModelTurn(
-      client,
-      [
-        { role: "system", content: buildUnifiedPlannerPrompt(ambientBlock) },
-        ...boundedHistory.slice(-4),
-        { role: "user", content: message },
-      ],
-      {
-        jsonMode: true,
-        maxTokens: AI_LIMITS.TOOL_PLAN_TOKENS,
-        temperature: 0,
-        signal,
-        onProgress,
-      }
-    );
+  const signatureOf = ({ name, arguments: args }) =>
+    `${name}:${JSON.stringify(args || {})}`;
+  const route = await routeQuestion(message, loadAcademic, nowDate);
+  if (route) await executeToolCalls(route.calls);
 
-    if (plannerTurn.toolCalls && plannerTurn.toolCalls.length > 0) {
+  try {
+    const plannerTurn =
+      !route &&
+      (await callModelTurn(
+        client,
+        [
+          { role: "system", content: buildUnifiedPlannerPrompt(ambientBlock) },
+          ...boundedHistory.slice(-4),
+          { role: "user", content: message },
+        ],
+        {
+          jsonMode: true,
+          maxTokens: AI_LIMITS.TOOL_PLAN_TOKENS,
+          temperature: 0,
+          signal,
+          onProgress,
+        }
+      ));
+
+    if (route) {
+      // The question already names its data, so no planning is needed.
+    } else if (plannerTurn.toolCalls && plannerTurn.toolCalls.length > 0) {
       await executeToolCalls(plannerTurn.toolCalls);
     } else {
       const plan = safeJsonParse(plannerTurn.content);
@@ -749,12 +768,16 @@ export async function runEnterpriseAgent({
       if (plannedTools.length > 0) {
         const isRuleOnly =
           regulationScore >= CLEAR_RULE_SCORE &&
-          !PERSONAL_WORDS.test(fold(message)) &&
-          plannedTools.some((t) => t?.name === "search_regulations");
+          !PERSONAL_WORDS.test(fold(message));
         await executeToolCalls(
           plannedTools.filter(
             (t) =>
-              !(isRuleOnly && GENERIC_TOOLS.has(t?.name)) &&
+              !(
+                isRuleOnly &&
+                (GENERIC_TOOLS.has(t?.name) ||
+                  (t?.name === "get_schedule" &&
+                    !resolveDates(message, nowDate)))
+              ) &&
               !(
                 t?.name === "find_courses" &&
                 asksExamDates(message) &&
@@ -839,7 +862,7 @@ export async function runEnterpriseAgent({
       }
     }
 
-    if (!rejectedDisallowedTool) {
+    if (!route && !rejectedDisallowedTool) {
       const missing = (await requiredTools(message, loadAcademic)).filter(
         ({ name }) =>
           !executedTools.some(
@@ -861,6 +884,7 @@ export async function runEnterpriseAgent({
       executedTools.every((t) => GENERIC_TOOLS.has(t.name)) &&
       !PERSONAL_WORDS.test(fold(message));
     if (
+      !route &&
       !rejectedDisallowedTool &&
       (missedRule || (!executedTools.length && matchesRegulation))
     ) {
@@ -956,7 +980,18 @@ export async function runEnterpriseAgent({
     })),
   };
 
-  const direct = lang === "en" ? null : directAnswer(message, executedTools);
+  const routed = route?.render(
+    route.calls.map(
+      (call) =>
+        executedTools.find(
+          (tool) =>
+            signatureOf({ name: tool.name, arguments: tool.args }) ===
+            signatureOf(call)
+        )?.result
+    )
+  );
+  const direct =
+    lang === "en" ? null : routed || directAnswer(message, executedTools);
   if (direct) {
     answer.text = direct;
     answer.verified = true;

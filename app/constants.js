@@ -23,7 +23,8 @@ export const API_FIELDS = {
   GPA_TRAINING_POINT: "TC_SV_KetQuaHocTap_DiemRenLuyen",
   GPA_TRAINING_RANK: "TC_SV_KetQuaHocTap_DiemRenLuyen_XepLoai",
   ATTENDANCE_SEMESTER: "TC_SV_KetQuaHocTap_DiemDanhSinhVien_TenDot",
-  ATTENDANCE_CLASS_SECTION_ID: "TC_SV_KetQuaHocTap_DiemDanhSinhVien_MaLopHocPhan",
+  ATTENDANCE_CLASS_SECTION_ID:
+    "TC_SV_KetQuaHocTap_DiemDanhSinhVien_MaLopHocPhan",
   ATTENDANCE_SUBJECT_NAME: "TC_SV_KetQuaHocTap_DiemDanhSinhVien_TenLopHocPhan",
   ATTENDANCE_LECTURER: "TC_SV_KetQuaHocTap_DiemDanhSinhVien_TenGiangVien",
   ATTENDANCE_EXCUSED: "TC_SV_KetQuaHocTap_DiemDanhSinhVien_CoPhep",
@@ -249,6 +250,11 @@ export const AI_QUERY_TERMS = [
   [/\bdc\b/g, "duoc"],
   [/\bko\b/g, "khong"],
   [/\brot\b/g, "truot"],
+  [/\bthe duc\b/g, "giao duc the chat"],
+  [/\btriet\b(?! hoc)/g, "triet hoc"],
+  [/\bcnxh\b/g, "chu nghia xa hoi"],
+  [/\bki\b/g, "ky"],
+  [/\bt([2-7])\b(?= (?:tuan|nay|toi|sau))/g, "thu $1"],
 ];
 export const AI_CHAT_STORE_LIMITS = {
   MAX_THREADS: 30,
@@ -264,7 +270,13 @@ export const AI_AGENT_PLAN_SCHEMA = {
   properties: {
     action: {
       type: "string",
-      enum: ["call_tools", "greeting", "out_of_scope", "clarify", "final_answer"],
+      enum: [
+        "call_tools",
+        "greeting",
+        "out_of_scope",
+        "clarify",
+        "final_answer",
+      ],
     },
     tools: {
       type: "array",

@@ -281,7 +281,7 @@ test("simulation tool refuses excluded and ambiguous courses", async () => {
     message: "Môn Giáo dục thể chất lên A",
     shareData: true,
   });
-  assert.match(excluded.text, /không được tính/);
+  assert.match(excluded.text, /không (?:được )?tính/);
 });
 
 test("GPA plan tool computes both pending semester plan and historical improvement plan", async () => {
@@ -617,7 +617,7 @@ test("evidence arrives before model output and self-correction catches hallucina
   });
   const emitted = [];
   const result = await assistant.answer(
-    { message: "GPA của tôi?", shareData: true },
+    { message: "Nhận xét GPA của tôi", shareData: true },
     {
       onEvidence: (evidence) => {
         seen.push("evidence");
@@ -637,7 +637,7 @@ test("AI failure preserves warning and cancellation rejects immediately", async 
     throw new Error("offline");
   });
   const result = await assistant.answer({
-    message: "GPA của tôi",
+    message: "Nhận xét GPA của tôi",
     shareData: true,
   });
   assert.match(result.warning, /offline/);

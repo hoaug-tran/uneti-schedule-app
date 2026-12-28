@@ -331,6 +331,11 @@ const LETTER_SCALE = [
 
 const RULE_ANSWERS = [
   [
+    /\b(?:quay cop|gian lan|phao)\b/,
+    "violations",
+    "Quay cóp, gian lận khi thi bị xử lý theo quy chế thi; văn bản trong app không ghi mức phạt cụ thể. Mức đình chỉ 1 năm hoặc buộc thôi học chỉ dành cho thi hộ và nhờ thi hộ.",
+  ],
+  [
     /\brut\b/,
     "withdraw",
     "Hạn rút học phần ở học kỳ chính (kỳ 1, kỳ 2) là hết tuần thứ 2; ở học kỳ phụ là hết tuần thứ 1.",

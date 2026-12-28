@@ -69,12 +69,20 @@ const isLink = (room) => /^https?:\/\//i.test(String(room || ""));
 const byTime = (a, b) =>
   a.day.localeCompare(b.day) || (a.periods?.[0] ?? 0) - (b.periods?.[0] ?? 0);
 
-function describe(row, today, withLink) {
+const clockOf = (date) =>
+  `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+
+const hasEnded = (row, today, clock) =>
+  row.day < today ||
+  (row.day === today && (periodTime(row.periods).slice(-5) || "24") <= clock);
+
+function describe(row, today, withLink, clock = "00:00") {
   return {
     day: row.day,
     weekday: weekdayOf(row.day),
     daysFromToday: daysBetween(today, row.day),
     kind: KINDS[row.type] || row.type || "Học",
+    ...(hasEnded(row, today, clock) ? { ended: true } : {}),
     subject: row.subject,
     session: row.session || null,
     periods: periodSpan(row.periods) || null,
@@ -104,6 +112,12 @@ function matchesRow(row, query) {
     fold(row.room).includes(q) ||
     fold(row.teacher).includes(q)
   );
+}
+
+// "Mạng máy tính" must not also return "Đánh giá hiệu năng mạng máy tính".
+function rowsOfCourse(rows, query) {
+  const exact = rows.filter((row) => fold(row.subject) === fold(query));
+  return exact.length ? exact : rows.filter((row) => matchesRow(row, query));
 }
 
 function countBy(rows, keyOf) {
@@ -153,9 +167,6 @@ function resolveRange(args, message, today, singleCall) {
   if (args.from) return { from: args.from, to: args.to || args.from };
   return { from: today, to: null };
 }
-
-const clockOf = (date) =>
-  `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 
 export async function getSchedule(input, context, deps) {
   const now =
@@ -227,17 +238,24 @@ export async function getSchedule(input, context, deps) {
         : true
   );
   const found = (
-    args.courseQuery
-      ? typed.filter((row) => matchesRow(row, args.courseQuery))
-      : typed
+    args.courseQuery ? rowsOfCourse(typed, args.courseQuery) : typed
   ).sort(byTime);
 
   const clock = clockOf(now);
-  const upcoming = found.find(
-    (row) =>
-      row.day > today ||
-      (row.day === today && (periodTime(row.periods).slice(-5) || "24") > clock)
-  );
+  const upcoming = found.find((row) => !hasEnded(row, today, clock));
+  const pastTeachers =
+    args.courseQuery && !found.length
+      ? [
+          ...new Set(
+            rowsOfCourse(
+              Object.values(all || {}).flatMap((week) => week?.data || []),
+              args.courseQuery
+            )
+              .map((row) => row.teacher)
+              .filter(Boolean)
+          ),
+        ]
+      : [];
   const withLink = /\b(link|meet|zoom|online|truc tuyen)\b/.test(fold(message));
   const busyDays = new Set(typed.map((row) => row.day));
   const freeDays = [];
@@ -252,7 +270,9 @@ export async function getSchedule(input, context, deps) {
     today: `${weekdayOf(today)} ${today}, ${clock}`,
     from,
     to,
+    ...(from === to ? { weekday: weekdayOf(from) } : {}),
     ...(range.days ? { days: range.days } : {}),
+    ...(pastTeachers.length ? { pastTeachers } : {}),
     ...(args.courseQuery ? { query: args.courseQuery } : {}),
     totalFound: found.length,
     countByKind: countBy(found, (row) => KINDS[row.type] || row.type || "Học"),
@@ -263,7 +283,7 @@ export async function getSchedule(input, context, deps) {
     next: upcoming ? describe(upcoming, today, withLink) : null,
     items: found
       .slice(0, MAX_ITEMS)
-      .map((row) => describe(row, today, withLink)),
+      .map((row) => describe(row, today, withLink, clock)),
     ...(found.length > MAX_ITEMS ? { itemsShown: MAX_ITEMS } : {}),
     ...(missing.length ? { missingWeeks: missing.slice(0, 8) } : {}),
     stale,
@@ -311,9 +331,10 @@ export async function searchExams(input, context, deps) {
     context.singleCall === false
       ? null
       : resolveDates(context.message || "", now);
-  const exams = rows
-    .filter(isExam)
-    .filter((row) => !args.courseQuery || matchesRow(row, args.courseQuery))
+  const allExams = rows.filter(isExam);
+  const exams = (
+    args.courseQuery ? rowsOfCourse(allExams, args.courseQuery) : allExams
+  )
     .filter((row) => !range || (row.day >= range.from && row.day <= range.to))
     .sort(byTime);
   const upcoming = exams.filter((row) => row.day >= today);
@@ -390,6 +411,11 @@ export function scheduleFacts(result) {
       ]
     : [
         `${span} không có tiết học hay lịch thi nào${result.query ? ` khớp "${result.query}"` : ""}.`,
+        ...(result.pastTeachers
+          ? [
+              `Giảng viên từng dạy ${result.query}: ${result.pastTeachers.join(", ")}.`,
+            ]
+          : []),
       ];
   if (result.items.length > 17)
     facts.push(

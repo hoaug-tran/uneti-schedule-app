@@ -319,6 +319,7 @@ const TRANSLATIONS = {
       "Chế độ chia sẻ dữ liệu học vụ đang tắt. Hãy bật lại trong Cài đặt để AI tra cứu lịch học và điểm số cá nhân.",
     aiOutOfScope:
       "Mình chỉ hỗ trợ tra cứu lịch học, lịch thi, bảng điểm, mô phỏng/lập kế hoạch GPA, tiến độ chương trình khung và quy chế đào tạo UNETI. Mình không hỗ trợ viết code, giải bài tập hay các chủ đề ngoài học vụ.",
+    aiThanks: "Không có gì. Bạn cần tra gì thêm cứ hỏi nhé.",
     aiGreeting:
       "Xin chào bạn! Mình là trợ lý học tập UNETI. Bạn cần tra lịch học, lịch thi, bảng điểm, mô phỏng GPA hay quy chế đào tạo không?",
     aiServerWarningTitle: "Lưu ý về Server mặc định",
@@ -667,6 +668,7 @@ const TRANSLATIONS = {
       "Academic data sharing is turned off. Enable it in Settings so the assistant can read your personal schedule and grades.",
     aiOutOfScope:
       "I only assist with UNETI schedules, exams, grades, GPA simulations/planning, curriculum progress, and academic regulations. I cannot write code, solve assignments, or answer off-topic requests.",
+    aiThanks: "You're welcome. Ask me anytime you need to look something up.",
     aiGreeting:
       "Hello! I am the UNETI Study Assistant. Would you like to check your schedule, exams, grades, GPA plan, or academic regulations?",
     aiServerWarningTitle: "Default Server Notice",

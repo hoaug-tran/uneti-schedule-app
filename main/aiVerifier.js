@@ -57,6 +57,31 @@ function unsupportedNames(text, evidence) {
   ].filter((name) => !known.includes(name.toLowerCase()));
 }
 
+const WEEKDAY_NAMES = [
+  /chủ nhật|sunday/i,
+  /thứ (?:2|hai)|monday/i,
+  /thứ (?:3|ba)|tuesday/i,
+  /thứ (?:4|tư)|wednesday/i,
+  /thứ (?:5|năm)|thursday/i,
+  /thứ (?:6|sáu)|friday/i,
+  /thứ (?:7|bảy)|saturday/i,
+];
+const DATED_WEEKDAY = new RegExp(
+  `(${WEEKDAY_NAMES.map((name) => name.source).join("|")})[^\\d\\n]{0,12}(\\d{4})-(\\d{2})-(\\d{2})`,
+  "gi"
+);
+
+// "Friday 2027-01-21" is wrong when that day is a Thursday.
+const wrongWeekdays = (text) =>
+  [...text.matchAll(DATED_WEEKDAY)]
+    .filter(
+      ([, name, year, month, day]) =>
+        !WEEKDAY_NAMES[
+          new Date(Number(year), Number(month) - 1, Number(day)).getDay()
+        ].test(name)
+    )
+    .map(([raw]) => raw);
+
 const RANK_THRESHOLDS = new Set([1, 2, 2.2, 2.5, 3.2, 3.6, 4]);
 
 export function verifyAcademicNumbers(answerText, context = {}) {
@@ -86,6 +111,9 @@ export function verifyAcademicNumbers(answerText, context = {}) {
 
   const names = unsupportedNames(String(answerText), evidenceText);
   if (names.length) return { ok: false, unsupportedNumbers: names };
+
+  const weekdays = wrongWeekdays(String(answerText));
+  if (weekdays.length) return { ok: false, unsupportedNumbers: weekdays };
 
   const textTokens = extractNumberTokens(answerText);
   if (!textTokens.length) return { ok: true };

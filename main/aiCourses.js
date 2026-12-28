@@ -80,17 +80,26 @@ export function coursesNamedIn(message, courses) {
   const found = uniqueByKey(courses)
     .map((row) => ({ row, name: wordsOf(row.subjectName).join(" ") }))
     .filter(({ name }) => name.length > 5 && text.includes(` ${name} `));
-  if (!found.length) return coursesPartlyNamedIn(text, courses);
-  return found
-    .filter(
-      ({ name }) =>
-        !found.some((other) => other.name !== name && other.name.includes(name))
-    )
-    .map(({ row }) => row);
+  const full = found.filter(
+    ({ name }) =>
+      !found.some((other) => other.name !== name && other.name.includes(name))
+  );
+  const rest = full.reduce(
+    (left, { name }) => left.replaceAll(` ${name} `, " | "),
+    text
+  );
+  return [
+    ...full.map(({ row }) => row),
+    ...coursesPartlyNamedIn(rest, courses).filter(
+      (row) => !full.some((item) => item.row === row)
+    ),
+  ];
 }
 
 const COMMON_PAIRS =
   /^(?:tot nghiep|tin chi|hoc phan|chuyen nganh|sinh vien|thuc tap|hoc tap|mon hoc|ky nang)$/;
+
+const SHORT_NAMES = /^(?:python|linux|logic)$/;
 
 // "Lịch sử Đảng" or "Tư tưởng" is enough when only one course contains it.
 function coursesPartlyNamedIn(text, courses) {
@@ -103,7 +112,10 @@ function coursesPartlyNamedIn(text, courses) {
     for (let size = Math.min(4, words.length); size >= 1; size--)
       for (let i = 0; i + size <= words.length; i++) {
         const part = words.slice(i, i + size).join(" ");
-        if (part.length < (size === 1 ? 8 : 6) || COMMON_PAIRS.test(part))
+        if (
+          (part.length < (size === 1 ? 8 : 6) && !SHORT_NAMES.test(part)) ||
+          COMMON_PAIRS.test(part)
+        )
           continue;
         if (!text.includes(` ${part} `)) continue;
         const owners = names.filter(({ words: other }) =>
@@ -111,7 +123,23 @@ function coursesPartlyNamedIn(text, courses) {
         );
         if (owners.length === 1) hits.set(row, true);
       }
-  return [...hits.keys()];
+  if (hits.size) return [...hits.keys()];
+  // "môn Triết", or initials such as CSDL.
+  const short = [
+    ...text.matchAll(/ mon ([a-z]{5,}) /g),
+    ...text.matchAll(/ ([b-df-hj-np-tv-xz]{3,6}) /g),
+  ].map((match) => match[1]);
+  return names
+    .filter(({ row, words }) =>
+      short.some((word) => {
+        const owns = (other) =>
+          other.includes(word) || other.map((w) => w[0]).join("") === word;
+        return (
+          owns(words) && names.filter((item) => owns(item.words)).length === 1
+        );
+      })
+    )
+    .map(({ row }) => row);
 }
 
 const compact = (label) => fold(label).replace(/\s+/g, "");
