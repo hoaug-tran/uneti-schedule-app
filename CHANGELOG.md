@@ -29,6 +29,9 @@ Phiên bản này mở rộng kho quy định của Trợ lý học tập AI, s�
 - Hỏi được số buổi, số tiết đã vắng của từng môn, điểm chuyên cần và số tiết còn được vắng trước khi bị cấm thi, lấy từ dữ liệu điểm danh của Trường.
 - Câu hỏi về học kỳ đã qua dùng đúng điểm của học kỳ đó; danh sách môn dài không còn bị cắt bớt.
 - Không tự đưa ra số tiền hoặc quy định khi tài liệu không có thông tin.
+- Các câu hỏi thông dụng về lịch, điểm, điểm danh, giảng viên, tín chỉ và mô phỏng GPA được app tính và trả lời ngay, không cần chờ model.
+- Kế hoạch đạt bằng Giỏi hoặc Xuất sắc cảnh báo khi số tín chỉ học lại sẽ làm hạ bậc bằng.
+- Không tự đưa ra tên giảng viên, phòng ban hoặc thứ ngày không khớp với dữ liệu; hỏi bằng tiếng Anh thì được trả lời bằng tiếng Anh.
 - Thêm dòng nhắc kiểm tra lại thông tin quan trọng phía trên ô nhập câu hỏi.
 - Gateway chỉ báo sẵn sàng khi model đã có trong Ollama.
 

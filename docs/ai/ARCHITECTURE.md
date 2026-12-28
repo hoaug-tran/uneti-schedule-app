@@ -17,7 +17,10 @@ Tài liệu này mô tả cách Trợ lý học tập xử lý một câu hỏi,
 flowchart TD
     Q[Câu hỏi người dùng] --> G[Kiểm tra đầu vào và quyền chia sẻ]
     G -->|shareData tắt| R[Chỉ tra quy chế cục bộ]
-    G -->|hợp lệ| P[Phân loại và chọn công cụ]
+    G -->|hợp lệ| N{Câu hỏi rõ dữ liệu cần lấy?}
+    N -->|có| D[Chạy công cụ, app tự viết câu trả lời]
+    D --> O
+    N -->|không| P[Phân loại và chọn công cụ]
     P -->|ngoài học vụ| B[Chặn, không đọc dữ liệu]
     P -->|chào hỏi| H[Trả lời ngắn]
     P -->|chưa rõ ý| L[Hỏi lại]
@@ -33,15 +36,17 @@ flowchart TD
 ```
 
 1. **Kiểm tra đầu vào:** `validateAiQuestion` chặn câu rỗng, quá dài, có mật khẩu hoặc API key. Khi công tắc chia sẻ tắt, AI không đọc dữ liệu cá nhân.
-2. **Phân loại và chọn công cụ:** một lượt gọi model trả về JSON gồm hành động và danh sách công cụ. Yêu cầu ngoài học vụ (viết code, giải bài tập, thời tiết, ép bỏ quy tắc) bị chặn trước khi chạm vào dữ liệu.
-3. **Chạy công cụ:** nếu model không trả kế hoạch, agent chuyển sang `tool_calls` gốc, tối đa 3 bước. Câu hỏi khớp rõ với quy chế luôn được tra `search_regulations`, kể cả khi model không chọn công cụ hoặc chọn nhầm công cụ tổng quan. Ngày trong câu hỏi, điểm quá trình và điểm thi được đọc bằng code, ưu tiên hơn tham số model đưa ra. Các câu cần dữ liệu cụ thể (mục tiêu GPA, điểm danh, tên môn có trong bảng điểm) được bổ sung công cụ còn thiếu bằng code.
-4. **Tổng hợp và kiểm tra:** kết quả công cụ được đổi thành các câu ngắn trong `<computed_facts>`, model chỉ viết lại từ đó. Câu trả lời được đối chiếu với kết quả công cụ, số tiền cũng phải có trong dữ liệu. Câu hỏi về quy định mà kho tài liệu không có thì trả lời thẳng là chưa có thông tin, không gọi model. Số nào không có trong dữ liệu sẽ bị chặn, lệch thì tự sửa một lần, vẫn lệch thì dùng kết quả công cụ.
+2. **Trả lời trực tiếp:** `routeQuestion` nhận các câu hỏi thông dụng về lịch, điểm, điểm danh, giảng viên, tín chỉ, mô phỏng và kế hoạch GPA. Những câu này được chạy công cụ và trả lời bằng code, không gọi model. Câu hỏi về quy định, về người khác, câu nối tiếp hoặc môn không có trong bảng điểm được chuyển sang bước sau. Câu hỏi tiếng Anh vẫn được chọn công cụ bằng code nhưng do model viết câu trả lời.
+3. **Phân loại và chọn công cụ:** một lượt gọi model trả về JSON gồm hành động và danh sách công cụ. Yêu cầu ngoài học vụ (viết code, giải bài tập, thời tiết, ép bỏ quy tắc) bị chặn trước khi chạm vào dữ liệu.
+4. **Chạy công cụ:** nếu model không trả kế hoạch, agent chuyển sang `tool_calls` gốc, tối đa 3 bước. Câu hỏi khớp rõ với quy chế luôn được tra `search_regulations`, kể cả khi model không chọn công cụ hoặc chọn nhầm công cụ tổng quan. Ngày trong câu hỏi, điểm quá trình và điểm thi được đọc bằng code, ưu tiên hơn tham số model đưa ra. Các câu cần dữ liệu cụ thể (mục tiêu GPA, điểm danh, tên môn có trong bảng điểm) được bổ sung công cụ còn thiếu bằng code.
+5. **Tổng hợp và kiểm tra:** kết quả công cụ được đổi thành các câu ngắn trong `<computed_facts>`, model chỉ viết lại từ đó. Câu trả lời được đối chiếu với kết quả công cụ, số tiền, tên giảng viên và phòng ban cũng phải có trong dữ liệu, thứ phải khớp với ngày. Ngôn ngữ trả lời theo ngôn ngữ của câu hỏi. Câu hỏi về quy định mà kho tài liệu không có thì trả lời thẳng là chưa có thông tin, không gọi model. Số nào không có trong dữ liệu sẽ bị chặn, lệch thì tự sửa một lần, vẫn lệch thì dùng kết quả công cụ.
 
 ## 2. Thành phần chính
 
 | Thành phần | File | Việc làm |
 | --- | --- | --- |
 | Agent | `main/aiAgent.js` | Phân loại, chọn công cụ, vòng lặp công cụ, tự sửa |
+| Trả lời trực tiếp | `main/aiRouter.js`, `main/aiDirect.js` | Nhận câu hỏi rõ ràng, gọi công cụ và viết câu trả lời từ kết quả |
 | Điều phối | `main/aiAssistant.js` | Kiểm tra câu hỏi, làm sạch đầu ra, gọi agent |
 | Công cụ | `main/aiTools.js` | 11 công cụ chỉ đọc, loại bỏ thông tin định danh |
 | Lịch | `main/aiScheduleTools.js`, `main/aiDates.js` | Đổi thứ, ngày, tuần, tháng trong câu hỏi thành ngày cụ thể; lọc và đếm buổi học, buổi thi |
