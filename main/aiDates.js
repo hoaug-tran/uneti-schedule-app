@@ -132,6 +132,19 @@ export function resolveDates(message, now) {
       new Date(today.getFullYear(), today.getMonth() + monthOffset + 1, 0),
     ]);
 
+  const until =
+    /\b(?:den|toi|cho den) (?:het|cuoi) (thang|tuan)\b(?! (?:sau|toi|\d))/.exec(
+      rest
+    )?.[1];
+  if (until) {
+    const last =
+      until === "thang"
+        ? new Date(today.getFullYear(), today.getMonth() + 1, 0)
+        : addDays(new Date(`${weekKey(today)}T00:00:00`), 6);
+    ranges.push([last, last]);
+    if (!/\btu\b/.test(rest)) ranges.push([today, today]);
+  }
+
   if (/\btet\b/.test(rest) && !/\btet (?:duong|tay)\b/.test(rest)) {
     const newYear = nextLunarNewYear(today);
     if (newYear) ranges.push([today, addDays(newYear, -1)]);

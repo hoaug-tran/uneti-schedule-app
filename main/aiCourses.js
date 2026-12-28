@@ -100,6 +100,8 @@ const COMMON_PAIRS =
   /^(?:tot nghiep|tin chi|hoc phan|chuyen nganh|sinh vien|thuc tap|hoc tap|mon hoc|ky nang)$/;
 
 const SHORT_NAMES = /^(?:python|linux|logic)$/;
+// Pairs such as "kế các" say nothing about a course.
+const FUNCTION_PAIRS = /^(?:\S+ (?:va|cac|cua|co)|(?:va|cac|cua|co) \S+)$/;
 
 // "Lịch sử Đảng" or "Tư tưởng" is enough when only one course contains it.
 function coursesPartlyNamedIn(text, courses) {
@@ -114,7 +116,8 @@ function coursesPartlyNamedIn(text, courses) {
         const part = words.slice(i, i + size).join(" ");
         if (
           (part.length < (size === 1 ? 8 : 6) && !SHORT_NAMES.test(part)) ||
-          COMMON_PAIRS.test(part)
+          COMMON_PAIRS.test(part) ||
+          FUNCTION_PAIRS.test(part)
         )
           continue;
         if (!text.includes(` ${part} `)) continue;
@@ -126,7 +129,7 @@ function coursesPartlyNamedIn(text, courses) {
   if (hits.size) return [...hits.keys()];
   // "môn Triết", or initials such as CSDL.
   const short = [
-    ...text.matchAll(/ mon ([a-z]{5,}) /g),
+    ...text.matchAll(/ mon (?!khong )([a-z]{5,}) /g),
     ...text.matchAll(/ ([b-df-hj-np-tv-xz]{3,6}) /g),
   ].map((match) => match[1]);
   return names
@@ -173,7 +176,9 @@ export function resolveSemesters(text, data) {
   const inYear = (label, year) =>
     Math.floor(parseSemesterOrder(label) / 10) === year;
 
-  const term = Number(q.match(/\bky (?:thu )?([1-9]\d?)\b/)?.[1]) || null;
+  const terms = [...q.matchAll(/\bky (?:thu )?([1-9]\d?)\b/g)].map((match) =>
+    Number(match[1])
+  );
   const years = q.match(/\b(20\d{2})\s*[-/]\s*(20)?\d{2}\b/);
   const yearWord = q.match(
     /\bnam (?:thu )?(nhat|hai|ba|tu|nam|1|2|3|4|5|6)\b/
@@ -194,9 +199,9 @@ export function resolveSemesters(text, data) {
     return labels.filter(
       (label) =>
         inYear(label, wantedYear) &&
-        (!term || parseSemesterOrder(label) % 10 === term)
+        (!terms.length || terms.includes(parseSemesterOrder(label) % 10))
     );
-  if (term) return main[term - 1] ? [main[term - 1]] : [];
+  if (terms.length) return terms.map((term) => main[term - 1]).filter(Boolean);
   const position = main.indexOf(current);
   const beforeLast = /\bky truoc nua\b/;
   const found = [];

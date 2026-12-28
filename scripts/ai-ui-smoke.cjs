@@ -386,7 +386,7 @@ app
     );
 
     await js(
-      `document.querySelector('.ai-compose textarea').value = 'Giải thích mô phỏng môn Cơ sở dữ liệu lên B+ thì GPA bao nhiêu?'; document.querySelector('.ai-compose').requestSubmit()`
+      `document.querySelector('.ai-compose textarea').value = 'Please explain what this simulation is and why'; document.querySelector('.ai-compose').requestSubmit()`
     );
     await js(
       `new Promise(resolve => { const id = setInterval(() => { if (document.querySelector('.ai-assistant[data-evidence-ready="1"]')) { clearInterval(id); resolve(); } }, 10); })`

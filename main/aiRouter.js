@@ -3,6 +3,7 @@ import { formatYMDLocal } from "../app/utils/date.js";
 import { numberOf } from "../app/utils/format.js";
 import { formatToolResultToFacts } from "./aiTools.js";
 import { fold, normalizeQuery } from "./aiKnowledge.js";
+import { ruleAnswer, ruleTitle } from "./aiRules.js";
 import {
   LECTURER_WORDS,
   coursesNamedIn,
@@ -12,7 +13,7 @@ import {
 import { resolveDates } from "./aiDates.js";
 
 const HYPOTHETICAL =
-  /\b(?:neu|gia su|gia dinh|muon|cai thien|nen|nhan xet|danh gia|phan tich|vi sao|tai sao|lam sao|so sanh|can (?:may|bao nhieu|thi|dat)|phai (?:thi (?:duoc|dat|may diem|bao nhieu)|dat|duoc|trung binh)|thi lai|toan [abcd]|deu (?:duoc |dat )?[abcd]|len (?:may|bao nhieu|gioi|kha|xuat sac|[abcd])|qua trinh (?:la |duoc )?\d|kha nang|co the)\b/;
+  /\b(?:neu|gia su|gia dinh|muon|de (?:dat|duoc|len)|cai thien|nen|nhan xet|danh gia|phan tich|vi sao|tai sao|lam sao|so sanh|can (?:may|bao nhieu|thi|dat)|phai (?:thi (?:duoc|dat|may diem|bao nhieu)|dat|duoc|trung binh)|thi lai|toan [abcd]|deu (?:duoc |dat )?[abcd]|len (?:may|bao nhieu|gioi|kha|xuat sac|[abcd])|qua trinh (?:la |duoc )?\d|kha nang|co the)\b/;
 const RULES =
   /\b(?:quy (?:dinh|che)|dieu kien|hoc bong|canh bao|ha (?:bac|bang|hang)|bao luu|phuc khao|khieu nai|xu ly|ky luat|hoc phi|dang ky|rut|mien|chuan dau ra|song bang|khoa luan|bi phat|tru may|hoan thi|toi da|toi thieu|gian lan|quay cop|thi ho|phao)\b/;
 const NOT_OWN_DATA =
@@ -20,9 +21,9 @@ const NOT_OWN_DATA =
 const PERSONAL = /\b(?:tao|toi|minh|em)\b/;
 // These need the previous messages, so the planner handles them.
 const FOLLOW_UP =
-  /^(?:the|vay|va)\b|^con (?:mon|ky|ngay|tuan) (?!nao|gi)|\bthi sao\b|\b(?:mon|hom|ngay|cai|luc) do\b|\bmon kia\b/;
+  /^(?:the|vay|va)\b|^con (?:mon|ky|ngay|tuan) (?!nao|gi)|^(?:\w+ ){1,5}thi sao\b|\b(?:mon|hom|ngay|cai|luc) do\b|\bmon kia\b/;
 const EXAM_QUESTION =
-  /\b(?:lich thi|buoi thi|phong thi|sap thi|con (?:phai )?thi|next thi|thi (?:vao )?(?:hom nao|khi nao|bao gio|ngay|luc|may gio|o dau|phong|mon|nhung|gi)|(?:hom nao|khi nao|bao gio|may gio|ngay nao|ngay nua)(?: \w+){0,3} thi)\b/;
+  /\b(?:lich thi|buoi thi|phong thi|sap thi|bua nao thi|con (?:phai )?thi|next thi|thi (?:vao )?(?:hom nao|khi nao|bao gio|ngay|luc|may gio|o dau|phong|mon|nhung|gi)|(?:hom nao|khi nao|bao gio|may gio|ngay nao|ngay nua)(?: \w+){0,3} thi)\b/;
 const COUNT = /\b(?:may|bao nhieu)\b/;
 const LIST = /\b(?:mon (?:gi|nao)|(?:may|bao nhieu|nhung|cac) mon|liet ke)\b/;
 
@@ -488,7 +489,8 @@ function simulationCalls(message, q, data, named) {
     : /\bthi (?!gpa|tao|co|duoc|sao|len|bao|tong|toi|minh)/.test(q);
   if (named.length === 1 && examVerb && /\bthi\b.*\b(?:duoc|dat)\b/.test(q)) {
     const score = grades.find(({ value }) => /\d/.test(value));
-    return score && HYPOTHETICAL.test(q)
+    return score &&
+      (HYPOTHETICAL.test(q) || /\btong ket\b|\bhoc phan\b/.test(q))
       ? simulate({
           scope: "exam",
           courseQuery: named[0].courseId || named[0].subjectName,
@@ -503,7 +505,7 @@ function simulationCalls(message, q, data, named) {
   const rank = rankAsked(q);
   if (
     !named.length &&
-    !letter &&
+    (!letter || /\b(?:may|bao nhieu) (?:mon |diem |con )?[a-d]\b/.test(q)) &&
     !/\btin\b/.test(q) &&
     (!/\bky (?:nay|sau|toi)\b/.test(q) ||
       /\b(?:can|muon|ra truong|tot nghiep|bang (?:gioi|kha|xuat sac))\b/.test(
@@ -649,15 +651,27 @@ const highestOf = (letter) =>
   bandOf(letter) ? GRADE_BANDS[bandOf(letter) - 1][0] - 0.01 : 10;
 
 const COURSE_PHRASE =
-  /\bmon ((?:(?!(?:nao|gi|hoc|thi|dang|con|chua|bi|duoc|diem|cao|thap|tao|minh|em|toi|no|truot|cho|co|trong|dat|da|ky|hom|tot|kem|te|nhieu|it|phai|sap|day|tu|deu|duoi|tren|cua|may|bao|qua|la|vang|nghi|khong|roi|bat|tinh|deu|de|ma)\b)[a-z]{2,} ?)+)/;
+  /\bmon ((?:(?!(?:nao|gi|hoc|thi|dang|con|chua|bi|duoc|diem|cao|thap|tao|minh|em|toi|no|truot|cho|co|trong|dat|da|ky|hom|tot|kem|te|nhieu|it|phai|sap|day|tu|deu|duoi|tren|cua|may|bao|qua|la|vang|nghi|khong|roi|nua|nay|vay|bat|tinh|deu|de|ma)\b)[a-z]{2,} ?)+)/;
 
 // Questions whose data is certain: the calls to run and how to word the result.
 // Anything unclear returns null and goes to the planner.
 export async function routeQuestion(message, loadAcademic, now) {
   const q = normalizeQuery(message).replace(/\s+/g, " ").trim();
   const personal = PERSONAL.test(q);
-  if (FOLLOW_UP.test(q) || NOT_OWN_DATA.test(q) || (RULES.test(q) && !personal))
-    return null;
+  if (NOT_OWN_DATA.test(q)) return null;
+  const rule = ruleAnswer(message);
+  if (rule)
+    return {
+      calls: [
+        {
+          name: "search_regulations",
+          arguments: { query: ruleTitle(rule.id) },
+        },
+      ],
+      sourceId: rule.id,
+      render: () => rule.text,
+    };
+  if (FOLLOW_UP.test(q) || (RULES.test(q) && !personal)) return null;
   let data = null;
   try {
     data = await loadAcademic?.();
@@ -695,7 +709,7 @@ export async function routeQuestion(message, loadAcademic, now) {
     /\b(?:vang|nghi|bung|cup|diem danh|chuyen can|cam thi)\b/.test(q) &&
     !/\d+ ?(?:%|phan tram)/.test(q) &&
     /\b(?:may|bao nhieu|nao|chua|so buoi|co bi|nguy co|sap)\b/.test(q) &&
-    !/\b(?:lich|tru|quy dinh|tet|le|phep|xin|om|benh|thu tuc|lam the nao|qua (?:bao nhieu|may))\b/.test(
+    !/\b(?:lich(?! su)|tru|quy dinh|tet|le|phep|xin|om|benh|thu tuc|lam the nao|qua (?:bao nhieu|may))\b/.test(
       q
     ) &&
     !dates;
@@ -829,7 +843,10 @@ export async function routeQuestion(message, loadAcademic, now) {
   if (/\bso sanh\b/.test(q)) return finish(topics);
   const semesters = resolveSemesters(message, data);
   const extreme = /\b(cao|thap|tot|te|kem)(?: diem)? nhat\b/.exec(q)?.[1];
-  const wantsCourses = LIST.test(q) || /\bhoc (?:nhung )?gi\b/.test(q);
+  const wantsCourses =
+    LIST.test(q) ||
+    /\bdiem\b(?! (?:trung binh|ren luyen))/.test(q) ||
+    /\bhoc (?:nhung )?gi\b/.test(q);
 
   if (names.length) {
     if (
@@ -936,7 +953,7 @@ export async function routeQuestion(message, loadAcademic, now) {
   const debts = {
     pending: /\b(?:chua co diem|cho diem|chua thi)\b/.test(q),
     failed: /\b(?:no|truot|chua dat|chua qua)\b/.test(q),
-    retaken: /\bhoc lai\b/.test(q) && /\b(?:roi|da)\b/.test(q),
+    retaken: /\b(?:hoc|thi) lai\b/.test(q) && /\b(?:roi|da)\b/.test(q),
     semesters,
   };
   if (/\bmon\b/.test(q) && (debts.pending || debts.failed || debts.retaken)) {
@@ -946,7 +963,8 @@ export async function routeQuestion(message, loadAcademic, now) {
     return finish(topics);
   }
 
-  const asksGpa = /\b(?:gpa|diem trung binh)\b|\btong ket he 10\b/.test(q);
+  const asksGpa =
+    /\b(?:gpa|diem trung binh|xep loai)\b|\btong ket he 10\b/.test(q);
   const asksTraining = /\bren luyen\b/.test(q);
   if (semesters.length) {
     if (asksGpa || asksTraining || wantsCourses)

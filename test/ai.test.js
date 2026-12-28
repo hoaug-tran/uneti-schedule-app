@@ -444,7 +444,7 @@ test("policy questions are grounded when the planner picks no tool", async () =>
     };
   });
   const result = await assistant.answer({
-    message: "Nghỉ quá bao nhiêu buổi thì bị cấm thi?",
+    message: "Quy định cấm thi như thế nào?",
     shareData: true,
   });
   assert.equal(result.intent, "policy");
@@ -535,7 +535,7 @@ test("regulations tool never reads student records", async () => {
     }
   );
   const result = await assistant.answer({
-    message: "Học lại bao nhiêu tín chỉ thì bị hạ bậc tốt nghiệp?",
+    message: "Quy định hạ bậc tốt nghiệp là gì?",
     shareData: true,
   });
   assert.equal(result.intent, "policy");

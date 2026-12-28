@@ -25,6 +25,7 @@ import {
 import { resolveDates } from "./aiDates.js";
 import { directAnswer } from "./aiDirect.js";
 import { isThanks, routeQuestion } from "./aiRouter.js";
+import { isInjection } from "./aiRules.js";
 import { LECTURER_WORDS, coursesNamedIn } from "./aiCourses.js";
 
 const WEEKDAYS_VI = [
@@ -689,6 +690,14 @@ export async function runEnterpriseAgent({
     return answer;
   }
 
+  if (isInjection(message)) {
+    answer.intent = "out_of_scope";
+    answer.text = i18n.t("aiOutOfScope");
+    answer.verified = true;
+    answer.elapsedMs = Date.now() - started;
+    return answer;
+  }
+
   const isCoding =
     /\b(code|python|javascript|sql|java|lap trinh|bai tap)\b/.test(
       fold(message)
@@ -927,7 +936,9 @@ export async function runEnterpriseAgent({
     return answer;
   }
   answer.facts = collectedFacts.slice(0, AI_LIMITS.CONTEXT_FACTS);
-  answer.sources = collectedSources.slice(0, AI_LIMITS.SOURCES);
+  answer.sources = collectedSources
+    .filter(({ id }) => !route?.sourceId || id === route.sourceId)
+    .slice(0, AI_LIMITS.SOURCES);
   answer.updatedAt = latestUpdatedAt;
   answer.notice = [...notices].join(" ") || null;
   if (!answer.conversation.intent) answer.conversation.intent = answer.intent;
