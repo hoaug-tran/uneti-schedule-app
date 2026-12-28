@@ -30,6 +30,7 @@ Phiên bản này mở rộng kho quy định của Trợ lý học tập AI, s�
 - Câu hỏi về học kỳ đã qua dùng đúng điểm của học kỳ đó; danh sách môn dài không còn bị cắt bớt.
 - Không tự đưa ra số tiền hoặc quy định khi tài liệu không có thông tin.
 - Các câu hỏi thông dụng về lịch, điểm, điểm danh, giảng viên, tín chỉ và mô phỏng GPA được app tính và trả lời ngay, không cần chờ model.
+- Câu hỏi quy định thường gặp được trả lời theo đúng văn bản kèm nguồn, không để model diễn giải.
 - Kế hoạch đạt bằng Giỏi hoặc Xuất sắc cảnh báo khi số tín chỉ học lại sẽ làm hạ bậc bằng.
 - Không tự đưa ra tên giảng viên, phòng ban hoặc thứ ngày không khớp với dữ liệu; hỏi bằng tiếng Anh thì được trả lời bằng tiếng Anh.
 - Thêm dòng nhắc kiểm tra lại thông tin quan trọng phía trên ô nhập câu hỏi.
