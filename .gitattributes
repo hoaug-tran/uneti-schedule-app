@@ -1,1 +1,2 @@
-src/app/updater/public.key text eol=lf
+* text=auto eol=lf
+installer/license.txt eol=crlf

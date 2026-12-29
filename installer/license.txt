@@ -8,23 +8,23 @@ Bằng việc cài đặt và sử dụng ứng dụng này, bạn đồng ý v�
    - Ứng dụng chỉ mang tính chất hỗ trợ, KHÔNG thay thế thông tin chính thức từ nhà trường.
 
 2. BẢO MẬT THÔNG TIN
-   - Ứng dụng lưu trữ thông tin đăng nhập LOCAL trên máy tính của bạn.
-   - Thông tin được mã hóa và KHÔNG được gửi đến bất kỳ bên thứ ba nào.
+   - Bạn nhập mật khẩu trên trang đăng nhập của UNETI. Ứng dụng KHÔNG lưu mật khẩu.
+   - Phiên đăng nhập được mã hóa và chỉ lưu trên máy tính của bạn.
    - Bạn có trách nhiệm bảo vệ thông tin đăng nhập của mình.
 
 3. SỬ DỤNG DỮ LIỆU
    - Ứng dụng truy cập vào hệ thống UNETI để lấy lịch học của bạn.
-   - Dữ liệu được cache LOCAL để phục vụ quá trình sử dụng (sử dụng trong lúc Offline).
-   - KHÔNG thu thập hoặc chia sẻ dữ liệu cá nhân.
+   - Lịch và bảng điểm được lưu trên máy để xem khi mất mạng.
+   - Trợ lý AI chỉ gửi câu hỏi và dữ liệu học tập liên quan đến dịch vụ AI khi bạn bật chia sẻ. Họ tên, mã sinh viên và thông tin liên hệ được loại khỏi hồ sơ gửi đi.
 
 4. CẬP NHẬT
    - Ứng dụng có thể tự động kiểm tra và cài đặt bản cập nhật.
-   - Bạn có thể tắt tính năng này tại tuỳ bạn khi chuột phải biểu tượng ứng dụng trong Taskbar.
+   - Bạn có thể tắt tự động kiểm tra bằng cách bấm chuột phải vào biểu tượng ở khay hệ thống.
 
 5. GỠ CÀI ĐẶT
-   - Khi gỡ cài đặt, TẤT CẢ dữ liệu ứng dụng sẽ bị XÓA.
-   - Bao gồm: lịch học đã lưu, thông tin đăng nhập, cài đặt cá nhân.
-   - Hành động này KHÔNG THỂ HOÀN TÁC.
+   - Khi gỡ cài đặt, bạn chọn giữ hoặc xóa dữ liệu đã lưu. Mặc định là giữ.
+   - Dữ liệu gồm phiên đăng nhập, lịch, bảng điểm, lịch sử trò chuyện và cài đặt.
+   - Dữ liệu đã xóa KHÔNG THỂ KHÔI PHỤC.
 
 6. MÃ NGUỒN MỞ
    - Ứng dụng là mã nguồn mở, có thể xem tại GitHub: https://github.com/hoaug-tran/uneti-schedule-app.
@@ -32,6 +32,6 @@ Bằng việc cài đặt và sử dụng ứng dụng này, bạn đồng ý v�
 
 CẢNH BÁO QUAN TRỌNG:
 - Ứng dụng có thể có lỗi hoặc hiển thị thông tin không chính xác.
-- Tác giả KHÔNG chịu trách nhiệm nếu bạn bỏ lỡ lớp bất cứ buổi học, thi nào do ứng dụng.
+- Tác giả KHÔNG chịu trách nhiệm nếu bạn bỏ lỡ bất cứ buổi học, buổi thi nào do ứng dụng.
 
-Bằng việc nhấn "I Agree" (Tôi đồng ý), bạn xác nhận đã đọc, hiểu và chấp nhận các điều khoản trên.
+Bằng việc nhấn "Tôi đồng ý", bạn xác nhận đã đọc, hiểu và chấp nhận các điều khoản trên.
