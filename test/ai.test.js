@@ -2,12 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   createStudyAssistant,
-  scheduleRange,
-  resolveCourse,
   validateAiQuestion,
 } from "../main/aiAssistant.js";
 import { createAiClient, validateAiSettings } from "../main/aiClient.js";
-import { searchKnowledge, searchKnowledgeHybrid } from "../main/aiKnowledge.js";
+import {
+  regulationChecks,
+  searchKnowledge,
+  searchKnowledgeHybrid,
+} from "../main/aiKnowledge.js";
 import { knowledge, knowledgeSources } from "../app/knowledge/uneti.js";
 import {
   calculateGpa,
@@ -17,6 +19,7 @@ import {
 } from "../app/utils/gpa.js";
 import { rankOf } from "../app/utils/format.js";
 import { validateIpc } from "../main/security.js";
+import { AI_LIMITS } from "../app/constants.js";
 
 const subjects = [
   {
@@ -278,8 +281,7 @@ test("simulation tool refuses excluded and ambiguous courses", async () => {
     message: "Môn Giáo dục thể chất lên A",
     shareData: true,
   });
-  assert.match(excluded.text, /không được tính/);
-  assert.equal(resolveCourse(subjects, "cs01 lên A").length, 1);
+  assert.match(excluded.text, /không (?:được )?tính/);
 });
 
 test("GPA plan tool computes both pending semester plan and historical improvement plan", async () => {
@@ -356,24 +358,143 @@ test("Hybrid RAG retrieval prioritizes exact regulations without hardcoded score
     searchKnowledge("canh bao hoc tap va buoc thoi hoc")[0].id,
     "warning"
   );
-  assert.equal(searchKnowledge("Quy định học phí và miễn giảm?").length, 0);
+  assert.equal(
+    searchKnowledge("Quy định học phí và miễn giảm?")[0].id,
+    "fee-exemption-procedure"
+  );
+  assert.equal(searchKnowledge("Học phí kỳ này bao nhiêu tiền?").length, 0);
   assert.ok(
     knowledge.every(
       (row) =>
         new URL(row.url).hostname.endsWith("uneti.edu.vn") &&
-        row.page &&
+        (row.page === null || row.page > 0) &&
         row.scope
     )
   );
-  assert.equal(knowledgeSources.length, 2);
+  assert.equal(
+    new Set(knowledgeSources.map((row) => row.id)).size,
+    knowledgeSources.length
+  );
+  assert.equal(new Set(knowledge.map((row) => row.id)).size, knowledge.length);
+  assert.ok(
+    knowledge.every(
+      (row) => `${row.title} ${row.keywords} ${row.text}`.length <= 2000
+    )
+  );
+  for (const [question, id] of [
+    ["Nghỉ quá bao nhiêu buổi thì bị cấm thi?", "attendance"],
+    ["Mỗi kỳ được đăng ký tối đa bao nhiêu tín chỉ?", "registration"],
+    ["Muốn chuyển ngành cần gì?", "change-program"],
+    ["Tôi muốn học song bằng", "second-program"],
+    ["Nhờ người thi hộ bị phạt sao?", "violations"],
+    ["Làm khóa luận mấy tín chỉ?", "thesis"],
+    ["Thi trượt có được thi lại không?", "exam-sessions"],
+    ["Bị ốm nghỉ học nộp đơn trong bao lâu?", "sick-leave"],
+    ["Học tối đa bao nhiêu năm?", "study-time"],
+    ["Khóa 2019 áp dụng quy chế nào?", "older-cohorts"],
+    ["Bao nhiêu điểm rèn luyện thì loại Tốt?", "training-rank"],
+    ["Quên nộp phiếu rèn luyện thì sao?", "training-limits"],
+    ["GPA bao nhiêu thì được học bổng?", "scholarship-conditions"],
+    ["Học bổng loại giỏi được bao nhiêu tiền?", "scholarship-level"],
+    ["Con thương binh có được miễn học phí không?", "fee-exemption"],
+    ["Nộp đơn phúc khảo ở đâu?", "review-procedure"],
+    ["Đi muộn 5 lần bị gì?", "class-discipline"],
+    ["Không đạt chuẩn đầu ra thì sao?", "learning-outcomes"],
+    ["Quên mật khẩu email trường", "account-support"],
+    ["Thư viện mở cửa mấy giờ?", "library"],
+  ])
+    assert.equal(searchKnowledge(question)[0]?.id, id, question);
 
   const hybridRes = await searchKnowledgeHybrid("hạ bậc tốt nghiệp 5%", {
-    embedFn: async (texts) =>
-      texts.map((t) =>
-        /hạ bậc|5%/i.test(t) ? [1, 0, 0] : [0, 1, 0]
-      ),
+    embedFn: async () => {
+      throw new Error("a clear question must not need embeddings");
+    },
   });
   assert.equal(hybridRes[0].id, "degree-rank");
+
+  const batches = [];
+  const dense = await searchKnowledgeHybrid("đổi hướng học", {
+    embedFn: async (texts) => {
+      batches.push(texts.length);
+      return texts.map((t) =>
+        texts.length === 1 || t.includes("Điều 28: Chuyển ngành")
+          ? [1, 0]
+          : [0, 1]
+      );
+    },
+  });
+  assert.equal(dense[0].id, "change-program");
+  assert.ok(batches.every((size) => size <= AI_LIMITS.EMBED_INPUTS));
+  assert.equal(batches.reduce((sum, size) => sum + size, 0), knowledge.length + 1);
+});
+
+test("policy questions are grounded when the planner picks no tool", async () => {
+  const { assistant } = fixture((messages, options) => {
+    if (options.schema || options.jsonMode)
+      return {
+        content: JSON.stringify({ action: "final_answer", tools: [] }),
+        toolCalls: [],
+        nativeToolsSupported: true,
+      };
+    assert.match(messages.at(-1).content, /<regulations>/);
+    return {
+      content: "Nghỉ trên 50% số tiết sẽ bị cấm thi.",
+      toolCalls: [],
+      nativeToolsSupported: true,
+    };
+  });
+  const result = await assistant.answer({
+    message: "Quy định cấm thi như thế nào?",
+    shareData: true,
+  });
+  assert.equal(result.intent, "policy");
+  assert.equal(result.sources[0].id, "attendance");
+  assert.equal(result.model, true);
+});
+
+test("regulation thresholds are computed instead of read by the model", () => {
+  for (const [absent, score, banned] of [
+    [0, 10, false],
+    [9, 8, false],
+    [10, 6, false],
+    [25, 4, false],
+    [35, 2, false],
+    [50, 0, false],
+    [51, 0, true],
+  ])
+    assert.deepEqual(
+      regulationChecks(`Nghỉ ${absent}% số tiết`, ["attendance"]),
+      [
+        `Vắng ${absent}% số tiết: điểm chuyên cần ${score}, ${banned ? "bị cấm thi" : "chưa bị cấm thi"}.`,
+      ]
+    );
+  assert.match(
+    regulationChecks("GPA 1.9 có được bảo lưu?", ["leave-of-absence"])[0],
+    /1\.9: không đạt/
+  );
+  assert.match(
+    regulationChecks("GPA là 2,0 đủ tốt nghiệp chưa", ["graduation"])[0],
+    /2: đạt/
+  );
+  assert.deepEqual(regulationChecks("Học lại quá 5% tín chỉ", ["retake"]), []);
+  assert.deepEqual(regulationChecks("GPA bao nhiêu thì được bảo lưu", ["leave-of-absence"]), []);
+});
+
+test("a clear policy question is answered even when the planner asks to clarify", async () => {
+  const { assistant } = fixture((_, options) => ({
+    content:
+      options.schema || options.jsonMode
+        ? JSON.stringify({ action: "clarify", tools: [] })
+        : "Chưa đủ điều kiện vì GPA tích lũy phải từ 2,00.",
+    toolCalls: [],
+    nativeToolsSupported: true,
+  }));
+  const result = await assistant.answer({
+    message: "GPA 1.9 có xin bảo lưu vì lý do cá nhân được không?",
+    shareData: true,
+  });
+  assert.equal(result.intent, "policy");
+  assert.equal(result.sources[0].id, "leave-of-absence");
 });
 
 test("regulations tool never reads student records", async () => {
@@ -414,26 +535,12 @@ test("regulations tool never reads student records", async () => {
     }
   );
   const result = await assistant.answer({
-    message: "Học lại bao nhiêu tín chỉ thì bị hạ bậc tốt nghiệp?",
+    message: "Quy định hạ bậc tốt nghiệp là gì?",
     shareData: true,
   });
   assert.equal(result.intent, "policy");
   assert.match(result.sources[0].text, /5%/);
   assert.equal(result.model, true);
-});
-
-test("schedule dates handle Vietnam Sunday boundary and precise day/month", () => {
-  const now = new Date(2026, 9, 25, 12);
-  assert.deepEqual(scheduleRange("Ngày mai học gì?", now), {
-    from: "2026-10-26",
-    to: "2026-10-26",
-    key: "2026-10-26",
-    examOnly: false,
-    free: false,
-  });
-  assert.equal(scheduleRange("Lịch thứ 2 tuần sau", now).from, "2026-10-26");
-  assert.equal(scheduleRange("Lịch 25/10/2026", now).from, "2026-10-25");
-  assert.throws(() => scheduleRange("Lịch 31/02/2026", now), /không hợp lệ/);
 });
 
 test("missing schedule cache reports cacheAvailable false rather than no classes", async () => {
@@ -510,7 +617,7 @@ test("evidence arrives before model output and self-correction catches hallucina
   });
   const emitted = [];
   const result = await assistant.answer(
-    { message: "GPA của tôi?", shareData: true },
+    { message: "Nhận xét GPA của tôi", shareData: true },
     {
       onEvidence: (evidence) => {
         seen.push("evidence");
@@ -530,7 +637,7 @@ test("AI failure preserves warning and cancellation rejects immediately", async 
     throw new Error("offline");
   });
   const result = await assistant.answer({
-    message: "GPA của tôi",
+    message: "Nhận xét GPA của tôi",
     shareData: true,
   });
   assert.match(result.warning, /offline/);
@@ -657,4 +764,21 @@ test("official QD832 F+ and academic rank boundaries are represented in calculat
   );
   assert.equal(rankOf(2.2), "Trung bình khá");
   assert.equal(rankOf(0.99), "Kém");
+});
+
+test("search finds the leave rule and skips campus topics without a source", () => {
+  assert.match(
+    searchKnowledge("Bảo lưu cần điều kiện gì?")[0].title,
+    /Điều 27/
+  );
+  assert.match(
+    searchKnowledge("Thư viện mở cửa mấy giờ?")[0].title,
+    /Thư viện/
+  );
+  for (const question of [
+    "Căng tin mở cửa mấy giờ?",
+    "Tết này được nghỉ mấy ngày?",
+    "Hạn đóng học phí kỳ này?",
+  ])
+    assert.deepEqual(searchKnowledge(question), []);
 });

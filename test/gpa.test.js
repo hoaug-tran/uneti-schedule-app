@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { numberOf, formatScore, rankOf } from "../app/utils/format.js";
 import {
+  calculateCumulativeGpa,
   calculateGpa,
   simulateGpa,
   planGpa,
@@ -585,4 +586,14 @@ describe("UNETI QD 832 retake, grade improvement, semester ordering, and detail 
     assert.equal(estNoOfficial.source, "estimated");
     assert.equal(estNoOfficial.value, 9.0);
   });
+});
+
+it("failed courses stay out of the cumulative GPA until they are passed", () => {
+  const subjects = [
+    { courseId: "a", credits: 3, finalScore: 9, letter: "A", gradePoint: 4 },
+    { courseId: "b", credits: 3, finalScore: 3, letter: "F", gradePoint: 0 },
+  ];
+  assert.equal(calculateCumulativeGpa(subjects).gpa, 4);
+  assert.equal(calculateCumulativeGpa(subjects).credits, 3);
+  assert.equal(calculateGpa(subjects).gpa, 2);
 });

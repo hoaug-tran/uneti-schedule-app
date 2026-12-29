@@ -32,6 +32,56 @@ function buildDerivedNumbers(baseNums) {
   return derived;
 }
 
+const MONEY = /\d[\d.,]*\s*(?:đồng|vnđ|vnd|nghìn|triệu|k\b)/giu;
+
+// An amount of money must appear digit for digit in the evidence.
+function unsupportedMoney(text, evidence) {
+  const known = new Set(
+    (evidence.match(/\d[\d.,]*/g) ?? []).map((raw) => raw.replace(/\D/g, ""))
+  );
+  return (text.match(MONEY) ?? [])
+    .map((raw) => raw.replace(/\D/g, ""))
+    .filter((digits) => !known.has(digits));
+}
+
+const LECTURER =
+  /(?:[Tt]hầy|[Cc]ô|[Gg]iảng viên|GV)(?: giáo)?:? ((?:\p{Lu}\p{Ll}*)(?: \p{Lu}\p{Ll}*)+)/gu;
+const OFFICE = /(?:Phòng|Trung tâm|Viện) \p{Lu}[\p{L}&]*(?: \p{L}+)?/gu;
+
+// Names of people and offices must be in the evidence, never made up.
+function unsupportedNames(text, evidence) {
+  const known = evidence.toLowerCase();
+  return [
+    ...[...text.matchAll(LECTURER)].map((match) => match[1]),
+    ...(text.match(OFFICE) ?? []).filter((name) => !/^Phòng Đào/.test(name)),
+  ].filter((name) => !known.includes(name.toLowerCase()));
+}
+
+const WEEKDAY_NAMES = [
+  /chủ nhật|sunday/i,
+  /thứ (?:2|hai)|monday/i,
+  /thứ (?:3|ba)|tuesday/i,
+  /thứ (?:4|tư)|wednesday/i,
+  /thứ (?:5|năm)|thursday/i,
+  /thứ (?:6|sáu)|friday/i,
+  /thứ (?:7|bảy)|saturday/i,
+];
+const DATED_WEEKDAY = new RegExp(
+  `(${WEEKDAY_NAMES.map((name) => name.source).join("|")})[^\\d\\n]{0,12}(\\d{4})-(\\d{2})-(\\d{2})`,
+  "gi"
+);
+
+// "Friday 2027-01-21" is wrong when that day is a Thursday.
+const wrongWeekdays = (text) =>
+  [...text.matchAll(DATED_WEEKDAY)]
+    .filter(
+      ([, name, year, month, day]) =>
+        !WEEKDAY_NAMES[
+          new Date(Number(year), Number(month) - 1, Number(day)).getDay()
+        ].test(name)
+    )
+    .map(([raw]) => raw);
+
 const RANK_THRESHOLDS = new Set([1, 2, 2.2, 2.5, 3.2, 3.6, 4]);
 
 export function verifyAcademicNumbers(answerText, context = {}) {
@@ -55,6 +105,15 @@ export function verifyAcademicNumbers(answerText, context = {}) {
   const baseValues = rawTokens.map((t) => t.value);
   const exactEvidence = new Set(baseValues.map(normalizeNumKey));
   const derivedEvidence = buildDerivedNumbers(baseValues);
+
+  const money = unsupportedMoney(String(answerText), evidenceText);
+  if (money.length) return { ok: false, unsupportedNumbers: money };
+
+  const names = unsupportedNames(String(answerText), evidenceText);
+  if (names.length) return { ok: false, unsupportedNumbers: names };
+
+  const weekdays = wrongWeekdays(String(answerText));
+  if (weekdays.length) return { ok: false, unsupportedNumbers: weekdays };
 
   const textTokens = extractNumberTokens(answerText);
   if (!textTokens.length) return { ok: true };
@@ -90,10 +149,17 @@ export function verifyAcademicNumbers(answerText, context = {}) {
     if (derivedEvidence.has(key)) return true;
 
     if (RANK_THRESHOLDS.has(n)) {
-      const rankWords = "(?:ngưỡng|xếp loại|loại|xuất sắc|giỏi|khá|trung bình|thang|hệ|mốc)";
+      const rankWords =
+        "(?:ngưỡng|xếp loại|loại|xuất sắc|giỏi|khá|trung bình|thang|hệ|mốc)";
       const numPat = `(?:${escapedRaw}|${escapedKey}0?)`;
-      const rankBefore = new RegExp(`${rankWords}[^0-9\\n\\r]{0,25}?${numPat}`, "i");
-      const rankAfter = new RegExp(`${numPat}[^0-9\\n\\r]{0,25}?${rankWords}`, "i");
+      const rankBefore = new RegExp(
+        `${rankWords}[^0-9\\n\\r]{0,25}?${numPat}`,
+        "i"
+      );
+      const rankAfter = new RegExp(
+        `${numPat}[^0-9\\n\\r]{0,25}?${rankWords}`,
+        "i"
+      );
       if (rankBefore.test(text) || rankAfter.test(text)) return true;
     }
 
@@ -108,7 +174,10 @@ export function verifyAcademicNumbers(answerText, context = {}) {
         "i"
       ),
       new RegExp(`(?:hệ|thang|thang điểm|scale)\\s*${escapedRaw}`, "i"),
-      new RegExp(`(?:lúc|vào|tiết|ca|ngày|năm|tháng|thứ)\\s*${escapedRaw}`, "i"),
+      new RegExp(
+        `(?:lúc|vào|tiết|ca|ngày|năm|tháng|thứ)\\s*${escapedRaw}`,
+        "i"
+      ),
       new RegExp(`\\b${escapedRaw}\\s*(?:h|giờ|phút|bước|lý do)`, "i"),
     ];
     if (safePatterns.some((pattern) => pattern.test(text))) {

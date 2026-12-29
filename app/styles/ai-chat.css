@@ -93,6 +93,14 @@
   color: var(--text);
   border-color: color-mix(in srgb, var(--muted) 40%, transparent);
 }
+.ai-connection-status {
+  padding-left: 6px;
+  border-left: 1px solid color-mix(in srgb, var(--muted) 35%, transparent);
+  white-space: nowrap;
+}
+.ai-connection[data-state="error"] .ai-connection-status {
+  color: #ef4444;
+}
 .ai-connection-dot {
   width: 7px;
   height: 7px;
@@ -763,6 +771,23 @@
   background: color-mix(in srgb, var(--card) 55%, var(--panel));
   cursor: pointer;
 }
+.ai-data-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: -4px 2px 11px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.ai-data-note[hidden] {
+  display: none;
+}
+.ai-data-note > svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
 .ai-toggle-copy {
   flex: 1;
   min-width: 0;
@@ -836,7 +861,6 @@
   margin: 10px 0 4px;
   min-height: 32px;
 }
-.ai-setting-note,
 .ai-setting-status {
   color: var(--muted);
   font-size: 11px;

@@ -54,7 +54,6 @@ contextBridge.exposeInMainWorld("scheduleAPI", {
 });
 
 contextBridge.exposeInMainWorld("statusAPI", {
-  onStatus: (cb) => ipcRenderer.on("status", (_evt, msg) => cb?.(msg)),
   onToastWarning: (cb) =>
     ipcRenderer.on("toast-warning", (_evt, key) => cb?.(key)),
   onToastStaleLogout: (cb) =>
@@ -101,8 +100,6 @@ contextBridge.exposeInMainWorld("updateAPI", {
   confirmInstall: () => ipcRenderer.invoke("app:confirm-install"),
   onUpdateToast: (cb) =>
     ipcRenderer.on("toast-update", (_evt, msg) => cb?.(msg)),
-  onChecking: (cb) => ipcRenderer.on("update:checking", () => cb?.()),
-  onNotAvailable: (cb) => ipcRenderer.on("update:not-available", () => cb?.()),
   onProgress: (cb) => ipcRenderer.on("update:progress", (_evt, p) => cb?.(p)),
   onDownloaded: (cb) => ipcRenderer.on("update:downloaded", () => cb?.()),
   onError: (cb) => ipcRenderer.on("update:error", (_evt, msg) => cb?.(msg)),

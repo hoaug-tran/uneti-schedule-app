@@ -8,7 +8,10 @@ function mocks(call, save = async () => {}) {
   return {
     "./sessionState.js": session,
     "./supportApi.js": { callSupportApi: call },
-    "./userStore.js": { getStudentId: async () => "STUDENT-A" },
+    "./userStore.js": {
+      getStudentId: async () => "STUDENT-A",
+      loadUser: async () => ({ MaSinhVien: "STUDENT-A", Khoa: "CNTT" }),
+    },
     "./academicDb.js": {
       loadAcademicResults: async () => null,
       saveAcademicResults: save,
@@ -49,6 +52,7 @@ test("academic preserves mapped course/grade rules, owner and deduplicated activ
   assert.equal(writes, 1);
   assert.equal(calls, 5);
   assert.equal(first.subjects[0].letter, "A");
+  assert.equal(first.profile.faculty, "CNTT");
 });
 
 test("academic profile strips all PII and curriculum deduplicates retakes, extra specializations, and replacement courses", async () => {
@@ -58,25 +62,21 @@ test("academic profile strips all PII and curriculum deduplicates retakes, extra
   );
 
   const safeProfile = mod.extractSafeStudentProfile({
-    body: [
-      {
-        MaSinhVien: "23100000001",
-        HoDem: "Nguyen Van",
-        Ten: "A",
-        SoCMND: "001205000001",
-        SoDienThoai: "0912345678",
-        Email_TruongCap: "a@uneti.edu.vn",
-        SoTaiKhoan: "123456789",
-        KhoaHoc: "2023",
-        Khoa: "Công nghệ thông tin",
-        ChuyenNganh: "Mạng máy tính và truyền thông dữ liệu",
-        HT_DM_SinhVien_ChuyenNganh: "Quản trị mạng",
-        BacDaoTao: "Đại học",
-        LoaiHinhDaoTao: "Chính quy",
-        CoSo: "Hà Nội",
-        TrangThaiHocTap: "Đang học",
-      },
-    ],
+    MaSinhVien: "23100000001",
+    HoDem: "Nguyen Van",
+    Ten: "A",
+    SoCMND: "001205000001",
+    SoDienThoai: "0912345678",
+    Email_TruongCap: "a@uneti.edu.vn",
+    SoTaiKhoan: "123456789",
+    KhoaHoc: "2023",
+    Khoa: "Công nghệ thông tin",
+    ChuyenNganh: "Mạng máy tính và truyền thông dữ liệu",
+    HT_DM_SinhVien_ChuyenNganh: "Quản trị mạng",
+    BacDaoTao: "Đại học",
+    LoaiHinhDaoTao: "Chính quy",
+    CoSo: "Hà Nội",
+    TrangThaiHocTap: "Đang học",
   });
   assert.deepEqual(safeProfile, {
     cohort: "2023",
@@ -249,4 +249,36 @@ test("invalid academic payload rejects without overwriting cached data", async (
   );
   await assert.rejects(mod.getAcademicResults(), /Invalid academic response/);
   assert.equal(writes, 0);
+});
+
+test("attendance rows keep counts and drop rows without a course", async () => {
+  const { normalizeAttendance } = await loadSource(
+    "app/fetcher/getAcademicResults.js",
+    mocks(async () => ({ body: [] }))
+  );
+  assert.equal(normalizeAttendance(undefined), null);
+  assert.deepEqual(
+    normalizeAttendance([
+      {
+        [F.ATTENDANCE_SEMESTER]: "1 (2026 - 2027)",
+        [F.ATTENDANCE_SUBJECT_NAME]: "Mạng máy tính",
+        [F.ATTENDANCE_UNEXCUSED]: 3,
+        [F.ATTENDANCE_ABSENT_PERIODS]: 15,
+        [F.ATTENDANCE_TOTAL_PERIODS]: 30,
+      },
+      {},
+    ]),
+    [
+      {
+        semester: "1 (2026 - 2027)",
+        classSectionId: null,
+        subjectName: "Mạng máy tính",
+        lecturer: null,
+        excused: 0,
+        unexcused: 3,
+        absentPeriods: 15,
+        totalPeriods: 30,
+      },
+    ]
+  );
 });

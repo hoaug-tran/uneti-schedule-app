@@ -49,7 +49,7 @@ function sanitizeStoredSources(sources) {
     safe.push({
       id: typeof s.id === "string" ? s.id.slice(0, 64) : "",
       title: typeof s.title === "string" ? s.title.slice(0, 200) : "",
-      page: Number.isFinite(Number(s.page)) ? Number(s.page) : 1,
+      ...(Number(s.page) > 0 ? { page: Number(s.page) } : {}),
       url: s.url,
       scope: typeof s.scope === "string" ? s.scope.slice(0, 300) : "",
     });

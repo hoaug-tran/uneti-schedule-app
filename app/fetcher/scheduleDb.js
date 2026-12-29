@@ -21,13 +21,25 @@ async function loadEnvelope(owner) {
     ? (saved.weeks ?? {})
     : {};
 }
+// Every sync replaces all weeks and leaves out those without classes.
+function freeWeekBetween(weeks, key) {
+  const busy = Object.keys(weeks)
+    .filter((week) => weeks[week]?.data?.length)
+    .sort();
+  if (!(busy[0] < key && key < busy.at(-1))) return null;
+  return {
+    week_start: new Date(`${key}T00:00:00`).toISOString(),
+    data: [],
+    updated_at: weeks[busy.at(-1)].updated_at,
+  };
+}
 export async function loadScheduleAsync(key) {
   const snapshot = captureSession();
   const owner = await getStudentId();
   if (!owner) return null;
   const weeks = await loadEnvelope(owner);
   assertSession(snapshot);
-  const entry = weeks[key];
+  const entry = weeks[key] ?? freeWeekBetween(weeks, key);
   if (
     !entry ||
     !Array.isArray(entry.data) ||
@@ -83,11 +95,6 @@ export function saveAllSchedules(
       { schema: 1, owner: current, weeks },
       { guard: () => assertSession(snapshot) }
     );
-  });
-}
-export function saveSchedule(key, weekStart, data, offsets) {
-  return saveAllSchedules({
-    [key]: { week_start: weekStart, data, offsets, updated_at: Date.now() },
   });
 }
 export function deleteAllSchedules() {

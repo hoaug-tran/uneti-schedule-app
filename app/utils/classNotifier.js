@@ -1,6 +1,7 @@
 import { Notification } from "electron";
 import { formatYMDLocal, periodsTime, vietnamNow } from "./date.js";
 import { logger } from "./logger.js";
+import { i18nInstance as i18n } from "./i18n.js";
 
 const notifiedItems = new Set();
 let reminderInterval = null;
@@ -74,14 +75,20 @@ export function startClassReminderService({
           notifiedItems.add(itemKey);
 
           const isExam = item.type === "Thi";
-          const title = isExam ? "Nhắc lịch thi UNETI" : "Nhắc lịch học UNETI";
+          const title = i18n.t(isExam ? "reminderExam" : "reminderClass");
           const periodText =
             item.periods.length > 1
               ? `${item.periods[0]} - ${item.periods[item.periods.length - 1]}`
               : `${item.periods[0]}`;
-          const roomText = item.room ? `tại ${item.room}` : "";
-          const body =
-            `${item.subject} (Tiết ${periodText}) ${roomText} lúc ${startTimeStr}`.trim();
+          const body = i18n.t(
+            item.room ? "reminderBodyRoom" : "reminderBody",
+            {
+              subject: item.subject,
+              periods: periodText,
+              room: item.room,
+              time: startTimeStr,
+            }
+          );
 
           const notif = new Notification({
             title,

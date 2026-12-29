@@ -1,6 +1,6 @@
 import { callSupportApi } from "./supportApi.js";
 import { saveAcademicResults, loadAcademicResults } from "./academicDb.js";
-import { getStudentId } from "./userStore.js";
+import { getStudentId, loadUser } from "./userStore.js";
 import {
   createAuthError,
   captureSession,
@@ -20,13 +20,7 @@ function cleanStr(val) {
   return s || null;
 }
 
-export function extractSafeStudentProfile(profileJson) {
-  const body = Array.isArray(profileJson?.body)
-    ? profileJson.body
-    : Array.isArray(profileJson)
-      ? profileJson
-      : [];
-  const row = body[0];
+export function extractSafeStudentProfile(row) {
   if (!row || typeof row !== "object") return null;
   const profile = {
     cohort: cleanStr(row.KhoaHoc),
@@ -39,6 +33,23 @@ export function extractSafeStudentProfile(profileJson) {
     academicStatus: cleanStr(row.TrangThaiHocTap),
   };
   return Object.values(profile).some(Boolean) ? profile : null;
+}
+
+export function normalizeAttendance(rows) {
+  if (!Array.isArray(rows)) return null;
+  return rows
+    .filter((row) => row && typeof row === "object")
+    .map((row) => ({
+      semester: cleanStr(row[API_FIELDS.ATTENDANCE_SEMESTER]),
+      classSectionId: cleanStr(row[API_FIELDS.ATTENDANCE_CLASS_SECTION_ID]),
+      subjectName: cleanStr(row[API_FIELDS.ATTENDANCE_SUBJECT_NAME]),
+      lecturer: cleanStr(row[API_FIELDS.ATTENDANCE_LECTURER]),
+      excused: numberOf(row[API_FIELDS.ATTENDANCE_EXCUSED]) ?? 0,
+      unexcused: numberOf(row[API_FIELDS.ATTENDANCE_UNEXCUSED]) ?? 0,
+      absentPeriods: numberOf(row[API_FIELDS.ATTENDANCE_ABSENT_PERIODS]) ?? 0,
+      totalPeriods: numberOf(row[API_FIELDS.ATTENDANCE_TOTAL_PERIODS]) ?? 0,
+    }))
+    .filter((row) => row.subjectName);
 }
 
 function parseBoolField(raw) {
@@ -286,10 +297,15 @@ export async function getAcademicResults(options = {}) {
       const curriculumEquivEndpoint =
         CONFIG.UNETI_CURRICULUM_EQUIV_ENDPOINT || CONFIG.UNETI_CURRICULUM_ENDPOINT;
       const curriculumUrl = `${curriculumEquivEndpoint}?${API_FIELDS.CURRICULUM_STUDENT_ID}=${encodeURIComponent(studentId)}`;
-      const profileEndpoint = CONFIG.UNETI_STUDENT_PROFILE_ENDPOINT;
 
-      const [gradesJson, gpaJson, schedJson, curriculumJson, profileJson] =
-        await Promise.all([
+      const [
+        gradesJson,
+        gpaJson,
+        schedJson,
+        curriculumJson,
+        attendanceJson,
+        user,
+      ] = await Promise.all([
           callSupportApi({
             signal: snapshot.signal,
             endpoint: gradesUrl,
@@ -334,22 +350,20 @@ export async function getAcademicResults(options = {}) {
             }
             return null;
           }),
-          profileEndpoint
-            ? callSupportApi({
-                signal: snapshot.signal,
-                endpoint: profileEndpoint,
-                method: "POST",
-                body: { MaSinhVien: studentId },
-                label: "academic-profile",
-              }).catch((error) => {
-                if (isAuthError(error) || snapshot.signal.aborted) throw error;
-                return null;
-              })
-            : Promise.resolve(null),
+          callSupportApi({
+            signal: snapshot.signal,
+            endpoint: `${CONFIG.UNETI_ATTENDANCE_ENDPOINT}?${API_FIELDS.GRADES_STUDENT_ID}=${encodeURIComponent(studentId)}`,
+            method: "GET",
+            label: "academic-attendance",
+          }).catch((error) => {
+            if (isAuthError(error) || snapshot.signal.aborted) throw error;
+            return null;
+          }),
+          loadUser(),
         ]);
 
       assertSession(snapshot);
-      const profile = extractSafeStudentProfile(profileJson);
+      const profile = extractSafeStudentProfile(user);
       const gradesBody = gradesJson?.body || [];
       const gpaBody = gpaJson?.body || [];
       const schedBody = schedJson?.body || [];
@@ -665,6 +679,7 @@ export async function getAcademicResults(options = {}) {
         semesterSummaries,
         currentSemester: latestSchedDot,
         curriculum,
+        attendance: normalizeAttendance(attendanceJson?.body),
       };
 
       assertSession(snapshot);

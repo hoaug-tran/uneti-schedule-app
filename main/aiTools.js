@@ -1,4 +1,5 @@
 import {
+  calculateCumulativeGpa,
   calculateGpa,
   simulateGpa,
   planGpa,
@@ -6,24 +7,43 @@ import {
   isGpaSubject,
   parseSemesterOrder,
   resolveCourseRecords,
+  computeCourseFinalScore,
+  detectCourseGradingMode,
+  estimateProcessScore,
+  requiredExamScoreForTarget,
 } from "../app/utils/gpa.js";
-import {
-  vietnamNow,
-  formatYMDLocal,
-  weekKey,
-  periodTime,
-} from "../app/utils/date.js";
+import { vietnamNow } from "../app/utils/date.js";
 import { courseKeyOf, rankOf, numberOf } from "../app/utils/format.js";
 import {
+  REGULATION_MATCH_SCORE,
+  regulationChecks,
   fold,
   searchKnowledge,
   searchKnowledgeHybrid,
 } from "./aiKnowledge.js";
+import { AI_ALLOWED_TOOLS, GRADE_BANDS } from "../app/constants.js";
 import {
-  AI_ALLOWED_TOOLS,
-  GRADE_BANDS,
-  SCHEDULE_TYPES,
-} from "../app/constants.js";
+  LECTURER_WORDS,
+  courseInSemesters,
+  courseStats,
+  matchCourses,
+  matchesName,
+  resolveSemesters,
+} from "./aiCourses.js";
+import {
+  examDays,
+  getSchedule,
+  scheduleFacts,
+  searchExams,
+} from "./aiScheduleTools.js";
+import {
+  academicWarningCheck,
+  attendanceCheck,
+  graduationPlan,
+  retakeLimitCheck,
+  scholarshipCheck,
+  studyYearOf,
+} from "./aiAcademicChecks.js";
 import { semesterCourses, simulateSemester } from "./aiSimulation.js";
 
 const fmt = (v) =>
@@ -54,7 +74,8 @@ export const TOOL_DEFINITIONS = [
         },
         from: {
           type: "string",
-          description: "Start date YYYY-MM-DD (optional if relativeDay is set).",
+          description:
+            "Start date YYYY-MM-DD (optional if relativeDay is set).",
         },
         to: {
           type: "string",
@@ -67,7 +88,7 @@ export const TOOL_DEFINITIONS = [
         },
         courseQuery: {
           type: "string",
-          description: "Optional course name or room filter.",
+          description: "Optional course name, room or teacher filter.",
         },
       },
     },
@@ -75,7 +96,7 @@ export const TOOL_DEFINITIONS = [
   {
     name: "search_exams",
     description:
-      "Search exam dates, times, and rooms across all cached weeks for a specific course or all upcoming exams.",
+      "Search upcoming and past exam dates, times, and rooms across the whole downloaded schedule, for one course or all courses.",
     parameters: {
       type: "object",
       properties: {
@@ -99,16 +120,38 @@ export const TOOL_DEFINITIONS = [
   {
     name: "find_courses",
     description:
-      "Find courses in the student's transcript by name, course code, semester, or status (all, passed, failed, pending, excluded).",
+      "Find, filter, sort and count courses in the student's transcript. Returns statistics (letter counts, highest, lowest, GPA of the selection) with the list.",
     parameters: {
       type: "object",
       properties: {
         query: { type: "string", description: "Course name or code." },
-        semester: { type: "string", description: "Semester filter." },
+        semester: {
+          type: "string",
+          description:
+            'Semester as the student said it, e.g. "kỳ này", "kỳ trước", "kỳ 2 năm 3", "1 (2025-2026)".',
+        },
         status: {
           type: "string",
-          enum: ["all", "passed", "failed", "pending", "excluded"],
+          enum: [
+            "all",
+            "passed",
+            "failed",
+            "pending",
+            "excluded",
+            "improved",
+            "retaken",
+          ],
           description: "Course status filter.",
+        },
+        letterGrade: {
+          type: "string",
+          description: 'One or more letter grades, e.g. "D,D+".',
+        },
+        minScore: { type: "number", description: "Lowest 10-point score." },
+        maxScore: { type: "number", description: "Highest 10-point score." },
+        sortBy: {
+          type: "string",
+          enum: ["score_desc", "score_asc", "credits_desc"],
         },
       },
     },
@@ -122,7 +165,7 @@ export const TOOL_DEFINITIONS = [
   {
     name: "simulate_gpa",
     description:
-      "Hypothetically simulate cumulative GPA if one course, MULTIPLE courses together (courses array), or all GPA courses in the current semester receive a 10-point score (0-10) or letter grade (A, B+, B, C+, C, D+, D, F+, F). Official grades never change.",
+      "Hypothetically simulate cumulative GPA if one course, MULTIPLE courses together (courses array), or all GPA courses in the current semester receive a 10-point score (0-10) or letter grade (A, B+, B, C+, C, D+, D, F+, F). Also computes the exam score needed for each letter grade from a process score, and the effect of a semester GPA. Official grades never change.",
     parameters: {
       type: "object",
       properties: {
@@ -153,11 +196,36 @@ export const TOOL_DEFINITIONS = [
         letterGrade: {
           type: "string",
           enum: ["A", "B+", "B", "C+", "C", "D+", "D", "F+", "F"],
-          description: "Optional hypothetical letter grade instead of numeric score.",
+          description:
+            "Optional hypothetical letter grade instead of numeric score.",
+        },
+        processScore: {
+          type: "number",
+          description:
+            "Process score (điểm quá trình, 10-point) when asking which exam score is needed.",
+        },
+        examScore: {
+          type: "number",
+          description: "Hypothetical final exam score (10-point).",
+        },
+        targetGrade: {
+          type: "string",
+          enum: ["A", "B+", "B", "C+", "C", "D+", "D"],
+          description: "Letter grade wanted for the course.",
+        },
+        semesterGpa: {
+          type: "number",
+          description:
+            "Hypothetical GPA (0 to 4) of the current semester, or of extraCredits.",
+        },
+        extraCredits: {
+          type: "number",
+          description:
+            "Hypothetical number of new credits not yet in the transcript.",
         },
         scope: {
           type: "string",
-          enum: ["course", "multi_course", "currentSemester"],
+          enum: ["course", "multi_course", "currentSemester", "exam"],
           description:
             "Whether to simulate a single course, multiple courses combined, or the entire current semester.",
         },
@@ -167,7 +235,7 @@ export const TOOL_DEFINITIONS = [
   {
     name: "plan_gpa",
     description:
-      "Compute an exact mathematical plan to reach a target 4.0 cumulative GPA (e.g., 2.5 Khá, 3.2 Giỏi, 3.6 Xuất sắc), including required semester GPA and A-grade counts for current pending courses AND past courses to improve.",
+      "Compute an exact mathematical plan to reach a target 4.0 cumulative GPA (e.g., 2.5 Khá, 3.2 Giỏi, 3.6 Xuất sắc), including required semester GPA and A-grade counts for current pending courses, past courses to improve, AND the average needed over all remaining program credits to graduate with that GPA.",
     parameters: {
       type: "object",
       properties: {
@@ -178,7 +246,8 @@ export const TOOL_DEFINITIONS = [
         mode: {
           type: "string",
           enum: ["auto", "current_semester", "improve_past"],
-          description: "Plan using current pending courses, past retakes/improvements, or both (auto).",
+          description:
+            "Plan using current pending courses, past retakes/improvements, or both (auto).",
         },
       },
       required: ["target"],
@@ -197,9 +266,25 @@ export const TOOL_DEFINITIONS = [
     parameters: { type: "object", properties: {} },
   },
   {
+    name: "get_attendance",
+    description:
+      "Read the student's recorded absences per course: sessions with and without permission, periods missed, absence rate, attendance score and exam ban status.",
+    parameters: {
+      type: "object",
+      properties: {
+        courseQuery: { type: "string", description: "Course name." },
+        semester: {
+          type: "string",
+          description:
+            "Semester as the student said it. Defaults to the current one.",
+        },
+      },
+    },
+  },
+  {
     name: "search_regulations",
     description:
-      "Retrieve official UNETI training regulations (Decision 832/QD-DHKTKTCN and Academic Affairs documents) for rules on retakes, grade improvement, graduation downgrade, academic warning, expulsion, leave of absence, exams, scholarships, credits, and course withdrawal.",
+      "Retrieve official UNETI training regulations and student-affairs documents for rules on retakes, grade improvement, graduation, academic warning, expulsion, leave of absence, exams, scholarships, training points, discipline, tuition exemption, online learning, second degree, library, credits, course withdrawal, and where to submit administrative requests.",
     parameters: {
       type: "object",
       properties: {
@@ -213,70 +298,6 @@ export const TOOL_DEFINITIONS = [
   },
 ];
 
-const VALID_RELATIVE_DAYS = new Set([
-  "today",
-  "tomorrow",
-  "day_after_tomorrow",
-  "yesterday",
-  "this_week",
-  "next_week",
-  "last_week",
-]);
-
-function resolveRelativeRange(relativeDay, nowDate) {
-  if (!VALID_RELATIVE_DAYS.has(relativeDay)) return null;
-  const day = new Date(nowDate);
-  day.setHours(0, 0, 0, 0);
-  if (relativeDay === "today") {
-    const ymd = formatYMDLocal(day);
-    return { from: ymd, to: ymd };
-  }
-  if (relativeDay === "tomorrow") {
-    day.setDate(day.getDate() + 1);
-    const ymd = formatYMDLocal(day);
-    return { from: ymd, to: ymd };
-  }
-  if (relativeDay === "day_after_tomorrow") {
-    day.setDate(day.getDate() + 2);
-    const ymd = formatYMDLocal(day);
-    return { from: ymd, to: ymd };
-  }
-  if (relativeDay === "yesterday") {
-    day.setDate(day.getDate() - 1);
-    const ymd = formatYMDLocal(day);
-    return { from: ymd, to: ymd };
-  }
-  const monday = new Date(`${weekKey(day)}T00:00:00`);
-  if (relativeDay === "next_week") monday.setDate(monday.getDate() + 7);
-  if (relativeDay === "last_week") monday.setDate(monday.getDate() - 7);
-  const sunday = new Date(monday);
-  sunday.setDate(sunday.getDate() + 6);
-  return { from: formatYMDLocal(monday), to: formatYMDLocal(sunday) };
-}
-
-function weekKeysForRange(from, to) {
-  const keys = [];
-  const cursor = new Date(`${from}T00:00:00`);
-  const end = new Date(`${to}T00:00:00`);
-  const seen = new Set();
-  for (let guard = 0; cursor <= end && guard < 16; guard++) {
-    const wk = weekKey(cursor);
-    if (!seen.has(wk)) {
-      seen.add(wk);
-      keys.push(wk);
-    }
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return keys;
-}
-
-function isValidYmd(value) {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))
-    return false;
-  const parsed = new Date(`${value}T00:00:00`);
-  return Number.isFinite(parsed.getTime()) && formatYMDLocal(parsed) === value;
-}
-
 function resolveScoreFromArgs(args) {
   if (typeof args.letterGrade === "string" && args.letterGrade.trim()) {
     const band = GRADE_BANDS.find(
@@ -289,38 +310,6 @@ function resolveScoreFromArgs(args) {
     if (Number.isFinite(numeric)) return numeric;
   }
   return null;
-}
-
-function matchCoursesByQuery(subjects, queryText) {
-  const q = fold(queryText).trim();
-  if (!q) return [];
-  const words = q.split(/[^a-z0-9_-]+/).filter(Boolean);
-  const exactCode = subjects.filter((r) => {
-    const code = fold(r.courseId).trim();
-    return code.length > 1 && (code === q || words.includes(code));
-  });
-  if (exactCode.length) {
-    const dedup = new Map(exactCode.map((r) => [courseKeyOf(r), r]));
-    return [...dedup.values()];
-  }
-  const direct = subjects.filter((r) => {
-    const name = fold(r.subjectName).trim();
-    return (
-      (q.length > 1 && name.includes(q)) || (name.length > 2 && q.includes(name))
-    );
-  });
-  if (direct.length) {
-    const dedup = new Map(direct.map((r) => [courseKeyOf(r), r]));
-    return [...dedup.values()];
-  }
-  const tokens = words.filter((w) => w.length > 1);
-  if (!tokens.length) return [];
-  const fuzzy = subjects.filter((r) => {
-    const name = fold(r.subjectName);
-    return tokens.every((t) => name.includes(t));
-  });
-  const dedup = new Map(fuzzy.map((r) => [courseKeyOf(r), r]));
-  return [...dedup.values()];
 }
 
 function computePendingSemesterPlan(base, pending, target) {
@@ -341,7 +330,11 @@ function computePendingSemesterPlan(base, pending, target) {
     } else {
       newCredits += cr;
     }
-    effectivePending.push({ ...s, _credits: cr, _prevPoint: prev ? prev.point || 0 : 0 });
+    effectivePending.push({
+      ...s,
+      _credits: cr,
+      _prevPoint: prev ? prev.point || 0 : 0,
+    });
   }
   const pendingCredits = newCredits + retakeCredits;
   if (pendingCredits <= 0) return null;
@@ -376,16 +369,224 @@ function computePendingSemesterPlan(base, pending, target) {
     pendingCoursesCount: effectivePending.length,
     pendingCredits,
     possibleInCurrentSemester: neededSemGpa <= 4.0 + 1e-9,
-    neededSemesterGpa: fmt(Math.max(0, neededSemGpa)),
+    neededSemesterGpa:
+      neededSemGpa <= 4.0 + 1e-9 ? fmt(Math.max(0, neededSemGpa)) : null,
     maxPossibleCumulativeGpa: fmt(maxPossibleGpa),
-    minACoursesIfOthersBPlus:
-      neededSemGpa <= 4.0 + 1e-9 ? minAWithBPlus : null,
+    minACoursesIfOthersBPlus: neededSemGpa <= 4.0 + 1e-9 ? minAWithBPlus : null,
     minACoursesIfOthersB: neededSemGpa <= 4.0 + 1e-9 ? minAWithB : null,
     pendingCourses: effectivePending.slice(0, 15).map((c) => ({
       subject: c.subjectName,
       code: c.courseId,
       credits: c._credits,
     })),
+  };
+}
+
+function numericBest(semesters, direction) {
+  const graded = semesters.filter((s) => s.gpa !== null && !s.inProgress);
+  return (
+    [...graded].sort(
+      (a, b) => direction * (Number(b.gpa) - Number(a.gpa))
+    )[0] ?? null
+  );
+}
+
+const TARGET_SCORES = GRADE_BANDS.filter(([, point]) => point >= 1);
+
+// Small models swap these two scores, so they are read from the question itself.
+function examScoresIn(message, courseQuery) {
+  const q = fold(message);
+  const read = (pattern) => {
+    const value = Number(q.match(pattern)?.[1].replace(",", ".") ?? NaN);
+    return value >= 0 && value <= 10 ? value : null;
+  };
+  const processScore = read(
+    /\b(?:qua trinh|thuong ky|qt)\D{0,12}?(\d+(?:[.,]\d+)?)\b/
+  );
+  if (processScore === null) {
+    const examScore = read(
+      /\bthi\b[^,.?]{0,40}?\b(?:duoc|dat)\s+(\d+(?:[.,]\d+)?)\b(?! *(?:mon|lan|tin))/
+    );
+    return examScore !== null && courseQuery
+      ? { scope: "exam", courseQuery, examScore }
+      : null;
+  }
+  if (!/\bthi\b/.test(q)) return null;
+  const examScore = read(
+    /\bthi (?:(?:lai|cuoi ky|ket thuc|duoc|dat|la) )*(\d+(?:[.,]\d+)?)\b(?! (?:mon|lan|tin))/
+  );
+  return { scope: "exam", processScore, examScore };
+}
+
+const REMAINING_COURSES =
+  /\b(?:mon|hoc phan)\b.{0,20}\b(?:con lai|cho diem|chua co diem)\b/;
+
+const asksAboutRemaining = (message) =>
+  REMAINING_COURSES.test(fold(message)) &&
+  !/\b(?:tot nghiep|ra truong|chuong trinh)\b/.test(fold(message));
+
+function semesterRows(data, names, inProgress) {
+  return names
+    .filter((name) => data?.semesterSummaries?.[name])
+    .map((name) => {
+      const row = data.semesterSummaries[name];
+      return {
+        semester: name,
+        gpa: fmt(numberOf(row.semGpa4)),
+        rank: rankOf(numberOf(row.semGpa4)) || null,
+        cumulativeGpa: fmt(numberOf(row.cumGpa4)),
+        trainingPoint: numberOf(row.trainingPoint),
+        trainingRank: row.trainingRank || null,
+        ...(inProgress.has(name) ? { inProgress: true } : {}),
+      };
+    });
+}
+
+const pendingSemesters = (data) =>
+  new Set(
+    (data?.subjects || []).filter((r) => r.isPending).map((r) => r.semester)
+  );
+
+// Official figures of the semesters named in the question.
+function askedSemesters(data, message) {
+  const rows = semesterRows(
+    data,
+    resolveSemesters(message || "", data),
+    pendingSemesters(data)
+  );
+  return rows.length ? { askedSemesters: rows } : {};
+}
+
+async function simulateExam(args, data, runGpa) {
+  const resolved = resolveCourseRecords(data?.subjects || []);
+  const matches = args.courseQuery
+    ? matchCourses(resolved.courses, args.courseQuery)
+    : [];
+  if (matches.length > 1)
+    return {
+      error: `Có nhiều môn khớp với "${args.courseQuery}". Hãy chỉ rõ mã môn.`,
+      matches: matches.map((m) => ({
+        subject: m.subjectName,
+        code: m.courseId,
+      })),
+    };
+  const course = matches[0] ?? null;
+  if (args.courseQuery && !course && args.processScore == null)
+    return {
+      error: `Không tìm thấy môn "${args.courseQuery}" trong bảng điểm và chưa có điểm quá trình để tính.`,
+    };
+  if (course && detectCourseGradingMode(course.details) === "practice")
+    return {
+      error: `Môn ${course.subjectName} là học phần thực hành: điểm học phần là trung bình các điểm đánh giá bộ phận, không theo công thức 40% quá trình và 60% thi.`,
+    };
+  const recorded = course ? estimateProcessScore(course.details) : null;
+  const process = numberOf(args.processScore) ?? recorded?.value ?? null;
+  const exam = numberOf(args.examScore);
+  if (
+    process === null ||
+    process < 0 ||
+    process > 10 ||
+    (exam !== null && (exam < 0 || exam > 10))
+  )
+    return {
+      error:
+        process === null
+          ? `${course ? `Môn ${course.subjectName} chưa có điểm quá trình trong bảng điểm. ` : ""}Cần điểm quá trình (0 đến 10) để tính điểm thi cần đạt. Công thức: 40% điểm quá trình + 60% điểm thi.`
+          : "Điểm quá trình và điểm thi phải từ 0 đến 10.",
+    };
+  const result = {
+    scope: "exam",
+    isHypothetical: true,
+    formula: "40% điểm quá trình + 60% điểm thi, làm tròn 1 chữ số",
+    ...(course
+      ? {
+          subject: course.subjectName,
+          code: course.courseId,
+          credits: course.credits,
+        }
+      : {}),
+    processScore: process,
+    processScoreSource:
+      numberOf(args.processScore) !== null ? "câu hỏi" : "bảng điểm",
+    examScoreNeeded: Object.fromEntries(
+      TARGET_SCORES.map(([minimum, , letter]) => [
+        letter,
+        requiredExamScoreForTarget(process, minimum).examScore ??
+          "không thể đạt",
+      ])
+    ),
+    ...(args.targetGrade
+      ? { targetGrade: String(args.targetGrade).trim().toUpperCase() }
+      : {}),
+  };
+  if (exam === null) return result;
+  const final = computeCourseFinalScore(process, exam);
+  result.examScore = exam;
+  result.finalScore = final.finalScore;
+  result.letter = final.letter;
+  result.passed = final.passed;
+  if (course && isGpaSubject(course)) {
+    const projected = await runGpa("simulate", data.subjects, {
+      [course.courseKey]: final.finalScore,
+    });
+    result.currentGpa = fmt(calculateCumulativeGpa(data.subjects).gpa);
+    result.projectedGpa = fmt(projected.gpa);
+  }
+  return result;
+}
+
+function simulateCredits(args, data) {
+  const base = calculateCumulativeGpa(data.subjects);
+  const extra = numberOf(args.extraCredits);
+  const score = resolveScoreFromArgs(args);
+  const point =
+    numberOf(args.semesterGpa) ?? gradeOfScore10(score)?.point ?? null;
+  if (
+    point === null ||
+    point < 0 ||
+    point > 4 ||
+    (extra !== null && !(extra > 0 && extra <= 200))
+  )
+    return {
+      error: "Cần GPA giả định từ 0 đến 4 và số tín chỉ hợp lệ để mô phỏng.",
+    };
+  let priorCredits = base.credits;
+  let priorPoints = base.gpa * base.credits;
+  let credits = extra;
+  if (credits === null) {
+    const selection = semesterCourses(data);
+    const pending = selection.courses.filter((row) => row.isPending);
+    if (!pending.length)
+      return { error: "Kỳ hiện tại không còn môn tính GPA nào chờ điểm." };
+    const keys = new Set(selection.courses.map(courseKeyOf));
+    const before = calculateCumulativeGpa(
+      data.subjects.filter(
+        (row) =>
+          !(keys.has(courseKeyOf(row)) && row.semester === selection.semester)
+      )
+    );
+    const replaced = before.subjects.filter((row) => keys.has(row.courseKey));
+    credits = selection.courses.reduce(
+      (sum, row) => sum + Number(row.credits),
+      0
+    );
+    priorCredits =
+      before.credits - replaced.reduce((sum, row) => sum + row.credit, 0);
+    priorPoints =
+      before.gpa * before.credits -
+      replaced.reduce((sum, row) => sum + row.credit * row.point, 0);
+  }
+  const total = priorCredits + credits;
+  const gpa = (priorPoints + point * credits) / total;
+  return {
+    scope: extra === null ? "semesterGpa" : "extraCredits",
+    isHypothetical: true,
+    assumedGpa: fmt(point),
+    assumedCredits: credits,
+    currentGpa: fmt(base.gpa),
+    projectedGpa: fmt(gpa),
+    projectedRank: rankOf(gpa),
+    gpaCreditsAfter: total,
   };
 }
 
@@ -410,183 +611,15 @@ export function createToolRegistry({
       const started = Date.now();
       const safeArgs = args && typeof args === "object" ? args : {};
       switch (name) {
-        case "get_schedule": {
-          const currentNow = typeof now === "function" ? now() : now;
-          let from = safeArgs.from;
-          let to = safeArgs.to;
-          if (safeArgs.relativeDay) {
-            const resolved = resolveRelativeRange(
-              safeArgs.relativeDay,
-              currentNow
-            );
-            if (!resolved) {
-              return {
-                tool: "get_schedule",
-                error: "Tham số ngày tương đối không hợp lệ.",
-                elapsedMs: Date.now() - started,
-              };
-            }
-            from = resolved.from;
-            to = resolved.to;
-          }
-          if (!from) from = formatYMDLocal(currentNow);
-          if (!to) to = from;
-          if (!isValidYmd(from) || !isValidYmd(to) || from > to) {
-            return {
-              tool: "get_schedule",
-              error: "Khoảng ngày không hợp lệ (cần định dạng YYYY-MM-DD và ngày bắt đầu ≤ ngày kết thúc).",
-              elapsedMs: Date.now() - started,
-            };
-          }
-          const requiredWeeks = weekKeysForRange(from, to);
-          let allRows = [];
-          let stale = false;
-          let updatedAt = null;
-          const missingWeeks = [];
-          const allWeeks = loadAllSchedules ? await loadAllSchedules() : null;
-
-          for (const wk of requiredWeeks) {
-            let entry =
-              allWeeks && typeof allWeeks === "object" ? allWeeks[wk] : null;
-            if (!entry && loadSchedule) {
-              entry = await loadSchedule(wk);
-            }
-            if (entry && Array.isArray(entry.data)) {
-              allRows.push(...entry.data);
-              if (entry.stale) stale = true;
-              if (
-                entry.updated_at &&
-                (!updatedAt || entry.updated_at > updatedAt)
-              )
-                updatedAt = entry.updated_at;
-            } else {
-              missingWeeks.push(wk);
-            }
-          }
-
-          if (missingWeeks.length > 0) {
-            return {
-              tool: "get_schedule",
-              cacheAvailable: false,
-              from,
-              to,
-              week: missingWeeks[0],
-              missingWeeks,
-              error: `Chưa có dữ liệu lịch học tuần ${missingWeeks.join(", ")} trong bộ nhớ đệm. Không thể kết luận là nghỉ học; hãy mở và làm mới lịch tuần này.`,
-              elapsedMs: Date.now() - started,
-            };
-          }
-
-          let filtered = allRows.filter((r) => r.day >= from && r.day <= to);
-          if (safeArgs.type === "exam") {
-            filtered = filtered.filter((r) => r.type === SCHEDULE_TYPES.EXAM);
-          } else if (safeArgs.type === "class") {
-            filtered = filtered.filter((r) => r.type !== SCHEDULE_TYPES.EXAM);
-          }
-          if (safeArgs.courseQuery) {
-            const q = fold(safeArgs.courseQuery).trim();
-            if (q.length > 1) {
-              filtered = filtered.filter((r) => {
-                const subj = fold(r.subject);
-                const room = fold(r.room);
-                return subj.includes(q) || room.includes(q) || q.includes(subj);
-              });
-            }
-          }
-          filtered.sort(
-            (a, b) =>
-              a.day.localeCompare(b.day) ||
-              (a.periods?.[0] ?? 0) - (b.periods?.[0] ?? 0)
-          );
-          return {
-            tool: "get_schedule",
-            cacheAvailable: true,
-            from,
-            to,
-            totalFound: filtered.length,
-            items: filtered.slice(0, 30).map((r) => ({
-              day: r.day,
-              type: r.type === SCHEDULE_TYPES.EXAM ? "Thi" : "Học",
-              subject: r.subject,
-              time: periodTime(r.periods) || r.session || "Không rõ giờ",
-              room: r.room || "Chưa xếp phòng",
-            })),
-            stale,
-            updatedAt,
-            elapsedMs: Date.now() - started,
-          };
-        }
-
+        case "get_schedule":
         case "search_exams": {
-          const currentNow = typeof now === "function" ? now() : now;
-          let allRows = [];
-          let cacheAvailable = false;
-          let stale = false;
-          let updatedAt = null;
-          if (loadAllSchedules) {
-            const allWeeks = await loadAllSchedules();
-            if (allWeeks && Object.keys(allWeeks).length > 0) {
-              cacheAvailable = true;
-              for (const entry of Object.values(allWeeks)) {
-                if (Array.isArray(entry.data)) {
-                  allRows.push(...entry.data);
-                  if (entry.stale) stale = true;
-                  if (!updatedAt || entry.updated_at > updatedAt)
-                    updatedAt = entry.updated_at;
-                }
-              }
-            }
-          }
-          if (!cacheAvailable && loadSchedule) {
-            const data = await loadSchedule(weekKey(currentNow));
-            if (data && Array.isArray(data.data)) {
-              cacheAvailable = true;
-              allRows = data.data;
-              stale = Boolean(data.stale);
-              updatedAt = data.updated_at ?? null;
-            }
-          }
-          if (!cacheAvailable) {
-            return {
-              tool: "search_exams",
-              cacheAvailable: false,
-              query: safeArgs.courseQuery || null,
-              error:
-                "Chưa có dữ liệu lịch thi trong bộ nhớ đệm. Hãy làm mới lịch trong app.",
-              elapsedMs: Date.now() - started,
-            };
-          }
-          let exams = allRows.filter(
-            (r) => r.type === SCHEDULE_TYPES.EXAM || /thi/i.test(r.type || "")
-          );
-          if (safeArgs.courseQuery) {
-            const q = fold(safeArgs.courseQuery).trim();
-            const words = q.split(/\s+/).filter((w) => w.length > 1);
-            exams = exams.filter((r) => {
-              const name = fold(r.subject);
-              return (
-                (q.length > 1 && name.includes(q)) ||
-                (name.length > 2 && q.includes(name)) ||
-                (words.length > 0 && words.every((w) => name.includes(w)))
-              );
-            });
-          }
-          exams.sort((a, b) => a.day.localeCompare(b.day));
-          return {
-            tool: "search_exams",
-            cacheAvailable: true,
-            query: safeArgs.courseQuery || null,
-            totalFound: exams.length,
-            exams: exams.slice(0, 20).map((e) => ({
-              day: e.day,
-              subject: e.subject,
-              time: periodTime(e.periods) || e.session || "Không rõ giờ",
-              room: e.room || "Chưa xếp phòng",
-            })),
-            stale,
-            updatedAt,
-            elapsedMs: Date.now() - started,
-          };
+          const run = name === "get_schedule" ? getSchedule : searchExams;
+          const result = await run(safeArgs, context, {
+            loadSchedule,
+            loadAllSchedules,
+            now,
+          });
+          return { ...result, elapsedMs: Date.now() - started };
         }
 
         case "get_academic_summary": {
@@ -595,26 +628,31 @@ export function createToolRegistry({
             return {
               tool: "get_academic_summary",
               loaded: false,
-              message: "Chưa có bảng điểm được lưu. Hãy mở mục GPA để tải bảng điểm.",
+              message:
+                "Chưa có bảng điểm được lưu. Hãy mở mục GPA để tải bảng điểm.",
               elapsedMs: Date.now() - started,
             };
           }
-          const base = calculateGpa(data.subjects);
+          const base = calculateCumulativeGpa(data.subjects);
           const resolved = resolveCourseRecords(data.subjects);
           const official = data.summary;
           const pending = resolved.courses.filter((r) => r.isPending);
-          const failed = base.subjects.filter((r) => r.point < 1);
+          const failed = calculateGpa(data.subjects).subjects.filter(
+            (r) => r.point < 1
+          );
           const officialGpa =
-            numberOf(official?.cumGpa4) !== null
-              ? fmt(official.cumGpa4)
-              : null;
+            numberOf(official?.cumGpa4) !== null ? fmt(official.cumGpa4) : null;
           const semesters = Object.entries(data.semesterSummaries || {})
             .sort(([a], [b]) => parseSemesterOrder(b) - parseSemesterOrder(a))
-            .slice(0, 10)
+            .slice(0, 12)
             .map(([name, s]) => ({
               semester: name,
+              ...(pending.some((r) => r.semester === name)
+                ? { inProgress: true }
+                : {}),
               gpa: numberOf(s.semGpa4) !== null ? fmt(s.semGpa4) : null,
-              credits: numberOf(s.registeredCredits),
+              rank: rankOf(numberOf(s.semGpa4)) || null,
+              cumulativeGpa: fmt(numberOf(s.cumGpa4)),
               trainingPoint: numberOf(s.trainingPoint),
               trainingRank: s.trainingRank || null,
             }));
@@ -634,7 +672,11 @@ export function createToolRegistry({
             ...(data.profile ? { profile: data.profile } : {}),
             computedGpa: fmt(base.gpa),
             officialGpa,
+            officialGpa10: numberOf(official?.cumGpa10),
             rank: rankOf(official?.cumGpa4 ?? base.gpa),
+            studyYear: studyYearOf(
+              numberOf(official?.accumulatedCredits) ?? base.credits
+            ),
             gpaCredits: base.credits,
             registeredCredits: numberOf(official?.registeredCredits) ?? null,
             accumulatedCredits:
@@ -646,9 +688,11 @@ export function createToolRegistry({
                   curriculumGpaCredits: currReqGpa,
                   curriculumNonGpaCredits: numberOf(curr.nonGpaCredits) ?? 0,
                   curriculumTotalCredits: numberOf(curr.totalProgramCredits),
-                  art25RetakeLimit5Pct: Number((currReqGpa * 0.05).toFixed(1)),
+                  retakeLimit: retakeLimitCheck(resolved, currReqGpa),
                 }
               : {}),
+            warningCheck: academicWarningCheck(data, resolved),
+            scholarshipCheck: scholarshipCheck(data),
             improvedCount: resolved.stats.improvedCount,
             retakenPassedCount: resolved.stats.retakenPassedCount,
             pendingCount: pending.length,
@@ -669,6 +713,7 @@ export function createToolRegistry({
                 }
               : {}),
             semesters,
+            ...askedSemesters(data, context.message),
             updatedAt: data.updated_at ?? null,
             stale: data.updated_at
               ? Date.now() - data.updated_at > 86400000
@@ -689,17 +734,29 @@ export function createToolRegistry({
           }
           const resolved = resolveCourseRecords(data.subjects);
           let list = resolved.courses;
-          if (safeArgs.query) {
-            list = matchCoursesByQuery(list, safeArgs.query);
-          }
-          if (safeArgs.semester) {
-            const sem = fold(safeArgs.semester);
-            list = list.filter(
-              (r) =>
-                fold(r.semester || "").includes(sem) ||
-                r.attempts.some((a) => fold(a.semester || "").includes(sem))
-            );
-          }
+          if (safeArgs.query) list = matchCourses(list, safeArgs.query);
+          const asked =
+            context.singleCall !== false
+              ? resolveSemesters(context.message || "", data)
+              : [];
+          const semesters = asked.length
+            ? asked
+            : resolveSemesters(safeArgs.semester || "", data);
+          if (safeArgs.semester && !semesters.length)
+            return {
+              tool: "find_courses",
+              loaded: true,
+              totalFound: 0,
+              items: [],
+              error: `Không có học kỳ "${safeArgs.semester}" trong bảng điểm.`,
+              elapsedMs: Date.now() - started,
+            };
+          if (semesters.length)
+            list = list
+              .filter((r) =>
+                r.attempts.some((a) => semesters.includes(a.semester))
+              )
+              .map((r) => courseInSemesters(r, semesters));
           if (safeArgs.status === "failed") {
             list = list.filter(
               (r) => r.resolution === "failed" || r.resolution === "retaking"
@@ -715,12 +772,76 @@ export function createToolRegistry({
             list = list.filter((r) => r.isPending);
           } else if (safeArgs.status === "excluded") {
             list = list.filter((r) => r.excludedFromGpa || !isGpaSubject(r));
+          } else if (["improved", "retaken"].includes(safeArgs.status)) {
+            list = list.filter((r) =>
+              ["improved", "improving", "retaken_passed", "retaking"].includes(
+                r.resolution
+              )
+            );
           }
+          const letters = String(safeArgs.letterGrade || "")
+            .toUpperCase()
+            .split(/[^A-F+]+/)
+            .filter(Boolean);
+          if (letters.length)
+            list = list.filter((r) => letters.includes(r.bestGraded?.letter));
+          const scoreOf = (r) => numberOf(r.bestGraded?.finalScore);
+          const minScore = numberOf(safeArgs.minScore);
+          const maxScore = numberOf(safeArgs.maxScore);
+          if (minScore !== null)
+            list = list.filter(
+              (r) => scoreOf(r) !== null && scoreOf(r) >= minScore
+            );
+          if (maxScore !== null)
+            list = list.filter(
+              (r) => scoreOf(r) !== null && scoreOf(r) <= maxScore
+            );
+          const askedCredits = fold(context.message || "").match(
+            /\bmon(?: nao)? (?:co )?(\d) (?:tin|tc)\b/
+          );
+          if (askedCredits)
+            list = list.filter(
+              (r) => Number(r.credits) === Number(askedCredits[1])
+            );
+          const order = safeArgs.sortBy;
+          if (order === "credits_desc")
+            list = [...list].sort((a, b) => b.credits - a.credits);
+          else if (order === "score_desc" || order === "score_asc")
+            list = list
+              .filter((r) => scoreOf(r) !== null && isGpaSubject(r))
+              .sort((a, b) =>
+                order === "score_desc"
+                  ? scoreOf(b) - scoreOf(a)
+                  : scoreOf(a) - scoreOf(b)
+              );
+          const isLong = list.length > 12;
           return {
             tool: "find_courses",
             loaded: true,
             totalFound: list.length,
-            items: list.slice(0, 25).map((r) => {
+            ...(semesters.length
+              ? {
+                  semesters,
+                  askedSemesters: semesterRows(
+                    data,
+                    semesters,
+                    pendingSemesters(data)
+                  ),
+                }
+              : {}),
+            stats: courseStats(list),
+            items: list.slice(0, isLong ? 150 : 12).map((r) => {
+              if (isLong)
+                return {
+                  subject: r.subjectName,
+                  code: r.courseId,
+                  credits: r.credits,
+                  semester: r.semester || null,
+                  score: scoreOf(r),
+                  letter: r.bestGraded?.letter || null,
+                  isPending: Boolean(r.isPending),
+                  excluded: Boolean(r.excludedFromGpa),
+                };
               const d = r.details;
               return {
                 subject: r.subjectName,
@@ -730,8 +851,12 @@ export function createToolRegistry({
                 score: r.finalScore ?? null,
                 letter: r.letter || null,
                 resolution: r.resolution,
+                ...(r.laterResult ? { laterResult: r.laterResult } : {}),
                 attemptCount: r.attemptCount,
                 avgProcess: d.avgProcess,
+                ...(r.isPending && numberOf(d.avgProcess) === null
+                  ? { processEstimate: estimateProcessScore(d).value }
+                  : {}),
                 exam1: d.exam1,
                 exam2: d.exam2,
                 final1: d.final1,
@@ -767,15 +892,20 @@ export function createToolRegistry({
               elapsedMs: Date.now() - started,
             };
           }
-          const pending = data.subjects
-            .filter((r) => r.isPending)
-            .map((r) => ({
-              subject: r.subjectName,
-              code: r.courseId,
-              credits: r.credits,
-              semester: r.semester || null,
-              excluded: Boolean(r.excludedFromGpa),
-            }));
+          const waiting = data.subjects.filter((r) => r.isPending);
+          const exams = examDays(
+            loadAllSchedules ? await loadAllSchedules() : null,
+            waiting.map((r) => r.subjectName),
+            typeof now === "function" ? now() : now
+          );
+          const pending = waiting.map((r, i) => ({
+            subject: r.subjectName,
+            code: r.courseId,
+            credits: r.credits,
+            semester: r.semester || null,
+            excluded: Boolean(r.excludedFromGpa),
+            exam: exams[i],
+          }));
           const base = calculateGpa(data.subjects);
           const failed = base.subjects
             .filter((r) => r.point < 1)
@@ -787,13 +917,41 @@ export function createToolRegistry({
               letter: r.letter || (r.point === 0.5 ? "F+" : "F"),
               semester: r.semester || null,
             }));
+          const records = resolveCourseRecords(data.subjects).courses;
+          const failedOutsideGpa = records
+            .filter(
+              (r) =>
+                r.excludedFromGpa &&
+                !r.isPending &&
+                r.bestGraded?.gradePoint < 1
+            )
+            .map((r) => ({
+              subject: r.subjectName,
+              credits: r.credits,
+              score: r.bestGraded.finalScore ?? null,
+              letter: r.bestGraded.letter ?? null,
+              semester: r.semester || null,
+            }));
+          const retaken = records
+            .filter((r) => r.attemptCount > 1)
+            .map((r) => ({
+              subject: r.subjectName,
+              credits: r.credits,
+              reason: r.resolution.startsWith("retak")
+                ? "học lại vì trượt"
+                : "học cải thiện",
+              attempts: r.attemptCount,
+              bestLetter: r.bestGraded?.letter ?? null,
+            }));
           return {
             tool: "get_failed_or_pending_courses",
             loaded: true,
+            alreadyRetaken: retaken,
             pendingCount: pending.length,
             pending,
             failedCount: failed.length,
             failed,
+            failedOutsideGpa,
             updatedAt: data.updated_at ?? null,
             elapsedMs: Date.now() - started,
           };
@@ -801,6 +959,32 @@ export function createToolRegistry({
 
         case "simulate_gpa": {
           const data = await loadAcademic();
+          const stamp = () => ({
+            updatedAt: data?.updated_at ?? null,
+            elapsedMs: Date.now() - started,
+          });
+          const asked =
+            context.singleCall === false
+              ? null
+              : examScoresIn(
+                  context.message || "",
+                  safeArgs.courseQuery ||
+                    (safeArgs.courses?.length === 1
+                      ? safeArgs.courses[0]?.courseQuery
+                      : null)
+                );
+          if (
+            asked ||
+            safeArgs.scope === "exam" ||
+            numberOf(safeArgs.processScore) !== null ||
+            numberOf(safeArgs.examScore) !== null ||
+            safeArgs.targetGrade
+          )
+            return {
+              tool: "simulate_gpa",
+              ...(await simulateExam({ ...safeArgs, ...asked }, data, runGpa)),
+              ...stamp(),
+            };
           if (!data?.subjects?.length) {
             return {
               tool: "simulate_gpa",
@@ -808,11 +992,30 @@ export function createToolRegistry({
               elapsedMs: Date.now() - started,
             };
           }
-          const base = calculateGpa(data.subjects);
+          const forRemaining = asksAboutRemaining(context.message || "");
+          if (
+            !forRemaining &&
+            (numberOf(safeArgs.semesterGpa) !== null ||
+              numberOf(safeArgs.extraCredits) !== null)
+          )
+            return {
+              tool: "simulate_gpa",
+              ...simulateCredits(safeArgs, data),
+              ...stamp(),
+            };
+          const base = calculateCumulativeGpa(data.subjects);
           const resolved = resolveCourseRecords(data.subjects);
-          const rawMulti = Array.isArray(safeArgs.courses)
-            ? safeArgs.courses.filter((c) => c && typeof c === "object")
-            : [];
+          const rawMulti =
+            Array.isArray(safeArgs.courses) &&
+            !(
+              forRemaining &&
+              safeArgs.courses.every(
+                (c) =>
+                  matchCourses(resolved.courses, c?.courseQuery).length !== 1
+              )
+            )
+              ? safeArgs.courses.filter((c) => c && typeof c === "object")
+              : [];
 
           if (rawMulti.length > 0) {
             const overrides = {};
@@ -825,10 +1028,12 @@ export function createToolRegistry({
               const itemGrade =
                 itemScore !== null ? gradeOfScore10(itemScore) : null;
               if (!q || !itemGrade) {
-                errors.push(`Thiếu tên môn hoặc điểm hợp lệ cho "${q || "?"}".`);
+                errors.push(
+                  `Thiếu tên môn hoặc điểm hợp lệ cho "${q || "?"}".`
+                );
                 continue;
               }
-              const matches = matchCoursesByQuery(resolved.courses, q);
+              const matches = matchCourses(resolved.courses, q);
               if (matches.length !== 1) {
                 errors.push(
                   matches.length > 1
@@ -844,7 +1049,9 @@ export function createToolRegistry({
               }
               const key = subject.courseKey || courseKeyOf(subject);
               const oldPoint = subject.bestGraded?.gradePoint ?? null;
-              const oldLetter = subject.bestGraded?.letter || (subject.isPending ? "chờ điểm" : "?");
+              const oldLetter =
+                subject.bestGraded?.letter ||
+                (subject.isPending ? "chờ điểm" : "?");
               overrides[key] = itemScore;
               matchedItems.push({
                 subject: subject.subjectName,
@@ -861,7 +1068,9 @@ export function createToolRegistry({
             if (!matchedItems.length) {
               return {
                 tool: "simulate_gpa",
-                error: errors.join(" ") || "Không xác định được môn học để mô phỏng.",
+                error:
+                  errors.join(" ") ||
+                  "Không xác định được môn học để mô phỏng.",
                 elapsedMs: Date.now() - started,
               };
             }
@@ -886,7 +1095,11 @@ export function createToolRegistry({
             };
           }
 
-          const score = resolveScoreFromArgs(safeArgs);
+          const score =
+            resolveScoreFromArgs(safeArgs) ??
+            (forRemaining
+              ? resolveScoreFromArgs(safeArgs.courses?.[0] || {})
+              : null);
           const grade = score !== null ? gradeOfScore10(score) : null;
           if (!grade) {
             return {
@@ -897,7 +1110,9 @@ export function createToolRegistry({
             };
           }
           const isSemester =
-            safeArgs.scope === "currentSemester" || !safeArgs.courseQuery;
+            safeArgs.scope === "currentSemester" ||
+            !safeArgs.courseQuery ||
+            forRemaining;
 
           if (isSemester) {
             const selection = semesterCourses(data);
@@ -910,7 +1125,7 @@ export function createToolRegistry({
                 elapsedMs: Date.now() - started,
               };
             }
-            const { result, term } = await simulateSemester(
+            const { result, term, simulated } = await simulateSemester(
               data,
               selection,
               score,
@@ -923,6 +1138,11 @@ export function createToolRegistry({
               semester: selection.semester,
               coursesCount: term.subjects.length,
               credits: term.credits,
+              simulatedCourses: simulated.map((r) => r.subjectName),
+              simulatedCredits: simulated.reduce(
+                (sum, r) => sum + (Number(r.credits) || 0),
+                0
+              ),
               score,
               letter: grade.letter,
               currentGpa: fmt(base.gpa),
@@ -939,10 +1159,7 @@ export function createToolRegistry({
             };
           }
 
-          const matches = matchCoursesByQuery(
-            resolved.courses,
-            safeArgs.courseQuery
-          );
+          const matches = matchCourses(resolved.courses, safeArgs.courseQuery);
           if (matches.length !== 1) {
             return {
               tool: "simulate_gpa",
@@ -970,7 +1187,9 @@ export function createToolRegistry({
             [key]: score,
           });
           const oldPoint = subject.bestGraded?.gradePoint ?? null;
-          const oldLetter = subject.bestGraded?.letter || (subject.isPending ? "chờ điểm" : null);
+          const oldLetter =
+            subject.bestGraded?.letter ||
+            (subject.isPending ? "chờ điểm" : null);
           return {
             tool: "simulate_gpa",
             isHypothetical: true,
@@ -1016,7 +1235,7 @@ export function createToolRegistry({
             };
           }
           const mode = safeArgs.mode || "auto";
-          const base = calculateGpa(data.subjects);
+          const base = calculateCumulativeGpa(data.subjects);
           const pending = data.subjects.filter(
             (s) => s.isPending && isGpaSubject(s)
           );
@@ -1037,7 +1256,17 @@ export function createToolRegistry({
             currentGpa: fmt(base.gpa),
             currentGpaCredits: base.credits,
             achieved: base.gpa >= target,
+            targetRank: rankOf(target),
             currentSemesterPlan,
+            graduationPlan: graduationPlan(data, base, target),
+            ...(numberOf(data.curriculum?.totalRequiredCredits)
+              ? {
+                  retakeLimit: retakeLimitCheck(
+                    resolveCourseRecords(data.subjects),
+                    numberOf(data.curriculum.totalRequiredCredits)
+                  ),
+                }
+              : {}),
             pastImprovementPlan: improveResult
               ? {
                   possible: Boolean(improveResult.possible),
@@ -1068,7 +1297,7 @@ export function createToolRegistry({
           const curr = data?.curriculum;
           const profile = data?.profile || null;
           const base = data?.subjects
-            ? calculateGpa(data.subjects)
+            ? calculateCumulativeGpa(data.subjects)
             : { credits: 0, gpa: 0 };
           const resolved = data?.subjects
             ? resolveCourseRecords(data.subjects)
@@ -1114,6 +1343,11 @@ export function createToolRegistry({
 
           const takenCodes = new Set();
           const takenNames = new Set();
+          const failedNames = new Set(
+            resolved.courses
+              .filter((c) => c.resolution === "failed")
+              .map((c) => fold(c.subjectName))
+          );
           for (const c of resolved.courses) {
             if (c.resolution === "failed") continue;
             if (c.subjectId)
@@ -1128,17 +1362,31 @@ export function createToolRegistry({
           const remainingCourses = curr.courses
             .filter(
               (c) =>
-                !takenCodes.has(String(c.courseId || "").trim().toLowerCase()) &&
-                !takenNames.has(fold(c.courseName || ""))
+                !takenCodes.has(
+                  String(c.courseId || "")
+                    .trim()
+                    .toLowerCase()
+                ) && !takenNames.has(fold(c.courseName || ""))
             )
             .map((c) => ({
               code: c.courseId,
               name: c.courseName,
               credits: c.credits,
               isGpa: Boolean(c.isGpa),
+              mandatory: Boolean(c.mandatory),
+              status: failedNames.has(fold(c.courseName || ""))
+                ? "đã học nhưng chưa đạt"
+                : "chưa học",
             }));
 
-          const remainingGpaCredits = Math.max(0, totalReqGpa - completedCredits);
+          const remainingMandatory = curr.courses.filter(
+            (c) =>
+              c.mandatory && remainingCourses.some((r) => r.code === c.courseId)
+          ).length;
+          const remainingGpaCredits = Math.max(
+            0,
+            totalReqGpa - completedCredits
+          );
           const remainingAfterCurrentSemester = Math.max(
             0,
             totalReqGpa - completedCredits - newlyEarnableCredits
@@ -1153,9 +1401,12 @@ export function createToolRegistry({
             loaded: true,
             cohort: curr.cohort || profile?.cohort || null,
             major: curr.major || profile?.major || null,
-            specialization: curr.specialization || profile?.specialization || null,
+            specialization:
+              curr.specialization || profile?.specialization || null,
             ...(profile?.faculty ? { faculty: profile.faculty } : {}),
-            ...(profile?.degreeLevel ? { degreeLevel: profile.degreeLevel } : {}),
+            ...(profile?.degreeLevel
+              ? { degreeLevel: profile.degreeLevel }
+              : {}),
             ...(profile?.trainingType
               ? { trainingType: profile.trainingType }
               : {}),
@@ -1167,18 +1418,20 @@ export function createToolRegistry({
               : {}),
             completedCredits,
             inProgressGpaCredits,
+            pendingCourses: pendingGpaCourses.map((c) => c.subjectName),
             totalRequiredCredits: totalReqGpa,
             nonGpaCredits,
             totalProgramCredits,
             remainingCredits: remainingGpaCredits,
             remainingAfterCurrentSemester,
             percentageCompleted: percent ? `${percent}%` : null,
-            art25RetakeLimit5Pct:
-              totalReqGpa > 0 ? Number((totalReqGpa * 0.05).toFixed(1)) : null,
-            retakeCredits: resolved.stats.retakeCredits,
+            studyYear: studyYearOf(completedCredits),
+            retakeLimit:
+              totalReqGpa > 0 ? retakeLimitCheck(resolved, totalReqGpa) : null,
             totalCurriculumCourses: curr.totalCourses,
             remainingCoursesCount: remainingCourses.length,
-            remainingCoursesPreview: remainingCourses.slice(0, 15),
+            remainingMandatoryCount: remainingMandatory,
+            remainingCourses: remainingCourses.slice(0, 40),
             ...(isLegacyCache
               ? {
                   cacheNeedsRefresh: true,
@@ -1193,6 +1446,11 @@ export function createToolRegistry({
 
         case "get_learning_trend": {
           const data = await loadAcademic();
+          const inProgress = new Set(
+            (data?.subjects || [])
+              .filter((r) => r.isPending)
+              .map((r) => r.semester)
+          );
           const terms = Object.entries(data?.semesterSummaries || {});
           if (!terms.length) {
             return {
@@ -1213,18 +1471,21 @@ export function createToolRegistry({
                 Number.isFinite(Number(s.semGpa4))
                   ? fmt(s.semGpa4)
                   : null,
-              credits: numberOf(s.registeredCredits) ?? null,
+              rank: rankOf(numberOf(s.semGpa4)) || null,
+              cumulativeGpa: fmt(numberOf(s.cumGpa4)),
+              ...(inProgress.has(name) ? { inProgress: true } : {}),
               trainingPoint: numberOf(s.trainingPoint) ?? null,
               trainingRank: s.trainingRank || null,
             }))
             .sort((a, b) => b.order - a.order)
             .map(({ order, ...rest }) => rest);
           const numericGpas = progression
-            .filter((p) => p.gpa !== null)
+            .filter((p) => p.gpa !== null && !p.inProgress)
             .map((p) => Number(p.gpa))
             .filter((v) => Number.isFinite(v));
-          let trend = "stable";
+          let trend = null;
           if (numericGpas.length >= 2) {
+            trend = "stable";
             const diff = numericGpas[0] - numericGpas[1];
             if (diff > 0.1) trend = "improving";
             else if (diff < -0.1) trend = "declining";
@@ -1233,7 +1494,63 @@ export function createToolRegistry({
             tool: "get_learning_trend",
             hasData: true,
             trend,
-            semesters: progression.slice(0, 8),
+            ...(inProgress.size
+              ? {
+                  note: "Kỳ có inProgress chưa đủ điểm; cổng trường tạm tính môn chờ điểm là 0 nên không dùng để so sánh.",
+                }
+              : {}),
+            best: numericBest(progression, 1),
+            worst: numericBest(progression, -1),
+            ...askedSemesters(data, context.message),
+            semesters: progression.slice(0, 12),
+            updatedAt: data.updated_at ?? null,
+            elapsedMs: Date.now() - started,
+          };
+        }
+
+        case "get_attendance": {
+          const data = await loadAcademic();
+          const all = data?.attendance;
+          if (!all?.length)
+            return {
+              tool: "get_attendance",
+              loaded: false,
+              message:
+                "Chưa có dữ liệu điểm danh. Hãy bấm Làm mới trong mục GPA để tải từ cổng trường.",
+              elapsedMs: Date.now() - started,
+            };
+          const course = String(safeArgs.courseQuery || "").trim();
+          const asked = resolveSemesters(context.message || "", data);
+          const semesters = asked.length
+            ? asked
+            : resolveSemesters(safeArgs.semester || "", data);
+          const wanted =
+            semesters.length || course || safeArgs.semester === "all"
+              ? semesters
+              : [data.currentSemester ?? all.at(-1).semester];
+          const isExact = all.some((r) => fold(r.subjectName) === fold(course));
+          const rows = all
+            .filter((r) => !wanted.length || wanted.includes(r.semester))
+            .filter(
+              (r) =>
+                !course ||
+                (isExact
+                  ? fold(r.subjectName) === fold(course)
+                  : matchesName(course, r.subjectName))
+            )
+            .map((r) => ({ ...r, ...attendanceCheck(r) }));
+          return {
+            tool: "get_attendance",
+            loaded: true,
+            semesters: wanted,
+            query: course || null,
+            currentSemester: data.currentSemester ?? null,
+            totalFound: rows.length,
+            asksLecturer: LECTURER_WORDS.test(fold(context.message || "")),
+            absentPeriods: rows.reduce((sum, r) => sum + r.absentPeriods, 0),
+            unexcused: rows.reduce((sum, r) => sum + r.unexcused, 0),
+            excused: rows.reduce((sum, r) => sum + r.excused, 0),
+            items: rows,
             updatedAt: data.updated_at ?? null,
             elapsedMs: Date.now() - started,
           };
@@ -1241,7 +1558,7 @@ export function createToolRegistry({
 
         case "search_regulations": {
           const q = String(safeArgs.query || "").trim();
-          const results = embedFn
+          let results = embedFn
             ? await searchKnowledgeHybrid(q, {
                 limit: 3,
                 embedFn,
@@ -1249,14 +1566,28 @@ export function createToolRegistry({
                 signal: context.signal,
               })
             : searchKnowledge(q, 3);
+          // The planner may rephrase the question away from its subject.
+          const [direct] = searchKnowledge(context.message || "", 1);
+          if (
+            direct?.score >= REGULATION_MATCH_SCORE &&
+            results[0]?.id !== direct.id
+          )
+            results = [
+              direct,
+              ...results.filter((r) => r.id !== direct.id),
+            ].slice(0, 3);
           return {
             tool: "search_regulations",
             query: q,
             totalFound: results.length,
+            checks: regulationChecks(
+              context.message || q,
+              results.map((r) => r.id)
+            ),
             sources: results.map((r) => ({
               id: r.id,
               title: r.title,
-              page: r.page,
+              ...(r.page ? { page: r.page } : {}),
               url: r.url,
               source: r.source,
               scope: r.scope,
@@ -1273,45 +1604,22 @@ export function createToolRegistry({
   };
 }
 
+const semesterFact = (s) =>
+  `Kỳ ${s.semester}: GPA kỳ ${s.gpa ?? "chưa có"}${s.inProgress ? " (chưa đủ điểm)" : s.rank ? ` (${s.rank})` : ""}, GPA tích lũy đến hết kỳ ${s.cumulativeGpa ?? "chưa có"}, điểm rèn luyện ${s.trainingPoint ?? "chưa có"}${s.trainingRank ? ` (${s.trainingRank})` : ""}.`;
+
+const courseList = (rows) =>
+  rows
+    .map((r) => `${r.subject} (${r.score}, ${r.letter}, ${r.credits} TC)`)
+    .join("; ");
+
 export function formatToolResultToFacts(toolResult) {
   if (!toolResult) return [];
-  const facts = [];
+  const facts = (toolResult.askedSemesters || []).map(semesterFact);
   switch (toolResult.tool) {
-    case "get_schedule": {
-      if (toolResult.error) {
-        facts.push(toolResult.error);
-      } else if (!toolResult.items?.length) {
-        facts.push(
-          `Đã có dữ liệu lịch tuần này: Từ ${toolResult.from} đến ${toolResult.to} không có tiết học hay lịch thi nào.`
-        );
-      } else {
-        facts.push(`Lịch từ ${toolResult.from} đến ${toolResult.to}:`);
-        for (const item of toolResult.items.slice(0, 20)) {
-          facts.push(
-            `${item.day}: ${item.type} ${item.subject} (${item.time}, phòng ${item.room}).`
-          );
-        }
-      }
+    case "get_schedule":
+    case "search_exams":
+      facts.push(...scheduleFacts(toolResult));
       break;
-    }
-    case "search_exams": {
-      if (toolResult.error) {
-        facts.push(toolResult.error);
-      } else if (!toolResult.exams?.length) {
-        facts.push(
-          toolResult.query
-            ? `Không tìm thấy lịch thi cho "${toolResult.query}" trong dữ liệu đã lưu.`
-            : "Không có lịch thi trong dữ liệu đã lưu."
-        );
-      } else {
-        for (const e of toolResult.exams.slice(0, 15)) {
-          facts.push(
-            `Lịch thi ${e.subject}: ${e.day} (${e.time}, phòng ${e.room}).`
-          );
-        }
-      }
-      break;
-    }
     case "get_academic_summary": {
       if (!toolResult.loaded) {
         facts.push(toolResult.message || "Chưa có bảng điểm được lưu.");
@@ -1324,37 +1632,111 @@ export function formatToolResultToFacts(toolResult) {
             `GPA chính thức: ${toolResult.officialGpa}, tín chỉ tích lũy: ${toolResult.accumulatedCredits}.`
           );
         }
+        if (toolResult.officialGpa10 != null)
+          facts.push(`GPA tích lũy hệ 10: ${toolResult.officialGpa10}.`);
+        if (toolResult.studyYear)
+          facts.push(
+            `Theo số tín chỉ tích lũy: sinh viên năm thứ ${toolResult.studyYear}.`
+          );
         if (toolResult.debtCredits)
           facts.push(`Tín chỉ nợ: ${toolResult.debtCredits}.`);
         if (toolResult.retakeCredits)
           facts.push(
             `Tín chỉ học phần phải học lại (Điều 25): ${toolResult.retakeCredits} tín chỉ.`
           );
+        const limit = toolResult.retakeLimit;
+        if (limit)
+          facts.push(
+            `Mốc hạ bậc bằng Giỏi/Xuất sắc: ${limit.limitCredits} tín chỉ học lại; hiện có ${limit.retakenCredits} (${limit.overLimit ? "đã vượt" : "chưa vượt"})${limit.creditsIfThoseAreRetaken ? `, nếu phải học lại ${limit.failedNotYetRetaken.join(", ")} sẽ thành ${limit.creditsIfThoseAreRetaken} (${limit.overLimitIfThoseAreRetaken ? "vượt mốc" : "chưa vượt"})` : ""}.`
+          );
+        const warning = toolResult.warningCheck;
+        if (warning)
+          facts.push(
+            `Xét cảnh báo học tập theo kỳ ${warning.semester}: thỏa ${warning.conditionsMet}/3 điều kiện, ${warning.atRisk ? "có nguy cơ bị cảnh báo" : "chưa thuộc diện cảnh báo"}.`
+          );
+        const scholarship = toolResult.scholarshipCheck;
+        if (scholarship && scholarship.meetsBasicConditions !== null)
+          facts.push(
+            `Học bổng kỳ ${scholarship.semester}: GPA ${scholarship.semesterGpa}, rèn luyện ${scholarship.trainingPoint}, ${scholarship.credits} tín chỉ, ${scholarship.meetsBasicConditions ? `đạt điều kiện cơ bản loại ${scholarship.level}` : "chưa đạt điều kiện cơ bản"}. App chưa kiểm tra được: ${scholarship.notChecked.join(", ")}.`
+          );
+        const training = toolResult.latestTrainingPoint;
+        if (training)
+          facts.push(
+            `Điểm rèn luyện gần nhất: ${training.score} (${training.rank ?? "chưa xếp loại"}), kỳ ${training.semester}.`
+          );
+        if (toolResult.curriculumTotalCredits)
+          facts.push(
+            `Chương trình: ${toolResult.curriculumGpaCredits} tín chỉ tính GPA và ${toolResult.curriculumNonGpaCredits} tín chỉ GDTC/GDQP, tổng ${toolResult.curriculumTotalCredits}.`
+          );
         if (toolResult.improvedCount)
-          facts.push(`Số học phần đã học cải thiện: ${toolResult.improvedCount}.`);
+          facts.push(
+            `Số học phần đã học cải thiện: ${toolResult.improvedCount}.`
+          );
         facts.push(
-          `Môn chờ điểm: ${toolResult.pendingCount}; môn chưa đạt (F/F+): ${toolResult.failedCount}.`
+          `Số môn chờ điểm: ${toolResult.pendingCount}; số môn chưa đạt (F/F+): ${toolResult.failedCount}.`
         );
       }
       break;
     }
     case "find_courses": {
       if (!toolResult.items?.length) {
-        facts.push("Không tìm thấy môn học phù hợp trong bảng điểm.");
+        facts.push(
+          toolResult.error || "Không tìm thấy môn học phù hợp trong bảng điểm."
+        );
       } else {
-        for (const r of toolResult.items.slice(0, 15)) {
+        if (toolResult.items.length > 1) {
+          const { stats } = toolResult;
+          const letters = Object.entries(stats.gpaCoursesByLetter)
+            .map(([letter, count]) => `${letter}: ${count}`)
+            .join(", ");
+          const [top] = stats.highest || [];
+          const [bottom] = stats.lowest || [];
+          facts.push(
+            `${toolResult.semesters ? `Kỳ ${toolResult.semesters.join(", ")}: ` : ""}${toolResult.totalFound} môn, ${stats.totalCredits} tín chỉ${letters ? `; điểm chữ các môn tính GPA: ${letters}` : ""}${stats.gpa4 && !toolResult.semesters ? `; GPA riêng nhóm này ${stats.gpa4}` : ""}.`
+          );
+          if (top && top.score !== bottom.score)
+            facts.push(
+              `Điểm cao nhất: ${courseList(stats.highest)}. Điểm thấp nhất: ${courseList(stats.lowest)}.`
+            );
+        }
+        if (toolResult.items.length > 12) {
+          const groups = Map.groupBy(toolResult.items, (r) =>
+            r.excluded
+              ? "Không tính GPA"
+              : r.isPending
+                ? "Chờ điểm"
+                : r.letter || "?"
+          );
+          for (const [label, rows] of [...groups].sort(([a], [b]) =>
+            a.localeCompare(b)
+          ))
+            facts.push(
+              `${label} (${rows.length}): ${rows.map((r) => `${r.subject}${r.score != null ? ` ${r.score}` : ""}`).join("; ")}.`
+            );
+          break;
+        }
+        for (const r of toolResult.items) {
           const status = r.isPending
             ? "Đang chờ điểm"
-            : `Điểm ${r.score ?? "?"} (${r.letter || "?"})`;
+            : `Điểm ${r.score ?? "?"} (${r.letter || "?"}${r.letter ? (/^F/.test(r.letter) ? ", chưa đạt" : ", đã đạt") : ""})`;
           const extraParts = [];
-          if (r.avgProcess != null) extraParts.push(`TB thường kỳ ${r.avgProcess}`);
+          if (r.avgProcess != null)
+            extraParts.push(`điểm quá trình ${r.avgProcess}`);
+          if (r.laterResult)
+            extraParts.push(
+              `sau đó học lại hoặc cải thiện được ${r.laterResult.finalScore ?? "?"} (${r.laterResult.letter ?? "?"})`
+            );
           if (r.exam1 != null) extraParts.push(`thi L1 ${r.exam1}`);
           if (r.exam2 != null) extraParts.push(`thi L2 ${r.exam2}`);
-          if (r.resolution === "improved") extraParts.push("đã cải thiện");
-          if (r.resolution === "retaken_passed") extraParts.push("đã học lại đạt");
+          if (r.resolution === "improved" && !r.laterResult)
+            extraParts.push("đã cải thiện");
+          if (r.resolution === "retaken_passed" && !r.laterResult)
+            extraParts.push("đã học lại đạt");
           if (r.previousSummary?.length) {
             const prev = r.previousSummary
-              .map((p) => `${(p.letter || p.score) ?? "?"} (${p.semester || ""})`)
+              .map(
+                (p) => `${(p.letter || p.score) ?? "?"} (${p.semester || ""})`
+              )
               .join(", ");
             extraParts.push(`lần học trước: ${prev}`);
           }
@@ -1371,22 +1753,70 @@ export function formatToolResultToFacts(toolResult) {
     case "get_failed_or_pending_courses": {
       if (toolResult.failed?.length) {
         facts.push(
-          `Môn chưa đạt (${toolResult.failedCount}): ${toolResult.failed.map((f) => `${f.subject} (${f.score ?? f.letter}, ${f.credits} TC)`).join(", ")}.`
+          `Môn đang nợ, đã có điểm F hoặc F+ (${toolResult.failedCount}): ${toolResult.failed.map((f) => `${f.subject} (${f.score ?? f.letter}, ${f.credits} TC)`).join(", ")}.`
         );
       }
-      if (toolResult.pending?.length) {
+      if (toolResult.failedOutsideGpa?.length)
         facts.push(
-          `Môn chờ điểm (${toolResult.pendingCount}): ${toolResult.pending.map((p) => `${p.subject} (${p.credits} TC)`).join(", ")}.`
+          `Môn không tính GPA nhưng đang ghi chưa đạt: ${toolResult.failedOutsideGpa.map((f) => `${f.subject} (${f.letter ?? "?"}, ${f.credits} TC)`).join(", ")}.`
         );
+      if (toolResult.pending?.length) {
+        for (const [label, rows] of [
+          [
+            "Môn còn phải thi",
+            toolResult.pending.filter((p) => p.exam && !p.exam.done),
+          ],
+          [
+            "Môn đã thi, đang chờ điểm",
+            toolResult.pending.filter((p) => p.exam?.done),
+          ],
+          [
+            "Môn chưa có điểm và chưa thấy lịch thi",
+            toolResult.pending.filter((p) => !p.exam),
+          ],
+        ])
+          if (rows.length)
+            facts.push(
+              `${label} (${rows.length}): ${rows.map((p) => `${p.subject} (${p.credits} TC${p.exam ? `, ngày thi ${p.exam.day}` : ""})`).join("; ")}.`
+            );
       }
       if (!toolResult.failed?.length && !toolResult.pending?.length) {
         facts.push("Không có môn nợ hoặc môn đang chờ điểm.");
+      }
+      if (toolResult.alreadyRetaken?.length) {
+        facts.push(
+          `Môn đã học hơn một lần (${toolResult.alreadyRetaken.length}): ${toolResult.alreadyRetaken.map((r) => `${r.subject} (${r.reason}, ${r.attempts} lần, cao nhất ${r.bestLetter ?? "chưa có điểm"})`).join(", ")}.`
+        );
       }
       break;
     }
     case "simulate_gpa": {
       if (toolResult.error) {
         facts.push(toolResult.error);
+      } else if (toolResult.scope === "exam") {
+        const needed = Object.entries(toolResult.examScoreNeeded)
+          .map(([letter, score]) => `${letter}: ${score}`)
+          .join("; ");
+        const wanted = toolResult.examScoreNeeded[toolResult.targetGrade];
+        if (toolResult.finalScore != null) {
+          facts.push(
+            `${toolResult.subject ? `${toolResult.subject}: ` : ""}Quá trình ${toolResult.processScore}, thi ${toolResult.examScore} thì điểm học phần ${toolResult.finalScore} (${toolResult.letter}), ${toolResult.passed ? "đạt" : "không đạt"}${toolResult.projectedGpa ? `; GPA tích lũy từ ${toolResult.currentGpa} thành ${toolResult.projectedGpa}` : ""}.`
+          );
+          break;
+        }
+        if (wanted !== undefined)
+          facts.push(
+            typeof wanted === "number"
+              ? `Muốn được ${toolResult.targetGrade} với điểm quá trình ${toolResult.processScore} thì phải thi ít nhất ${wanted} điểm.`
+              : `Với điểm quá trình ${toolResult.processScore} thì không thể đạt ${toolResult.targetGrade}.`
+          );
+        facts.push(
+          `${toolResult.subject ? `${toolResult.subject}, điểm` : "Điểm"} quá trình ${toolResult.processScore}: điểm thi tối thiểu cho từng mức là ${needed}.`
+        );
+      } else if (toolResult.assumedCredits) {
+        facts.push(
+          `Giả định ${toolResult.assumedCredits} tín chỉ ${toolResult.scope === "semesterGpa" ? "của kỳ này" : "học thêm"} đạt GPA ${toolResult.assumedGpa}: GPA tích lũy từ ${toolResult.currentGpa} thành ${toolResult.projectedGpa} (${toolResult.projectedRank}).`
+        );
       } else if (toolResult.scope === "multi_course") {
         const desc = toolResult.items
           .map(
@@ -1406,7 +1836,7 @@ export function formatToolResultToFacts(toolResult) {
         }
       } else if (toolResult.scope === "currentSemester") {
         facts.push(
-          `Mô phỏng kỳ ${toolResult.semester} (${toolResult.coursesCount} môn, ${toolResult.credits} TC) đều đạt ${toolResult.score}/10 (${toolResult.letter}): GPA kỳ ${toolResult.termGpa}; GPA tích lũy từ ${toolResult.currentGpa} thành ${toolResult.projectedGpa} (${toolResult.projectedRank}), tổng ${toolResult.gpaCreditsAfter} TC tính GPA.`
+          `Mô phỏng kỳ ${toolResult.semester} với ${toolResult.simulatedCourses.length} môn chưa có điểm (${toolResult.simulatedCourses.join(", ")}; ${toolResult.simulatedCredits} TC) đều đạt ${toolResult.score}/10 (${toolResult.letter}): GPA kỳ ${toolResult.termGpa}; GPA tích lũy từ ${toolResult.currentGpa} thành ${toolResult.projectedGpa} (${toolResult.projectedRank}), tổng ${toolResult.gpaCreditsAfter} TC tính GPA.`
         );
       } else {
         const oldDesc =
@@ -1416,6 +1846,10 @@ export function formatToolResultToFacts(toolResult) {
         facts.push(
           `Mô phỏng ${toolResult.subject} (${toolResult.code}) đạt ${toolResult.score}/10 (${toolResult.letter})${oldDesc}: GPA tích lũy từ ${toolResult.currentGpa} thành ${toolResult.projectedGpa} (${toolResult.projectedRank}).`
         );
+        if (Number(toolResult.currentGpa) === Number(toolResult.projectedGpa))
+          facts.push(
+            `GPA gần như không đổi vì môn này chỉ chiếm ${toolResult.credits}/${toolResult.gpaCreditsAfter} tín chỉ tính GPA.${toolResult.oldPoint != null && toolResult.oldPoint < 1 && toolResult.newPoint >= 1 ? ` Môn chuyển từ chưa đạt sang đạt, bớt ${toolResult.credits} tín chỉ nợ.` : ""}`
+          );
       }
       break;
     }
@@ -1426,13 +1860,20 @@ export function formatToolResultToFacts(toolResult) {
         facts.push(
           `Mục tiêu GPA: ${toolResult.target}; GPA hiện tại: ${toolResult.currentGpa} (${toolResult.currentGpaCredits} TC tính GPA).`
         );
+        const plan = toolResult.graduationPlan;
+        if (plan && !toolResult.achieved)
+          facts.push(
+            plan.possibleWithoutImprovingPast
+              ? `Kết luận: vẫn có thể ra trường với GPA ${toolResult.target} (${toolResult.targetRank}) nếu trung bình ${plan.remainingCredits} tín chỉ còn lại đạt từ ${plan.averageNeededOverRemaining}/4.0.`
+              : `Kết luận: không thể ra trường với GPA ${toolResult.target} (${toolResult.targetRank}) chỉ bằng ${plan.remainingCredits} tín chỉ còn lại (tối đa ${plan.maxFinalGpa}); phải học cải thiện thêm môn cũ.`
+          );
         if (toolResult.achieved) {
           facts.push("GPA hiện tại đã đạt mục tiêu.");
         } else {
           const sem = toolResult.currentSemesterPlan;
           if (sem) {
             facts.push(
-              `Kỳ hiện tại còn ${sem.pendingCoursesCount} môn chờ điểm (${sem.pendingCredits} TC): cần GPA kỳ tối thiểu ${sem.neededSemesterGpa}/4.0 (tối đa đạt ${sem.maxPossibleCumulativeGpa} nếu toàn A).`
+              `Kỳ hiện tại còn ${sem.pendingCoursesCount} môn chờ điểm (${sem.pendingCredits} TC): ${sem.possibleInCurrentSemester ? `các môn này cần trung bình tối thiểu ${sem.neededSemesterGpa}/4.0` : "không thể đạt mục tiêu ngay trong kỳ này"} (toàn A thì GPA tích lũy đạt ${sem.maxPossibleCumulativeGpa}).`
             );
             if (sem.possibleInCurrentSemester) {
               facts.push(
@@ -1440,10 +1881,15 @@ export function formatToolResultToFacts(toolResult) {
               );
             }
           }
+          const grad = toolResult.graduationPlan;
+          if (grad)
+            facts.push(
+              `Tính tới khi tốt nghiệp: còn ${grad.remainingCredits} tín chỉ chưa đạt, cần trung bình ${grad.averageNeededOverRemaining}/4.0 trên số tín chỉ này${grad.possibleWithoutImprovingPast ? "" : " nên không đủ nếu không cải thiện môn cũ"}; GPA tối đa khi ra trường ${grad.maxFinalGpa}.`
+            );
           const past = toolResult.pastImprovementPlan;
           if (past && past.suggestions?.length) {
             facts.push(
-              `Phương án cải thiện môn cũ: cải thiện ${past.neededImprovementsCount} môn để đạt dự kiến ${past.projectedGpa} (${past.suggestions.map((s) => `${s.subject} (${s.currentPoint4}->${s.improveToPoint4})`).join(", ")}).`
+              `Cách khác, không bắt buộc: học lại hoặc cải thiện môn cũ, cải thiện ${past.neededImprovementsCount} môn để đạt dự kiến ${past.projectedGpa} (${past.suggestions.map((s) => `${s.subject} (${s.currentPoint4}->${s.improveToPoint4})`).join(", ")}).`
             );
           }
         }
@@ -1464,6 +1910,25 @@ export function formatToolResultToFacts(toolResult) {
         facts.push(
           `Chương trình ${toolResult.cohort || ""} ${toolResult.major || ""}${specPart}: Tổng ${toolResult.totalRequiredCredits} TC tính GPA${nonGpaPart}. Đã tích lũy ${toolResult.completedCredits}/${toolResult.totalRequiredCredits} TC (${toolResult.percentageCompleted || "0%"}), đang học ${toolResult.inProgressGpaCredits || 0} TC, còn thiếu ${toolResult.remainingCredits} TC.`
         );
+        const left = toolResult.remainingCourses || [];
+        if (left.length)
+          facts.push(
+            `Môn trong chương trình chưa đạt và chưa đang chờ điểm (${toolResult.remainingCoursesCount}): ${left
+              .slice(0, 15)
+              .map(
+                (c) =>
+                  `${c.name} (${c.credits} TC, ${c.mandatory ? "bắt buộc" : "tự chọn"}, ${c.status})`
+              )
+              .join("; ")}.`
+          );
+        if (toolResult.pendingCourses?.length)
+          facts.push(
+            `Môn đang chờ điểm: ${toolResult.pendingCourses.join(", ")}.`
+          );
+        if (toolResult.studyYear)
+          facts.push(
+            `Theo số tín chỉ tích lũy: sinh viên năm thứ ${toolResult.studyYear}.`
+          );
         if (toolResult.cacheNote) facts.push(toolResult.cacheNote);
       }
       break;
@@ -1474,8 +1939,9 @@ export function formatToolResultToFacts(toolResult) {
           toolResult.message || "Chưa đủ dữ liệu các kỳ để phân tích xu hướng."
         );
       } else {
-        const trendText =
-          toolResult.trend === "improving"
+        const trendText = !toolResult.trend
+          ? "chưa đủ hai kỳ hoàn chỉnh để so sánh"
+          : toolResult.trend === "improving"
             ? "tiến bộ"
             : toolResult.trend === "declining"
               ? "suy giảm"
@@ -1483,20 +1949,74 @@ export function formatToolResultToFacts(toolResult) {
         facts.push(`Xu hướng học tập: ${trendText}.`);
         if (toolResult.semesters?.length) {
           facts.push(
-            `GPA các kỳ: ${toolResult.semesters.map((s) => `${s.semester}: ${s.gpa || "N/A"}`).join("; ")}.`
+            `GPA các kỳ: ${toolResult.semesters.map((s) => `${s.semester}: ${s.gpa || "N/A"}${s.inProgress ? " (chưa đủ điểm)" : ""}`).join("; ")}.`,
+            `Điểm rèn luyện các kỳ: ${toolResult.semesters.map((s) => `${s.semester}: ${s.trainingPoint ?? "chưa có"}`).join("; ")}.`
           );
+          for (const [label, row] of [
+            ["cao", toolResult.best],
+            ["thấp", toolResult.worst],
+          ])
+            if (row)
+              facts.push(
+                `Kỳ có GPA ${label} nhất: ${row.semester} (${row.gpa}).`
+              );
         }
       }
       break;
     }
+    case "get_attendance": {
+      if (!toolResult.loaded) {
+        facts.push(toolResult.message);
+        break;
+      }
+      const where = toolResult.semesters.length
+        ? `kỳ ${toolResult.semesters.join(", ")}`
+        : "tất cả các kỳ";
+      const missed = toolResult.items.filter((r) => r.absentPeriods > 0);
+      const present = toolResult.items.filter((r) => !r.absentPeriods);
+      if (toolResult.asksLecturer) {
+        facts.push(
+          ...toolResult.items
+            .filter((r) => r.lecturer)
+            .map(
+              (r) =>
+                `${r.subjectName} (kỳ ${r.semester}): giảng viên ${r.lecturer}.`
+            )
+        );
+        break;
+      }
+      if (!toolResult.items.length) {
+        facts.push(
+          `Không có dữ liệu điểm danh${toolResult.query ? ` của môn "${toolResult.query}"` : ""} trong ${where}.`
+        );
+        break;
+      }
+      facts.push(
+        `Điểm danh ${where}: ${toolResult.items.length} môn, ${missed.length} môn có vắng; tổng ${toolResult.excused + toolResult.unexcused} buổi vắng (${toolResult.excused} có phép, ${toolResult.unexcused} không phép), ${toolResult.absentPeriods} tiết.`
+      );
+      for (const r of [...missed].sort(
+        (a, b) => (b.percent ?? 0) - (a.percent ?? 0)
+      ))
+        facts.push(
+          `${r.subjectName} (kỳ ${r.semester}): vắng ${r.excused + r.unexcused} buổi (${r.excused} có phép, ${r.unexcused} không phép), ${r.absentPeriods}/${r.totalPeriods} tiết${r.percent == null ? "" : ` = ${r.percent}%; điểm chuyên cần theo quy định ${r.score}; ${r.banned ? "đã quá 50% nên bị cấm thi" : r.semester !== toolResult.currentSemester ? "không bị cấm thi" : r.periodsLeftBeforeBan ? `chưa bị cấm thi, còn được vắng tối đa ${r.periodsLeftBeforeBan} tiết` : "chưa bị cấm thi nhưng vắng thêm 1 tiết là bị cấm"}`}.`
+        );
+      if (present.length)
+        facts.push(
+          `Không vắng tiết nào: ${present.map((r) => r.subjectName).join(", ")}.`
+        );
+      break;
+    }
     case "search_regulations": {
+      facts.push(...(toolResult.checks || []));
       if (toolResult.sources?.length) {
         for (const s of toolResult.sources) {
-          facts.push(`${s.title} (Trang ${s.page}): ${s.text}`);
+          facts.push(
+            `${s.title}${s.page ? ` (Trang ${s.page})` : ""}: ${s.text}`
+          );
         }
       } else {
         facts.push(
-          "Không có quy định liên quan trong bộ quy chế QĐ 832 được đóng gói."
+          "Không tìm thấy quy định liên quan trong các văn bản của Trường có sẵn trong app."
         );
       }
       break;

@@ -21,7 +21,7 @@ Your UNETI schedule, grades, and GPA plans on Windows.
 >
 > This project is an independent open-source initiative and is **NOT** affiliated with, endorsed by, or connected to **UNETI** (University of Economic and Technical Industries).
 >
-> The application functions by securely accessing the public student portal to retrieve schedule data for the authenticated user. Use this application at your own risk. The author(s) accept no responsibility for any errors, missed classes, or other issues resulting from the use of this software.
+> The application accesses the student portal with your signed-in session to retrieve schedule data for the authenticated user. Use this application at your own risk. The author(s) accept no responsibility for any errors, missed classes, or other issues resulting from the use of this software.
 
 ## Introduction
 
@@ -127,8 +127,10 @@ Ask in Vietnamese, with or without diacritics, or in English. For example:
 - "Can I reach 3.2 if I get B+ in every course this semester?"
 - "What was my conduct score last semester?"
 - "Does retaking Physical Education lower my degree classification?"
+- "With a process score of 7, what exam score do I need for a B?"
+- "Did I meet the scholarship conditions last semester?"
 
-The assistant can look up schedules, grades, credit progress for your major, specialization, and cohort; simulate several courses together; examine academic trends; and search academic regulations, including UNETI's Decision 832.
+The assistant can look up schedules, grades, credit progress for your major, specialization, and cohort; simulate several courses together; work out required exam scores; and examine academic trends. Its regulation library covers UNETI's Decision 832 and the university's public documents on conduct scores, scholarships, tuition exemptions, discipline, procedures, and the library.
 
 <p align="center">
   <a href="assets/img/ai-assistant.png"><img src="assets/img/ai-assistant.png" width="80%" alt="AI study assistant and conversation history" /></a>
@@ -136,7 +138,7 @@ The assistant can look up schedules, grades, credit progress for your major, spe
 
 **How it handles academic data**
 
-GPA, projected grades, and credits are calculated by application tools rather than relying on the language model to do the arithmetic. The agent has ten read-only tools for retrieving records, planning GPA targets, running simulations, and searching regulations.
+Common Vietnamese questions about schedules, grades, attendance, credits, and GPA simulations are answered directly from your data without reaching the model. Common regulation questions are answered from the source documents, with the source shown. GPA, projected grades, and credits are calculated by application tools rather than relying on the language model to do the arithmetic. The agent has eleven read-only tools for retrieving records, planning GPA targets, running simulations, and searching regulations.
 
 The application checks numerical claims against tool results. It can revise an answer or fall back to tool data if a discrepancy is detected. For regulations, it can cite source documents, articles, and page numbers when available in its knowledge base. These checks reduce errors; they do not guarantee that every AI response is correct. If data is missing, refresh the timetable or transcript before asking again.
 
