@@ -1,6 +1,6 @@
 # Kiến trúc Trợ lý học tập AI
 
-Tài liệu này mô tả cách Trợ lý học tập xử lý một câu hỏi, các công cụ nó được phép gọi và những lớp bảo vệ dữ liệu của sinh viên. Dành cho người muốn đọc, sửa hoặc mở rộng phần AI.
+Tài liệu này mô tả cách Trợ lý học tập xử lý một câu hỏi, các công cụ nó được phép gọi và những lớp bảo vệ dữ liệu của sinh viên. Dành cho người muốn đọc, sửa hoặc mở rộng phần AI. Các phần còn lại của ứng dụng nằm trong [Kiến trúc ứng dụng](../ARCHITECTURE.md).
 
 ## Mục lục
 
@@ -9,7 +9,8 @@ Tài liệu này mô tả cách Trợ lý học tập xử lý một câu hỏi,
 3. [Bộ công cụ chỉ đọc](#3-bộ-công-cụ-chỉ-đọc)
 4. [Dữ liệu gửi cho AI](#4-dữ-liệu-gửi-cho-ai)
 5. [Ràng buộc bảo mật](#5-ràng-buộc-bảo-mật)
-6. [File liên quan](#6-file-liên-quan)
+6. [Chạy gateway riêng](#6-chạy-gateway-riêng)
+7. [File liên quan](#7-file-liên-quan)
 
 ## 1. Luồng xử lý
 
@@ -110,7 +111,7 @@ Các khái niệm tín chỉ được tách riêng để AI không nhầm: `regi
 | Lưu trữ | API key, lịch sử chat và cookie mã hóa bằng Windows DPAPI |
 | Hiển thị | Markdown được đọc thành chữ, danh sách và định dạng rồi vẽ trực tiếp; HTML trong câu trả lời chỉ hiện dạng chữ |
 | Đầu ra | Che chuỗi giống token/API key, xóa thẻ `<think>`, chuẩn hóa `≥`, `≤` |
-| Tài nguyên | `num_ctx: 8192`, `OUTPUT_TOKENS: 512`, `AGENT_MAX_STEPS: 3`, hàng đợi và giới hạn tốc độ ở gateway |
+| Tài nguyên | Ngữ cảnh 8.192 token với Ollama, mỗi câu trả lời tối đa 512 token, tối đa 3 bước gọi công cụ và 4 công cụ mỗi bước; hàng đợi và giới hạn tốc độ ở gateway |
 
 ### Bảo vệ máy chủ inference
 
@@ -130,7 +131,34 @@ Nếu API public và không yêu cầu xác thực, người ngoài vẫn có th
 
 Lộ câu chữ prompt không tự cấp quyền truy cập hệ điều hành. Quyền đọc file, gọi mạng và chạy lệnh phải bị kiểm soát bằng code và quyền tiến trình. Tham khảo [OWASP về prompt injection](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html) và [system prompt leakage](https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/).
 
-## 6. File liên quan
+## 6. Chạy gateway riêng
+
+Gateway đứng trước Ollama, chỉ nghe trên `127.0.0.1`. Cần Node.js 22.12.0 trở lên và [Ollama](https://ollama.com).
+
+```powershell
+ollama pull qwen3:8b
+node scripts/ai-gateway.js
+```
+
+Trong **Cài đặt AI** của ứng dụng, chọn API riêng rồi nhập endpoint `http://127.0.0.1:11436/v1` và model `qwen3:8b`.
+
+| Biến môi trường | Mặc định | Tác dụng |
+| --- | --- | --- |
+| `UNETI_AI_MODEL` | `qwen3:8b` | Model trong Ollama |
+| `UNETI_AI_MODEL_ALIASES` | trống | Các model khác được phép chọn, cách nhau bằng dấu phẩy |
+| `UNETI_AI_EMBED_MODEL` | trống | Bật `/v1/embeddings` với model này |
+| `UNETI_AI_DISABLE_THINK` | tắt | Đặt `1` để tắt chế độ suy nghĩ của model |
+| `UNETI_AI_PORT` | `11436` | Cổng của gateway |
+| `OLLAMA_URL` | `http://127.0.0.1:11434` | Địa chỉ Ollama, chỉ nhận loopback |
+| `UNETI_AI_GATEWAY_TOKEN` | trống | Bắt buộc client gửi `Authorization: Bearer <token>` |
+| `UNETI_AI_REQUIRE_CLIENT_HEADER` | tắt | Đặt `1` để chỉ nhận request có header của ứng dụng |
+| `UNETI_AI_TRUST_CF_HEADER` | tắt | Đặt `1` khi gateway đứng sau Cloudflare, để lấy IP thật của client |
+
+Đưa gateway ra internet cần thêm một reverse proxy có HTTPS, vì ứng dụng chỉ chấp nhận HTTP với địa chỉ trên chính máy đó. Hãy đặt token và đọc kỹ [phần bảo vệ máy chủ](#bảo-vệ-máy-chủ-inference) trước khi mở.
+
+`training/` chứa dữ liệu mẫu để tinh chỉnh model, tạo bằng `node scripts/generate-training-data.js`, và một `Modelfile` cho Ollama. Ứng dụng không cần thư mục này để chạy.
+
+## 7. File liên quan
 
 - Kiểm thử trợ lý: `src/ai/tests/`, đối chiếu với kết quả của bản JavaScript trong `tests/golden/ai-*.json`
 - Kiểm thử gateway: `test/ai-gateway*.test.js`
