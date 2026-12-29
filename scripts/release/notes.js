@@ -1,6 +1,5 @@
 import { readFileSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 export function extractReleaseNotes(changelog, version) {
   if (
@@ -65,20 +64,4 @@ export function writeReleaseNotes(root) {
   mkdirSync(path.dirname(output), { recursive: true });
   writeFileSync(output, notes, "utf8");
   return version;
-}
-
-if (
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
-  try {
-    const root = path.resolve(
-      path.dirname(fileURLToPath(import.meta.url)),
-      ".."
-    );
-    console.log(`Release notes generated for v${writeReleaseNotes(root)}`);
-  } catch (error) {
-    console.error(error.message);
-    process.exitCode = 1;
-  }
 }

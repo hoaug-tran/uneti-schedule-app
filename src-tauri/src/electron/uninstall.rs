@@ -1,23 +1,17 @@
 use std::{os::windows::process::CommandExt, process::Command};
 
-use windows::{
-    Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_HIDE},
-    core::{HSTRING, PCWSTR, w},
-};
 use windows_registry::{CURRENT_USER, Key, LOCAL_MACHINE};
 
 use crate::{
-    core::{
-        error::{Error, Result},
-        logger,
-    },
+    core::{error::Result, logger, shell},
     storage::settings::Settings,
 };
 
 const UNINSTALL_KEY: &str =
     r"Software\Microsoft\Windows\CurrentVersion\Uninstall\bc0f4c12-6a37-56a4-9707-bda2a3add302";
 const REMOVAL_ASKED: &str = "electronRemovalAsked";
-const LAST_SUCCESS_LIMIT: isize = 32;
+const USER_ARGUMENTS: &str = "/currentuser /S --updated --keep-shortcuts";
+const MACHINE_ARGUMENTS: &str = "/allusers /S --updated";
 
 enum Scope {
     User,
@@ -48,7 +42,7 @@ impl OldApp {
         match self.scope {
             Scope::User => {
                 let status = Command::new(&self.uninstaller)
-                    .raw_arg("/currentuser /S --updated --keep-shortcuts")
+                    .raw_arg(USER_ARGUMENTS)
                     .status()?;
                 logger::info(format!("[import] the old app was removed: {status}"));
                 Ok(())
@@ -56,26 +50,8 @@ impl OldApp {
             Scope::Machine if settings.flag(REMOVAL_ASKED, false) => Ok(()),
             Scope::Machine => {
                 settings.set(REMOVAL_ASKED, true)?;
-                self.uninstall_as_administrator()
+                shell::run_as_administrator(&self.uninstaller, MACHINE_ARGUMENTS)
             }
-        }
-    }
-
-    fn uninstall_as_administrator(&self) -> Result<()> {
-        let result = unsafe {
-            ShellExecuteW(
-                None,
-                w!("runas"),
-                &HSTRING::from(&self.uninstaller),
-                w!("/allusers /S --updated"),
-                PCWSTR::null(),
-                SW_HIDE,
-            )
-        };
-        if result.0 as isize > LAST_SUCCESS_LIMIT {
-            Ok(())
-        } else {
-            Err(Error::new("The old app was kept"))
         }
     }
 }

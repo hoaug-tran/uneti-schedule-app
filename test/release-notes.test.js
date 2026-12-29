@@ -12,7 +12,7 @@ import path from "node:path";
 import {
   extractReleaseNotes,
   writeReleaseNotes,
-} from "../scripts/release-notes.js";
+} from "../scripts/release/notes.js";
 
 test("selects the exact package version, excluding other releases and Unreleased", () => {
   const input =

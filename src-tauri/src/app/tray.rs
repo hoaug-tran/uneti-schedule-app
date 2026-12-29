@@ -7,7 +7,6 @@ use tauri::{
 use super::{
     account, autostart,
     events::{self, Event},
-    external,
     state::state,
     window,
 };
@@ -15,7 +14,7 @@ use crate::{
     core::{
         config::{CONTACT_EMAIL, REPOSITORY_URL},
         i18n::t,
-        logger,
+        logger, shell,
     },
     storage::settings::AUTO_UPDATE,
 };
@@ -130,9 +129,11 @@ fn handle_menu(app: &AppHandle, event: MenuEvent) {
             tauri::async_runtime::spawn(account::logout(app.clone()));
             Ok(())
         }
-        VIEW_LOGS => logger::current_file().map_or(Ok(()), |file| external::open_path(&file)),
-        OPEN_REPOSITORY => external::open(REPOSITORY_URL),
-        SEND_EMAIL => external::open(&format!("mailto:{CONTACT_EMAIL}")),
+        VIEW_LOGS => {
+            logger::current_file().map_or(Ok(()), |file| shell::open(&file.to_string_lossy()))
+        }
+        OPEN_REPOSITORY => shell::open(REPOSITORY_URL),
+        SEND_EMAIL => shell::open(&format!("mailto:{CONTACT_EMAIL}")),
         EXIT => {
             app.exit(0);
             Ok(())
