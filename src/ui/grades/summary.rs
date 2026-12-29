@@ -9,7 +9,7 @@ use super::{
     Grades,
     choices::{Choices, Target},
     projection::{Change, Outlook, Projection, two_digits},
-    tags::health_pill,
+    tags::health_tag,
     transcript::Transcript,
 };
 use crate::{
@@ -290,7 +290,7 @@ fn health(transcript: &Transcript, palette: &Palette) -> Option<Div> {
             .py(px(8.0))
             .bg(fade(BLACK, palette.pick(0.06, 0.03)))
             .children(pills.into_iter().enumerate().map(|(index, (label, tone))| {
-                health_pill(label.clone(), tone, palette).spoken(("health", index), label)
+                health_tag(label.clone(), tone, palette).spoken(("health", index), label)
             }))
     })
 }

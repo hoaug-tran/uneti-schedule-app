@@ -20,8 +20,8 @@ use crate::{
     ui::{
         assets::Icon,
         components::{
-            Dropdown, MenuItem, MenuSize, Spoken, focus_ring, heading, icon, label, text_field,
-            tooltip,
+            Dropdown, MenuItem, MenuSize, Spoken, TAG_RADIUS, focus_ring, heading, icon, label,
+            text_field, tooltip,
         },
         theme::{ActiveTheme, Palette},
     },
@@ -247,7 +247,7 @@ fn score_field(input: &Entity<InputState>, has_choice: bool, window: &Window, cx
         .w(px(52.0))
         .h(px(21.33))
         .px(px(4.0))
-        .rounded(px(4.0))
+        .rounded(px(TAG_RADIUS))
         .text_size(px(12.0))
         .text_align(TextAlign::Center);
     if has_choice {
@@ -307,7 +307,7 @@ fn goal_trigger(label: String, is_chosen: bool, is_open: bool, palette: &'static
         .items_center()
         .justify_center()
         .gap(px(4.0))
-        .rounded(px(6.0))
+        .rounded(px(TAG_RADIUS))
         .border_1()
         .text_size(px(11.0))
         .line_height(relative(1.0))

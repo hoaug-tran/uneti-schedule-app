@@ -1,7 +1,8 @@
-use gpui::{Div, ParentElement, SharedString, Styled, div};
+use gpui::{Div, ParentElement, SharedString, Styled, div, px};
 
 use crate::ui::theme::{Palette, Tone};
 
+pub const TAG_RADIUS: f32 = 3.0;
 const FILL: f32 = 0.15;
 const EDGE: f32 = 0.32;
 const PLAIN_FILL: f32 = 0.05;
@@ -22,6 +23,7 @@ pub fn tag(label: impl Into<SharedString>, tone: Option<Tone>, palette: &Palette
         .items_center()
         .justify_center()
         .whitespace_nowrap()
+        .rounded(px(TAG_RADIUS))
         .border_1()
         .border_color(edge)
         .bg(fill)

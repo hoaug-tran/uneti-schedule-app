@@ -22,7 +22,7 @@ pub use self::{
     scroll::ScrollArea,
     skeleton::Skeleton,
     spoken::{Announced, Spoken, heading, label},
-    tag::tag,
+    tag::{TAG_RADIUS, tag},
     text_button::text_button,
     text_field::{clean_score, named, parse_score, text_field},
     tooltip::tooltip,

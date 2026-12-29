@@ -15,7 +15,9 @@ use super::{
 use crate::{
     core::{date::vietnam_now, i18n::t},
     ui::{
-        components::{ScrollArea, Skeleton, Spoken, child_id, hover, label, soft_landing},
+        components::{
+            ScrollArea, Skeleton, Spoken, TAG_RADIUS, child_id, hover, label, soft_landing,
+        },
         format,
         theme::{ActiveTheme, BLACK, Palette, TRANSPARENT, WHITE, accents, fade, mix},
     },
@@ -29,7 +31,7 @@ const FADE_SHARE: f32 = 0.15;
 const LIFT: f32 = 2.0;
 const LIFT_TIME: Duration = Duration::from_millis(180);
 const TAG_FILL: f32 = 0.2;
-const TAG_WIDTH: f32 = 48.0;
+const TAG_WIDTH: f32 = 30.0;
 
 pub struct ScheduleView {
     schedule: Entity<Schedule>,
@@ -247,7 +249,7 @@ fn tag(lesson: &Lesson) -> Div {
         .px(px(6.0))
         .py(px(1.5))
         .text_center()
-        .rounded(px(4.0))
+        .rounded(px(TAG_RADIUS))
         .text_size(px(10.5))
         .line_height(relative(1.2))
         .text_color(text)

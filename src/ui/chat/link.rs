@@ -12,7 +12,7 @@ use crate::{
     ai::Health,
     core::{error::Result, i18n::t},
     ui::{
-        components::{focus_ring, hover, tooltip},
+        components::{TAG_RADIUS, focus_ring, hover, tooltip},
         theme::{ActiveTheme, Palette, accents, fade, mix},
     },
 };
@@ -136,7 +136,7 @@ pub fn pill(chat: &Entity<Chat>, link: &Link, window: &mut Window, cx: &mut App)
         .gap(px(6.0))
         .h(px(22.0))
         .px(px(8.0))
-        .rounded_full()
+        .rounded(px(TAG_RADIUS))
         .border_1()
         .border_color(edge(0.2, 0.4))
         .bg(fade(palette.card, 0.7))

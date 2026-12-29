@@ -25,7 +25,8 @@ use crate::{
     ui::{
         assets::Icon,
         components::{
-            Spoken, clean_score, focus_ring, heading, icon, label, named, parse_score, text_field,
+            Spoken, TAG_RADIUS, clean_score, focus_ring, heading, icon, label, named, parse_score,
+            text_field,
         },
         theme::{ActiveTheme, Palette},
     },
@@ -33,7 +34,7 @@ use crate::{
 
 const FIELD_HEIGHT: f32 = 32.0;
 const CHIP_HEIGHT: f32 = 24.0;
-const CHIP_WIDTH: f32 = 84.0;
+const CHIP_WIDTH: f32 = 70.0;
 const TITLE_ICON: f32 = 14.0;
 const RESULT_SHARE: f32 = 1.35;
 const UNREACHABLE_OPACITY: f32 = 0.48;
@@ -233,7 +234,7 @@ fn chip_shape<E: Styled>(chip: E, palette: &Palette) -> E {
         .justify_center()
         .gap(px(5.0))
         .px(px(9.0))
-        .rounded(px(5.0))
+        .rounded(px(TAG_RADIUS))
         .border_1()
         .border_color(palette.tint(0.11))
         .bg(palette.card)

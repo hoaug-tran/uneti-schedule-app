@@ -10,7 +10,7 @@ use super::{
     Grades, GradesView,
     calculator::Calculator,
     score_sheet::{self, one_digit},
-    tags::{attempt_tag, detail_badge, detail_grade, detail_pending, letter_tone},
+    tags::{detail_badge, detail_grade, detail_pending, detail_tag, letter_tone},
     transcript::{Attempt, Course, semester_title},
 };
 use crate::{
@@ -374,7 +374,7 @@ fn past_attempt(attempt: &Attempt, palette: &Palette) -> Stateful<Div> {
                         .items_center()
                         .gap(px(8.0))
                         .child(div().font_weight(FontWeight::BOLD).child(title))
-                        .child(attempt_tag(state, tone, palette)),
+                        .child(detail_tag(state, tone, palette)),
                 )
                 .child(
                     div()
