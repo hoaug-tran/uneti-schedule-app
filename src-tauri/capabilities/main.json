@@ -1,0 +1,25 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Only the main window may call the app",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-academic-load-file",
+    "allow-academic-refresh",
+    "allow-app-get-version",
+    "allow-i18n-set-lang",
+    "allow-logger-log",
+    "allow-schedule-cookies-exists",
+    "allow-schedule-load-file",
+    "allow-ui-ready",
+    "allow-widget-hide",
+    "allow-widget-login",
+    "allow-widget-quit",
+    "allow-widget-refresh",
+    "allow-window-resize-height"
+  ]
+}
