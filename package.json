@@ -1,6 +1,6 @@
 {
   "name": "uneti-schedule-widget",
-  "version": "1.9.6",
+  "version": "2.0.0",
   "description": "Widget lịch học UNETI",
   "author": "Trần Kính Hoàng (hoaug)",
   "type": "module",
@@ -17,6 +17,7 @@
     "update-server": "http-server ./dist -p 8080 --cors"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
     "cross-env": "^10.1.0",
     "electron": "44.12.1",
     "electron-builder": "26.18.0",
