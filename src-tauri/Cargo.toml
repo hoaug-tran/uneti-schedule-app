@@ -16,7 +16,7 @@ tauri-build = { version = "2.8", features = [] }
 base64 = "0.22"
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
 futures-util = "0.3"
-indexmap = "2"
+indexmap = { version = "2", features = ["serde"] }
 regress = "0.12"
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "stream", "system-proxy", "http2", "charset"] }
 serde = { version = "1", features = ["derive"] }

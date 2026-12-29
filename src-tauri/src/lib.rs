@@ -3,6 +3,7 @@ mod debug_env;
 mod gpa;
 mod spike;
 mod storage;
+mod uneti;
 mod window;
 
 #[cfg(test)]

@@ -4,6 +4,8 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 pub struct TempDir(PathBuf);
@@ -26,4 +28,9 @@ impl Drop for TempDir {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+pub fn jwt(expiry: i64) -> String {
+    let payload = URL_SAFE_NO_PAD.encode(format!(r#"{{"exp":{expiry}}}"#));
+    format!("header.{payload}.signature")
 }
