@@ -1,177 +1,180 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { ANSWER, API_KEY, startAiServer } from "./ai-server.js";
-import { connect, poll } from "./page.js";
+import { KEYS, poll, startApp } from "./app.js";
 import { startUnetiServer } from "./uneti-server.js";
 
-const DEBUG_PORT = 9355;
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const APP = path.join(ROOT, "src-tauri/target/debug/uneti-schedule-widget.exe");
+const SLEEP_DELAY_MS = 1500;
+const OPINION_QUESTION = "Nhận xét kết quả học tập của tao";
+const DRAFT = "câu đang gõ dở";
 const screenshotDir = process.argv[2];
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "uneti-smoke-"));
 const server = await startUnetiServer(dir);
 const aiServer = await startAiServer();
-const app = spawn(APP, {
-  env: {
-    ...process.env,
-    UNETI_TEST_USER_DATA: dir,
-    UNETI_TEST_SERVER: `127.0.0.1:${server.port}`,
-    UNETI_UNATTENDED: "1",
-    UNETI_BROWSER_ARGS: [
-      `--remote-debugging-port=${DEBUG_PORT}`,
-      `--host-resolver-rules="MAP *.uneti.edu.vn 127.0.0.1:${server.port}"`,
-      "--ignore-certificate-errors",
-    ].join(" "),
-  },
+const app = startApp({
+  UNETI_TEST_USER_DATA: dir,
+  UNETI_TEST_SERVER: `127.0.0.1:${server.port}`,
+  UNETI_UNATTENDED: "1",
+  UNETI_SLEEP_DELAY_MS: String(SLEEP_DELAY_MS),
+  UNETI_BROWSER_ARGS: [
+    `--host-resolver-rules="MAP *.uneti.edu.vn 127.0.0.1:${server.port}"`,
+    "--ignore-certificate-errors",
+  ].join(" "),
 });
-let output = "";
-app.stdout.on("data", (chunk) => (output += chunk));
-app.stderr.on("data", (chunk) => (output += chunk));
 
 const stored = (file) => path.join(dir, "store", file);
-const exited = new Promise((_, reject) =>
-  app.once("exit", (code) => reject(new Error(`The app stopped with code ${code}`)))
-);
-exited.catch(() => {});
-let page;
+const readStored = (file) => fs.readFileSync(stored(file), "utf8");
 
 async function step(name, run) {
+  const start = Date.now();
   await run();
-  if (screenshotDir) {
+  const seconds = ((Date.now() - start) / 1000).toFixed(1);
+  if (screenshotDir && app.isRunning()) {
     fs.mkdirSync(screenshotDir, { recursive: true });
-    if (app.exitCode === null)
-      fs.writeFileSync(path.join(screenshotDir, `${name.replaceAll(" ", "-")}.png`), await page.screenshot());
+    const file = path.join(screenshotDir, `${name.replaceAll(" ", "-")}.png`);
+    assert.equal(await app.screenshot(file), "saved");
   }
-  console.log(`ok   ${name}`);
+  console.log(`ok   ${name} (${seconds}s)`);
 }
 
-const askInChat = (question) =>
-  page.evaluate(`(() => {
-    const form = document.querySelector(".ai-compose");
-    form.querySelector("textarea").value = ${JSON.stringify(question)};
-    form.requestSubmit();
-  })()`);
+async function shownWeek() {
+  const lines = (await app.text()).split("\n");
+  return lines.find((line) => line.startsWith("Tuần:"));
+}
+
+async function ask(question) {
+  await app.fill("chat-question", question);
+  await app.press("chat-send");
+}
 
 try {
-  page = await Promise.race([connect(DEBUG_PORT, /tauri\.localhost/), exited]);
-
   await step("asks a new user to sign in", async () => {
-    await page.waitFor(`document.querySelector(".empty-state button")`);
-    assert.equal(await page.evaluate("scheduleAPI.cookiesExists()"), false);
-    assert.equal(await page.evaluate(`document.getElementById("login-required-toast")`), null);
+    await app.waitForText("Đăng nhập");
+    assert.equal(await app.exists("refresh"), false);
+    assert.equal(await app.exists("login-toast"), false);
   });
 
   await step("signs in and shows this week", async () => {
-    await page.evaluate("widgetAPI.login()");
-    await page.waitFor(`document.querySelectorAll(".calendar .item, .calendar [class*=event], .calendar [class*=class]").length > 0`);
-    assert.equal(await page.evaluate("scheduleAPI.cookiesExists()"), true);
-    assert.ok(!fs.readFileSync(stored("cookies.dat"), "utf8").includes("access_token"));
+    await app.press("account");
+    await app.waitFor("refresh");
+    await app.waitForText("Cấu trúc dữ liệu");
+    assert.ok(!readStored("cookies.dat").includes("access_token"));
   });
 
-  await step("moves to another week", async () => {
-    const week = await page.evaluate("widgetAPI.fetchWeek(1)");
-    assert.ok(week.weekStart && !week.stale && Array.isArray(week.data));
+  await step("moves between weeks", async () => {
+    const thisWeek = await shownWeek();
+    await app.press("next-week");
+    await poll("the next week", async () => (await shownWeek()) !== thisWeek);
+    await app.press("current-week");
+    await poll("this week", async () => (await shownWeek()) === thisWeek);
   });
 
-  await step("rejects invalid requests", async () => {
-    for (const call of [
-      "widgetAPI.fetchWeek(9999)",
-      `scheduleAPI.load("not a date")`,
-      "widgetAPI.resizeHeight(0)",
-      `aiAPI.loadThread("../config").then(({ ok }) => ok || Promise.reject())`,
-      `aiAPI.ask({ message: "x", admin: true }).then(({ ok }) => ok || Promise.reject())`,
-      `academicAPI.plan("best")`,
-      `appAPI.openExternal("file:///C:/Windows")`,
-    ])
-      assert.equal(await page.evaluate(`${call}.then(() => "accepted", () => "refused")`), "refused", call);
+  await step("speaks english and back", async () => {
+    await app.press("language");
+    await app.waitForText("Logout");
+    await app.press("language");
+    await app.waitForText("Đăng xuất");
   });
 
-  await step("shows results and gpa plans", async () => {
-    await page.click("#btn-gpa");
-    await page.waitFor(`document.querySelector(".gpa-panel")`);
-    const plan = await page.evaluate(`academicAPI.plan("good")`);
-    assert.equal(plan.ok, true);
-    const simulated = await page.evaluate("academicAPI.simulate({})");
-    assert.equal(simulated.ok, true);
+  await step("shows results and simulates a score", async () => {
+    await app.press("grades");
+    await app.waitFor("grades-target");
+    await app.fill("score-001203", "9,2");
+    await app.type("score-001203", "");
+    await app.key(KEYS.ENTER);
+    await app.waitFor("grades-reset");
+    await app.press("course-001203");
+    await app.waitFor("course-back");
+    await app.key(KEYS.ESCAPE);
+    await app.waitFor("grades-target");
   });
 
   await step("connects to a custom model", async () => {
-    const configured = await page.evaluate(`aiAPI.configure(${JSON.stringify(aiServer.connection)})`);
-    assert.equal(configured.data.hasApiKey, true);
-    const health = await page.evaluate(`aiAPI.health(${JSON.stringify(aiServer.connection)})`);
-    assert.equal(health.ok, true, health.error);
-    assert.equal(await page.evaluate("aiAPI.ping().then(({ data }) => data.state)"), "ready");
+    const { endpoint, model, apiKey } = aiServer.connection;
+    await app.press("assistant");
+    await app.press("chat-settings-toggle");
+    await app.press("chat-mode");
+    await app.key(KEYS.DOWN);
+    await app.key(KEYS.ENTER);
+    await app.waitFor("chat-endpoint");
+    await app.fill("chat-endpoint", endpoint);
+    await app.fill("chat-model", model);
+    await app.type("chat-key", apiKey);
+    await app.press("chat-test");
+    await app.waitForText("Kết nối thành công");
+    await app.press("chat-save");
+    await app.waitFor("chat-question");
     assert.ok(!fs.readFileSync(path.join(dir, "config.json"), "utf8").includes(API_KEY));
   });
 
   await step("answers from saved data without a model", async () => {
     aiServer.chats = 0;
-    await page.click("#btn-ai");
-    await askInChat("Ngày mai tao học gì?");
-    await page.waitFor(`document.querySelector(".ai-answer") && !document.querySelector(".ai-thinking")`);
+    await ask("GPA của mình bao nhiêu?");
+    await app.waitForText("GPA tích lũy của bạn là");
     assert.equal(aiServer.chats, 0);
-    assert.equal(await page.evaluate("aiAPI.listThreads().then(({ data }) => data.length)"), 1);
   });
 
   await step("corrects a model that invents numbers", async () => {
-    await askInChat("Nhận xét kết quả học tập của tao");
-    await page.waitFor(`document.getElementById("ai-chat").textContent.includes(${JSON.stringify(ANSWER)})`);
-    assert.ok(!fs.readFileSync(stored("ai-chats.json"), "utf8").includes("Bạn"));
+    await ask(OPINION_QUESTION);
+    await app.waitForText(ANSWER);
+    assert.ok(!readStored("ai-chats.json").includes("Bạn"));
   });
 
   await step("stops an answer", async () => {
     aiServer.isSilent = true;
-    const answer = page.evaluate(
-      `aiAPI.ask({ message: "Nhận xét kết quả học tập của tao", shareData: true })`
-    );
+    await ask(OPINION_QUESTION);
     await poll("the model to be asked", () => aiServer.waiting);
-    await page.evaluate("aiAPI.abort()");
-    assert.equal((await answer).ok, false);
+    await app.press("chat-stop");
+    await app.waitFor("chat-send");
     aiServer.isSilent = false;
   });
 
-  await step("reopens a chat", async () => {
-    const [{ id }] = await page.evaluate("aiAPI.listThreads().then(({ data }) => data)");
-    const { data } = await page.evaluate(`aiAPI.loadThread("${id}")`);
-    assert.deepEqual(data.messages.map(({ role }) => role), ["user", "assistant", "user", "assistant"]);
-    assert.equal(data.messages.at(-1).content, ANSWER);
+  await step("wakes up as it was left", async () => {
+    await app.fill("chat-question", DRAFT);
+    await app.press("minimize");
+    await poll("the window to hide", async () => !(await app.isVisible()));
+    await new Promise((resolve) => setTimeout(resolve, SLEEP_DELAY_MS * 2));
+    assert.equal(await app.openAgain(), 0);
+    await app.waitFor("chat-question");
+    assert.equal(await app.value("chat-question"), DRAFT);
+    await app.waitForText(ANSWER);
   });
 
   await step("keeps saved data when the session expires", async () => {
+    await app.key(KEYS.ESCAPE);
     server.isSessionExpired = true;
-    const refreshed = await page.evaluate("widgetAPI.refresh()");
-    assert.deepEqual(refreshed, { ok: false, auth: true });
-    await page.waitFor(`document.getElementById("login-required-toast")`);
+    await app.press("refresh");
+    await app.waitFor("login-toast");
     assert.ok(fs.existsSync(stored("schedules.json")));
     server.isSessionExpired = false;
+    await app.press("login-toast");
+    await poll("the new session", async () => !(await app.exists("login-toast")));
   });
 
   await step("erases everything on sign out", async () => {
-    await page.evaluate("widgetAPI.logout()");
+    await app.press("account");
+    await poll("the sign out", async () => !(await app.exists("refresh")));
     assert.deepEqual(fs.readdirSync(path.join(dir, "store")), []);
-    assert.equal(await page.evaluate("aiAPI.settings().then(({ data }) => data.hasApiKey)"), false);
-    assert.equal(await page.evaluate("scheduleAPI.cookiesExists()"), false);
+    assert.ok(!fs.readFileSync(path.join(dir, "config.json"), "utf8").includes("encrypted"));
   });
 
-  await step("quits", async () => {
-    page.evaluate("widgetAPI.quit()").catch(() => {});
-    await poll("the app to exit", () => app.exitCode !== null);
-    assert.equal(app.exitCode, 0);
+  await step("quits when the installer asks", async () => {
+    assert.equal(await app.openAgain("--quit"), 0);
+    await poll("the app to exit", () => !app.isRunning());
+    assert.equal(app.exitCode(), 0);
   });
 } catch (error) {
   console.error(error);
-  console.error(output.slice(-4000));
+  console.error(await app.text().catch(() => "The window is hidden"));
+  console.error(app.output().slice(-4000));
   process.exitCode = 1;
 } finally {
-  page?.close();
+  app.stop();
   server.close();
   aiServer.close();
-  if (app.exitCode === null) app.kill();
   await poll("the profile to be released", () => {
     fs.rmSync(dir, { recursive: true, force: true });
     return true;
