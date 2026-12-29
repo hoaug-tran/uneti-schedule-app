@@ -113,10 +113,14 @@ fn strong(text: String) -> Div {
     div().font_weight(FontWeight::BOLD).child(text)
 }
 
+fn dash(palette: &Palette) -> Div {
+    div().child(icon(Icon::Minus, SMALL_ICON).text_color(palette.muted))
+}
+
 fn delta(change: Change, icons: Option<(Icon, Icon)>, text: String, palette: &Palette) -> Div {
     let (tone, name) = match change {
         Change::None => {
-            return div().child(icon(Icon::Minus, SMALL_ICON).text_color(palette.muted));
+            return dash(palette);
         }
         Change::Up(_) => (palette.green, icons.map(|icons| icons.0)),
         Change::Down(_) => (palette.red, icons.map(|icons| icons.1)),
@@ -150,28 +154,29 @@ fn figures(
     palette: &Palette,
 ) -> Vec<Stateful<Div>> {
     let official = &transcript.official;
-    let current_text = match official.gpa {
-        Some(gpa) => two_digits(gpa),
-        None => format!("{}*", two_digits(projection.local_gpa)),
-    };
+    let estimate = projection
+        .local_gpa
+        .map(|gpa| format!("{}*", two_digits(gpa)));
+    let projected = projection.gpa.map(two_digits);
     let values = [
-        Some(current_text.clone()),
-        Some(two_digits(projection.gpa)),
+        official.gpa.map(two_digits).or_else(|| estimate.clone()),
+        projected.clone(),
         change_text(projection.gpa_change),
     ];
-    let current = match official.gpa {
-        Some(_) => strong(current_text).into_any_element(),
-        None => div()
+    let current = match (official.gpa, estimate) {
+        (Some(gpa), _) => strong(two_digits(gpa)).into_any_element(),
+        (None, Some(estimate)) => div()
             .id("local-gpa")
             .text_color(palette.muted)
             .tooltip(tooltip(t("gpaSignInUpdate")))
-            .child(current_text)
+            .child(estimate)
             .into_any_element(),
+        (None, None) => dash(palette).into_any_element(),
     };
     let mut rows = vec![
         row("gpa-4", "GPA / 4.0", values, palette)
             .child(cell().child(current))
-            .child(cell().child(strong(two_digits(projection.gpa))))
+            .child(cell().child(projected.map_or_else(|| dash(palette), strong)))
             .child(cell().child(numeric(projection.gpa_change, palette))),
     ];
     if let Some(gpa10) = official.gpa10 {
@@ -182,7 +187,7 @@ fn figures(
         ];
         let projected = match projection.gpa10 {
             Some(gpa10) => div().child(two_digits(gpa10)),
-            None => numeric(Change::None, palette),
+            None => dash(palette),
         };
         rows.push(
             row("gpa-10", "GPA / 10", values, palette)
@@ -210,18 +215,32 @@ fn figures(
             .child(cell().child(delta(added_change, None, added_text, palette))),
     );
     let values = [
-        Some(projection.rank.clone()),
-        Some(projection.projected_rank.clone()),
+        projection.rank.clone(),
+        projection.projected_rank.clone(),
         None,
     ];
     rows.push(
         row("rank", &t("gpaSummaryRank"), values, palette)
-            .child(cell().child(projection.rank.clone()))
-            .child(cell().child(strong(projection.projected_rank.clone())))
+            .child(
+                cell().child(
+                    projection
+                        .rank
+                        .clone()
+                        .map_or_else(|| dash(palette), |rank| div().child(rank)),
+                ),
+            )
+            .child(
+                cell().child(
+                    projection
+                        .projected_rank
+                        .clone()
+                        .map_or_else(|| dash(palette), strong),
+                ),
+            )
             .child(cell().child(delta(
                 projection.rank_change,
                 Some((Icon::TrendingUp, Icon::TrendingDown)),
-                projection.projected_rank.clone(),
+                projection.projected_rank.clone().unwrap_or_default(),
                 palette,
             ))),
     );
@@ -291,14 +310,12 @@ fn footer(
     .min_w_0()
     .truncate()
     .text_size(px(12.0))
-    .map(|message| {
-        if outlook.is_positive() {
-            message
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(palette.green.text)
-        } else {
-            message.text_color(palette.red.text)
-        }
+    .map(|message| match outlook {
+        Outlook::Ungraded => message.text_color(palette.muted),
+        Outlook::Achieved | Outlook::Reached { .. } => message
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(palette.green.text),
+        Outlook::Unplanned { .. } | Outlook::Short { .. } => message.text_color(palette.red.text),
     });
     let action = if !choices.is_empty() {
         Some(PlanButton {
@@ -309,7 +326,7 @@ fn footer(
             grades: grades.clone(),
             action: Grades::clear_choices,
         })
-    } else if outlook != Outlook::Achieved {
+    } else if matches!(outlook, Outlook::Unplanned { .. }) {
         Some(PlanButton {
             id: "grades-suggest",
             label: t("gpaAutoSuggestBtn"),

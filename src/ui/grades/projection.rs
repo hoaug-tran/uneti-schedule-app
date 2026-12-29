@@ -8,7 +8,7 @@ use crate::{
     core::{
         error::Result,
         format::{Rank, number_of, rank_for, rank_named},
-        i18n::{Lang, lang, t_with},
+        i18n::{Lang, lang, t, t_with},
         js::{self, num},
     },
     gpa::{self, PASS_SCORE},
@@ -18,6 +18,7 @@ const GPA_DIGITS: usize = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Outlook {
+    Ungraded,
     Achieved,
     Reached { credits: f64, gpa: f64 },
     Unplanned { missing: f64 },
@@ -46,10 +47,6 @@ impl Outlook {
         }
     }
 
-    pub fn is_positive(self) -> bool {
-        matches!(self, Self::Achieved | Self::Reached { .. })
-    }
-
     pub fn describe(self, target: Target, planned: usize) -> String {
         let selected = |credits: f64| {
             t_with(
@@ -58,6 +55,7 @@ impl Outlook {
             )
         };
         match self {
+            Self::Ungraded => t("gpaPlanUngraded"),
             Self::Achieved => t_with("gpaPlanAchieved", &[("target", &target.label().into())]),
             Self::Reached { credits, gpa } => {
                 let gpa = two_digits(gpa).into();
@@ -105,15 +103,15 @@ impl Change {
 
 pub struct Projection {
     pub outlook: Outlook,
-    pub local_gpa: f64,
-    pub gpa: f64,
+    pub local_gpa: Option<f64>,
+    pub gpa: Option<f64>,
     pub gpa10: Option<f64>,
     pub gpa_change: Change,
     pub gpa10_change: Change,
     pub credits: f64,
     pub added_credits: f64,
-    pub rank: String,
-    pub projected_rank: String,
+    pub rank: Option<String>,
+    pub projected_rank: Option<String>,
     pub rank_change: Change,
 }
 
@@ -127,33 +125,39 @@ impl Projection {
         )?;
         let simulation = gpa::simulate_gpa(&transcript.subjects, &choices.scores_json())?;
         let official = &transcript.official;
-        let local_gpa = number_of(&plan["gpa"]).unwrap_or(0.0);
+        let graded_credits = number_of(&plan["credits"]).unwrap_or(0.0);
+        let local_gpa = number_of(&plan["gpa"]).filter(|_| graded_credits > 0.0);
+        let current_gpa = official.gpa.or(local_gpa);
         let (gpa, gpa10) = if choices.is_empty() {
-            (official.gpa.unwrap_or(local_gpa), official.gpa10)
+            (current_gpa, official.gpa10)
         } else {
-            (simulation.gpa, simulation.gpa10)
+            (Some(simulation.gpa), simulation.gpa10)
         };
-        let credits = official
-            .credits
-            .or_else(|| number_of(&plan["credits"]))
-            .unwrap_or(0.0);
         let current_rank = official
             .rank
             .clone()
-            .unwrap_or_else(|| rank_for(official.gpa.unwrap_or(local_gpa)).name.into());
-        let projected_rank = rank_for(gpa);
+            .or_else(|| Some(rank_for(current_gpa?).name.into()));
+        let projected_rank = gpa.map(rank_for);
         Ok(Self {
-            outlook: Outlook::of(&plan, choices.planned()),
+            outlook: match gpa {
+                Some(_) => Outlook::of(&plan, choices.planned()),
+                None => Outlook::Ungraded,
+            },
             local_gpa,
             gpa,
             gpa10,
-            gpa_change: change(official.gpa, Some(gpa)),
+            gpa_change: change(official.gpa, gpa),
             gpa10_change: change(official.gpa10, gpa10),
-            credits,
+            credits: official.credits.unwrap_or(graded_credits),
             added_credits: added_credits(transcript, choices),
-            rank_change: rank_change(&current_rank, projected_rank),
-            rank: rank_label(&current_rank),
-            projected_rank: rank_label(projected_rank.name),
+            rank_change: current_rank
+                .as_deref()
+                .zip(projected_rank)
+                .map_or(Change::None, |(current, projected)| {
+                    rank_change(current, projected)
+                }),
+            rank: current_rank.as_deref().map(rank_label),
+            projected_rank: projected_rank.map(|rank| rank_label(rank.name)),
         })
     }
 }
@@ -195,6 +199,8 @@ fn rank_label(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::{
         super::{choices::Goal, transcript::tests::sample},
         *,
@@ -209,7 +215,7 @@ mod tests {
     #[test]
     fn keeps_the_official_figures_without_choices() {
         let projection = Projection::of(&sample(), &Choices::default()).expect("projection");
-        assert_eq!((projection.gpa, projection.credits), (2.8, 5.0));
+        assert_eq!((projection.gpa, projection.credits), (Some(2.8), 5.0));
         assert_eq!(projection.gpa_change, Change::None);
         assert_eq!(projection.rank_change, Change::None);
         assert!(matches!(projection.outlook, Outlook::Unplanned { .. }));
@@ -221,7 +227,7 @@ mod tests {
         aim(&mut choices, "m1");
         aim(&mut choices, "m3");
         let projection = Projection::of(&sample(), &choices).expect("projection");
-        assert_eq!(projection.gpa, 4.0);
+        assert_eq!(projection.gpa, Some(4.0));
         assert_eq!(projection.added_credits, 4.0);
         assert_eq!(projection.gpa_change, Change::Up(1.2));
         assert!(matches!(projection.rank_change, Change::Up(_)));
@@ -241,6 +247,23 @@ mod tests {
         choices.predict(transcript.course("m4").expect("course"), Some(3.0));
         let projection = Projection::of(&transcript, &choices).expect("projection");
         assert_eq!(projection.added_credits, 0.0);
+    }
+
+    #[test]
+    fn has_no_gpa_or_rank_before_the_first_grade() {
+        let transcript = Transcript::of(&json!({
+            "subjects": [{ "courseId": "m1", "subjectName": "Course", "credits": 3 }],
+        }))
+        .expect("transcript");
+        let projection = Projection::of(&transcript, &Choices::default()).expect("projection");
+        assert_eq!((projection.gpa, projection.rank), (None, None));
+        assert_eq!(projection.outlook, Outlook::Ungraded);
+
+        let mut choices = Choices::default();
+        choices.predict(transcript.course("m1").expect("course"), Some(9.0));
+        let projection = Projection::of(&transcript, &choices).expect("projection");
+        assert_eq!(projection.gpa, Some(4.0));
+        assert_ne!(projection.outlook, Outlook::Ungraded);
     }
 
     #[test]
