@@ -61,8 +61,9 @@ try {
   page = await Promise.race([connect(DEBUG_PORT, /tauri\.localhost/), exited]);
 
   await step("asks a new user to sign in", async () => {
-    await page.waitFor(`document.getElementById("login-required-toast")`);
+    await page.waitFor(`document.querySelector(".empty-state button")`);
     assert.equal(await page.evaluate("scheduleAPI.cookiesExists()"), false);
+    assert.equal(await page.evaluate(`document.getElementById("login-required-toast")`), null);
   });
 
   await step("signs in and shows this week", async () => {

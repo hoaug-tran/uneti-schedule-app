@@ -31,7 +31,6 @@ pub fn start(app: &AppHandle) {
 async fn refresh_on_startup(app: AppHandle) {
     if !state(&app).uneti.cookies.has_valid() {
         logger::info("[background] no saved session, login is needed");
-        events::notify(&app, Event::LoginRequired);
         return;
     }
     account::start_services(&app);

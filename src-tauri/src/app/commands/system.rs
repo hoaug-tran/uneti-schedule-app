@@ -27,9 +27,14 @@ pub fn ui_ready(app: AppHandle, state: State<'_, AppState>) {
         logger::warn(format!("[import] preferences stay pending: {error}"));
     }
     events::notify(&app, Event::Reload);
-    if state.account.needs_login() || !state.uneti.cookies.has_valid() {
+    if state.account.needs_login() || is_session_lost(&state) {
         events::notify(&app, Event::LoginRequired);
     }
+}
+
+fn is_session_lost(state: &AppState) -> bool {
+    let has_signed_in = matches!(state.uneti.account.student_id(), Ok(Some(_)));
+    has_signed_in && !state.uneti.cookies.has_valid()
 }
 
 #[tauri::command]
