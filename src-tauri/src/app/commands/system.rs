@@ -13,6 +13,7 @@ use crate::{
         i18n::{self, Lang},
         logger::{self, Level},
     },
+    electron::PENDING_PREFERENCES,
 };
 
 const MAX_LOG_MESSAGE: usize = 4000;
@@ -20,6 +21,11 @@ const MAX_LOG_CONTEXT: usize = 16_000;
 
 #[tauri::command]
 pub fn ui_ready(app: AppHandle, state: State<'_, AppState>) {
+    if !state.settings.get(PENDING_PREFERENCES).is_null()
+        && let Err(error) = state.settings.remove(PENDING_PREFERENCES)
+    {
+        logger::warn(format!("[import] preferences stay pending: {error}"));
+    }
     events::notify(&app, Event::Reload);
     if state.account.needs_login() || !state.uneti.cookies.has_valid() {
         events::notify(&app, Event::LoginRequired);

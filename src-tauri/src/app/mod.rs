@@ -12,6 +12,7 @@ mod reminders;
 mod state;
 mod tray;
 mod updater;
+mod upgrade;
 mod webview;
 mod window;
 
@@ -76,6 +77,7 @@ fn start(app: &AppHandle) -> tauri::Result<()> {
     log_panics();
     logger::info(format!("[app] starting {}", app.package_info().version));
     app.manage(AppState::open(&paths));
+    upgrade::run(app, &paths);
     autostart::refresh(&app.state::<AppState>().settings);
     tray::create(app)?;
     window::create_main(app)?;

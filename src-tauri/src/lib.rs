@@ -1,6 +1,7 @@
 mod ai;
 mod app;
 mod core;
+mod electron;
 mod gpa;
 mod storage;
 mod uneti;

@@ -19,7 +19,8 @@ use self::{
 };
 use crate::core::error::Result;
 
-const ACCOUNT_FILE: &str = "user.json";
+pub const ACCOUNT_FILE: &str = "user.json";
+pub const DATA_FILES: [&str; 2] = [SCHEDULE_FILE, ACADEMIC_FILE];
 const COOKIE_FILE: &str = "cookies.dat";
 const SCHEDULE_FILE: &str = "schedules.json";
 const ACADEMIC_FILE: &str = "academic-results.json";

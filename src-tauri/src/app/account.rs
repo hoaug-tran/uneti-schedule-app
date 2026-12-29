@@ -19,7 +19,7 @@ use super::{
     events::{self, Event},
     login, notifications, reminders,
     state::state,
-    window,
+    upgrade, window,
 };
 use crate::core::{
     error::{Error, Result},
@@ -142,9 +142,13 @@ async fn erase_everything(app: AppHandle) -> Result<()> {
     state.uneti.session.invalidate();
     state.account.stop_services();
     login::cancel(&app);
-    let erased: Result<()> = [state.assistant.erase(), state.uneti.erase()]
-        .into_iter()
-        .collect();
+    let erased: Result<()> = [
+        state.assistant.erase(),
+        state.uneti.erase(),
+        upgrade::erase_old_profile(),
+    ]
+    .into_iter()
+    .collect();
     events::notify(&app, Event::LoginRequired);
     events::notify(&app, Event::Reload);
     erased.map_err(|error| {

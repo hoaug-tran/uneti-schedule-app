@@ -13,12 +13,14 @@ name = "uneti"
 tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
+aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"] }
 base64 = "0.22"
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
 futures-util = "0.3"
 indexmap = { version = "2", features = ["serde"] }
 regress = "0.12"
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "stream", "system-proxy", "http2", "charset"] }
+rusty-leveldb = "4"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 sha2 = "0.11"
@@ -33,6 +35,7 @@ webview2-com = "0.39"
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
+    "Win32_Security_Credentials",
     "Win32_Security_Cryptography",
     "Win32_System_Power",
     "Win32_UI_Shell",

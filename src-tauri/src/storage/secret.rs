@@ -30,7 +30,7 @@ pub fn decrypt(sealed: &str) -> Result<String> {
     String::from_utf8(unprotect(&bytes)?).map_err(|_| Error::new("Encrypted data is damaged"))
 }
 
-fn protect(plain: &[u8]) -> Result<Vec<u8>> {
+pub fn protect(plain: &[u8]) -> Result<Vec<u8>> {
     let mut output = CRYPT_INTEGER_BLOB::default();
     unsafe {
         CryptProtectData(

@@ -10,15 +10,19 @@ use windows::Win32::{
     UI::WindowsAndMessaging::GetForegroundWindow,
 };
 
-use super::webview;
-use crate::core::{
-    debug_env,
-    error::{Error, Result},
+use super::{state::state, webview};
+use crate::{
+    core::{
+        debug_env,
+        error::{Error, Result},
+    },
+    electron::PENDING_PREFERENCES,
 };
 
 pub const MAIN: &str = "main";
 pub const BACKGROUND: Color = Color(0x14, 0x14, 0x14, 0xff);
 
+const RESTORE_PREFERENCES: &str = include_str!("restore_preferences.js");
 const APP_HOST: &str = "tauri.localhost";
 const WIDTH: f64 = 800.0;
 const HEIGHT: f64 = 610.0;
@@ -51,7 +55,9 @@ fn build_once_profile_is_released(app: &AppHandle) -> tauri::Result<WebviewWindo
 }
 
 fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    let preferences = state(app).settings.get(PENDING_PREFERENCES);
     let builder = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into()))
+        .initialization_script(format!("{RESTORE_PREFERENCES}({preferences})"))
         .title("Lịch học UNETI")
         .inner_size(WIDTH, HEIGHT)
         .decorations(false)
