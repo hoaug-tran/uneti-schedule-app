@@ -87,7 +87,7 @@ fn watch_events(window: &WebviewWindow) {
 }
 
 fn hide_after_blur(window: WebviewWindow) {
-    if debug_env::var("UNETI_KEEP_OPEN").is_some() {
+    if debug_env::is_unattended() {
         return;
     }
     tauri::async_runtime::spawn(async move {

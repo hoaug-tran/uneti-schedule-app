@@ -2,9 +2,13 @@ use tauri::AppHandle;
 use tauri_winrt_notification::Toast;
 
 use super::window;
-use crate::core::logger;
+use crate::core::{debug_env, logger};
 
 pub fn show(app: &AppHandle, title: &str, body: &str) {
+    if debug_env::is_unattended() {
+        logger::info(format!("[notifications] {title}: {body}"));
+        return;
+    }
     let handle = app.clone();
     let result = Toast::new(&app.config().identifier)
         .title(title)

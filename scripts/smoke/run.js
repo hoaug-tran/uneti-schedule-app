@@ -21,7 +21,7 @@ const app = spawn(APP, {
     ...process.env,
     UNETI_TEST_USER_DATA: dir,
     UNETI_TEST_SERVER: `127.0.0.1:${server.port}`,
-    UNETI_KEEP_OPEN: "1",
+    UNETI_UNATTENDED: "1",
     UNETI_BROWSER_ARGS: [
       `--remote-debugging-port=${DEBUG_PORT}`,
       `--host-resolver-rules="MAP *.uneti.edu.vn 127.0.0.1:${server.port}"`,
