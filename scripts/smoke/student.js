@@ -1,4 +1,4 @@
-import { API_FIELDS as F } from "../../app/constants.js";
+import { API_FIELDS as F } from "./api-fields.js";
 
 export const STUDENT_ID = "23000000001";
 

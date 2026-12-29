@@ -14,5 +14,5 @@ function check(directory) {
     }
   }
 }
-for (const directory of ["app", "main", "scripts", "test"]) check(directory);
+for (const directory of ["app", "scripts", "test"]) check(directory);
 console.log("JavaScript syntax checks passed");

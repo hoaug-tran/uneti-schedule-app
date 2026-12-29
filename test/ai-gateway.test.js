@@ -4,7 +4,7 @@ import http from "node:http";
 import { AI_CONFIG } from "../app/config.js";
 import { AI_LIMITS } from "../app/constants.js";
 import { spawn } from "node:child_process";
-import { readAiStream } from "../main/aiStream.js";
+import { readAiStream } from "./helpers/stream.js";
 
 function sendModels(res) {
   res.writeHead(200, { "Content-Type": "application/json" });

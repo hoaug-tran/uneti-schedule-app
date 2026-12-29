@@ -1,3 +1,4 @@
+
 export function vietnamNow(date = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Ho_Chi_Minh",
@@ -27,18 +28,11 @@ export function startOfWeek(date = vietnamNow()) {
   return d;
 }
 
-export function formatYMDLocal(d) {
+function formatYMDLocal(d) {
   const yyyy = d.getFullYear();
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const dd = String(d.getDate()).padStart(2, "0");
   return `${yyyy}-${mm}-${dd}`;
-}
-
-export function parseYMDLocal(s) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  if (!m) return new Date(s);
-  const [, y, mo, d] = m;
-  return new Date(Number(y), Number(mo) - 1, Number(d), 0, 0, 0, 0);
 }
 
 export function weekKey(date = vietnamNow()) {
@@ -58,7 +52,7 @@ export function getWeekDays(firstDay, lastDay) {
   return days;
 }
 
-export const periodsTime = {
+const periodsTime = {
   1: ["07:00", "07:45"],
   2: ["07:50", "08:35"],
   3: ["08:40", "09:25"],

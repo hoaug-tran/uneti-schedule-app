@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import https from "node:https";
 import path from "node:path";
-import { respond, STUDENT_ID } from "../golden/student.js";
+import { respond, STUDENT_ID } from "./student.js";
 
 const FIXTURE_MONDAY = Date.UTC(2025, 10, 10);
 const DAY_MS = 24 * 60 * 60 * 1000;

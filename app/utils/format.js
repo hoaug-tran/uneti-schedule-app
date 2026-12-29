@@ -24,15 +24,6 @@ export function rankOf(gpa4) {
   return matched ? matched.rank : "Yếu";
 }
 
-export function normalizeText(text) {
-  return String(text || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[\s\-_]+/g, " ")
-    .trim();
-}
-
 export function courseKeyOf(row) {
   const candidate =
     row?.courseKey ||
