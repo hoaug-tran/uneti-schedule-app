@@ -14,7 +14,10 @@ use super::{
     tags::letter_tone,
 };
 use crate::{
-    core::{format::parse_decimal, i18n::t},
+    core::{
+        format::parse_decimal,
+        i18n::{Lang, lang, t},
+    },
     gpa::{
         Grade, MAX_SCORE, course_final_score, estimate_process_score, is_practice_course,
         practice_average, practice_scores, required_exam_score, required_practice_score,
@@ -76,6 +79,7 @@ fn parse_list(text: &str) -> Vec<f64> {
 }
 
 pub struct Calculator {
+    lang: Lang,
     is_practice: bool,
     known: Entity<InputState>,
     planned: Entity<InputState>,
@@ -98,26 +102,12 @@ impl Calculator {
                 score_text(exam_score(details)),
             )
         };
-        let mut input = |id: &'static str, label: &str, placeholder: String, value: String| {
-            cx.new(|cx| {
-                named(InputState::new(window, cx), id, t(label))
-                    .placeholder(placeholder)
-                    .default_value(value)
-            })
+        let mut input = |id: &'static str, label: &str, value: String| {
+            cx.new(|cx| named(InputState::new(window, cx), id, t(label)).default_value(value))
         };
         let [known_label, planned_label] = labels(is_practice);
-        let known_hint = if is_practice {
-            t("gpaDetailCalcPracticeListPlaceholder")
-        } else {
-            SCORE_RANGE.to_owned()
-        };
-        let known = input("calculator-known", known_label, known_hint, known);
-        let planned = input(
-            "calculator-planned",
-            planned_label,
-            t("gpaDetailCalcExamPlaceholder"),
-            planned,
-        );
+        let known = input("calculator-known", known_label, known);
+        let planned = input("calculator-planned", planned_label, planned);
         let watch = |field: &Entity<InputState>, is_score: bool, cx: &mut Context<Self>| {
             cx.subscribe_in(field, window, move |_, field, event, window, cx| {
                 if !matches!(event, InputEvent::Change) {
@@ -129,11 +119,35 @@ impl Calculator {
                 cx.notify();
             })
         };
-        Self {
+        let calculator = Self {
             _changes: [watch(&known, !is_practice, cx), watch(&planned, true, cx)],
+            lang: lang(),
             is_practice,
             known,
             planned,
+        };
+        calculator.write_hints(window, cx);
+        calculator
+    }
+
+    fn write_hints(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let known_hint = if self.is_practice {
+            t("gpaDetailCalcPracticeListPlaceholder")
+        } else {
+            SCORE_RANGE.to_owned()
+        };
+        for (field, hint) in [
+            (&self.known, known_hint),
+            (&self.planned, t("gpaDetailCalcExamPlaceholder")),
+        ] {
+            field.update(cx, |state, cx| state.set_placeholder(hint, window, cx));
+        }
+    }
+
+    fn follow_language(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.lang != lang() {
+            self.lang = lang();
+            self.write_hints(window, cx);
         }
     }
 
@@ -332,6 +346,7 @@ fn result(grade: Option<Grade>, palette: &Palette) -> Stateful<Div> {
 
 impl Render for Calculator {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.follow_language(window, cx);
         let palette = cx.palette();
         let scores = self.scores(cx);
         let [known_label, planned_label] = labels(self.is_practice);
