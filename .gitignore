@@ -5,22 +5,12 @@ yarn-error.log*
 pnpm-debug.log*
 
 dist/
-out/
-release/
 
-build/
 *.snap
 *.msi
 *.exe
 *.dmg
 *.AppImage
-!build/installer.nsh
-!build/license.txt
-
-.playwright/
-test-results/
-
-app/store/
 
 .DS_Store
 Thumbs.db
@@ -35,3 +25,5 @@ logs/
 /tmp/
 
 .env
+
+/target/

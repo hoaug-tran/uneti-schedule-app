@@ -1,99 +1,19 @@
 {
   "name": "uneti-schedule-widget",
-  "version": "1.9.6",
   "description": "Widget lịch học UNETI",
   "author": "Trần Kính Hoàng (hoaug)",
+  "private": true,
   "type": "module",
-  "main": "main/main.js",
-  "scripts": {
-    "fetch": "node app/fetcher/getSchedule.js",
-    "dev": "cross-env NODE_ENV=development electron .",
-    "test": "node --experimental-vm-modules --test --test-concurrency=2 test/*.test.js",
-    "check": "node scripts/check-syntax.js",
-    "release:notes": "node scripts/release-notes.js",
-    "prebuild": "npm run release:notes",
-    "build": "electron-builder",
-    "postbuild": "node scripts/verify-build.js && npm run release:notes",
-    "update-server": "http-server ./dist -p 8080 --cors"
-  },
-  "devDependencies": {
-    "cross-env": "^10.1.0",
-    "electron": "44.12.1",
-    "electron-builder": "26.18.0",
-    "http-server": "^14.1.1",
-    "js-yaml": "^5.5.0"
-  },
-  "dependencies": {
-    "dotenv": "^17.2.3",
-    "electron-store": "^11.0.2",
-    "electron-updater": "6.8.11",
-    "keytar": "^7.9.0"
-  },
-  "build": {
-    "appId": "com.hoaug.uneti.schedule",
-    "productName": "Widget lịch học UNETI",
-    "artifactName": "uneti-schedule-widget-${version}-setup.${ext}",
-    "directories": {
-      "output": "dist"
-    },
-    "files": [
-      "main/**/*",
-      "app/**/*",
-      "package.json"
-    ],
-    "extraResources": [
-      {
-        "from": "app/assets/",
-        "to": "assets"
-      }
-    ],
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "hoaug-tran",
-        "repo": "uneti-schedule-app"
-      }
-    ],
-    "win": {
-      "target": "nsis",
-      "icon": "app/assets/uneti.ico",
-      "verifyUpdateCodeSignature": false
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "perMachine": false,
-      "allowElevation": true,
-      "deleteAppDataOnUninstall": true,
-      "license": "build/license.txt",
-      "include": "build/installer.nsh",
-      "installerHeaderIcon": "app/assets/uneti.ico",
-      "createDesktopShortcut": "always",
-      "createStartMenuShortcut": true,
-      "shortcutName": "Widget lịch học UNETI",
-      "menuCategory": false,
-      "displayLanguageSelector": false
-    }
-  },
   "engines": {
     "node": ">=22.12.0"
   },
-  "overrides": {
-    "global-agent": "^4.1.3",
-    "@electron/asar": "4.3.4",
-    "tar": "^8.1.3",
-    "minimatch@>=7 <11.0.8": "^11.0.10",
-    "semver@>=7 <7.8.6": "^7.8.6",
-    "electron-builder-squirrel-windows": {
-      ".": "27.0.0-alpha.16",
-      "app-builder-lib": "26.18.0",
-      "builder-util": "26.16.0"
-    },
-    "cross-spawn": "^7.1.2",
-    "fast-uri": "^3.1.9",
-    "follow-redirects": "^1.16.3",
-    "undici@6": "^6.29.1",
-    "undici@7": "^7.30.1",
-    "qs": "^6.16.1"
+  "scripts": {
+    "dev": "cargo run",
+    "build": "node scripts/release/build.js",
+    "lint": "cargo fmt --check && cargo clippy --all-targets --features ui-test -- -D warnings",
+    "test": "cargo test --lib && node --test --test-concurrency=2 test/*.test.js",
+    "test:smoke": "node scripts/smoke/run.js",
+    "release:key": "node scripts/release/create-key.js",
+    "release:prepare": "node scripts/release/prepare.js"
   }
 }

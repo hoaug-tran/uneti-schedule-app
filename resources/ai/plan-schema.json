@@ -1,0 +1,210 @@
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "call_tools",
+        "greeting",
+        "out_of_scope",
+        "clarify",
+        "final_answer"
+      ]
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "get_schedule",
+              "search_exams",
+              "get_academic_summary",
+              "find_courses",
+              "get_failed_or_pending_courses",
+              "simulate_gpa",
+              "plan_gpa",
+              "get_curriculum_progress",
+              "get_learning_trend",
+              "get_attendance",
+              "search_regulations"
+            ]
+          },
+          "courseQuery": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "courses": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "courseQuery": {
+                  "type": "string"
+                },
+                "score": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "letterGrade": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "courseQuery"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "query": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "relativeDay": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "letterGrade": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "semester": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sortBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "minScore": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "maxScore": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "processScore": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "examScore": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "targetGrade": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "semesterGpa": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "extraCredits": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "clarifyQuestion": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "action",
+    "tools"
+  ],
+  "additionalProperties": false
+}

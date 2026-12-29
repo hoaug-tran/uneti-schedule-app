@@ -2,7 +2,7 @@
 
 # Widget lịch học UNETI
 
-Lịch học, lịch thi và chuyện điểm số, ngay trên Windows.
+Lịch học, lịch thi và chuyện điểm số, ngay trên Windows. Viết bằng Rust, bộ cài 5,6 MB.
 
 [![Release](https://img.shields.io/github/v/release/hoaug-tran/uneti-schedule-app?style=flat-square&color=16a34a)](https://github.com/hoaug-tran/uneti-schedule-app/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-2563eb?style=flat-square)
@@ -10,7 +10,7 @@ Lịch học, lịch thi và chuyện điểm số, ngay trên Windows.
 
 **[Tải bản mới nhất](https://github.com/hoaug-tran/uneti-schedule-app/releases/latest)**
 
-[Cài đặt](#cài-đặt) | [Giao diện](#giao-diện) | [Sử dụng](#sử-dụng) | [Trợ lý AI](#trợ-lý-học-tập-ai) | [English](README.en.md)
+[Cài đặt](#cài-đặt) | [Giao diện](#giao-diện) | [Sử dụng](#sử-dụng) | [Trợ lý AI](#trợ-lý-học-tập-ai) | [Phát triển](#phát-triển) | [English](README.en.md)
 
 </div>
 
@@ -27,16 +27,31 @@ Lịch học, lịch thi và chuyện điểm số, ngay trên Windows.
 
 Widget này mình viết để theo dõi lịch học UNETI cho tiện. Thay vì mỗi lần xem lịch lại phải mở trình duyệt và đăng nhập cổng sinh viên, mình có thể mở ngay từ khay hệ thống. Lịch đã lưu vẫn xem được khi mất mạng hoặc khi trang của trường gặp sự cố.
 
-Ngoài lịch học và lịch thi, ứng dụng có bảng điểm, chi tiết học phần, mô phỏng GPA và trợ lý AI để hỏi về dữ liệu học tập hoặc quy chế UNETI. Lịch tuần hiện tại được làm mới mỗi giờ, tuần kế tiếp mỗi 6 giờ khi ứng dụng đang chạy, có kết nối và phiên đăng nhập còn hiệu lực; bạn cũng có thể bấm **Làm mới** bất cứ lúc nào.
+Ngoài lịch học và lịch thi, ứng dụng có bảng điểm, chi tiết học phần, mô phỏng GPA và trợ lý AI để hỏi về dữ liệu học tập hoặc quy chế UNETI. Lịch được làm mới mỗi giờ, từ 6 giờ đến 24 giờ, khi ứng dụng đang chạy, có kết nối và phiên đăng nhập còn hiệu lực; bạn cũng có thể bấm **Làm mới** bất cứ lúc nào.
 
 ## Có gì trong widget?
 
-- **Lịch học và lịch thi.** Xem theo tuần, nhận nhắc lịch theo giờ Việt Nam và xem lịch đã lưu khi mất mạng.
+- **Lịch học và lịch thi.** Xem theo tuần, nhận thông báo trước giờ học hoặc giờ thi khoảng 20 phút và xem lịch đã lưu khi mất mạng.
 - **Bảng điểm và học phần.** Theo dõi GPA hệ 4, hệ 10, điểm thành phần và lịch sử học lại; các môn không tính GPA được tách riêng.
 - **Kế hoạch GPA.** Thử điểm dự kiến, tính điểm thi cần đạt và tìm phương án cải thiện theo mục tiêu.
 - **Trợ lý học tập AI.** Hỏi về lịch, điểm, tiến độ tín chỉ và quy chế UNETI; dùng máy chủ mặc định hoặc API riêng.
 
 Có giao diện sáng/tối, tiếng Việt/tiếng Anh và tùy chọn khởi động cùng Windows. Khi bật tự cập nhật, ứng dụng kiểm tra phiên bản mới mỗi 6 giờ.
+
+## Nhẹ hơn bản 1.9
+
+Bản 1.9 chạy trên Electron nên phải mang theo cả một trình duyệt. Bản 2.0 viết lại bằng Rust và tự vẽ giao diện bằng GPU.
+
+| | 1.9 (Electron) | 2.0 (Rust) |
+| --- | --- | --- |
+| Bộ cài | 117 MB | 5,6 MB |
+| Dung lượng sau khi cài | 376 MB | 19 MB |
+| RAM khi đang mở | 273 MB | khoảng 90 MB |
+| RAM khi ẩn dưới khay | 271 MB | 19 - 51 MB |
+| Thời gian mở | 0,9 giây | 0,4 giây |
+| Số tiến trình | 4 | 1 |
+
+<sub>Đo trên một laptop Ryzen 9 5900HX, Windows 11, RAM tính theo bộ nhớ riêng của tiến trình. Lần mở đầu tiên sau khi bật máy chậm hơn, khoảng 0,7 - 1,1 giây. Máy khác sẽ cho số khác.</sub>
 
 ## Giao diện
 
@@ -65,9 +80,9 @@ Có giao diện sáng/tối, tiếng Việt/tiếng Anh và tùy chọn khởi �
 
 Ứng dụng hỗ trợ **Windows 10/11 (64-bit)**.
 
-1. Tải file `.exe` từ [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases)
+1. Tải file `.exe` ở [bản mới nhất](https://github.com/hoaug-tran/uneti-schedule-app/releases/latest).
 2. Chạy bộ cài và làm theo hướng dẫn.
-3. Mở ứng dụng và đăng nhập bằng tài khoản UNETI
+3. Mở ứng dụng và đăng nhập bằng tài khoản UNETI.
 
 > [!IMPORTANT]
 > Lần đầu cần internet để đăng nhập. Sau đó bạn có thể xem lịch đã lưu khi mất mạng, tối đa 30 ngày.
@@ -75,26 +90,37 @@ Có giao diện sáng/tối, tiếng Việt/tiếng Anh và tùy chọn khởi �
 > [!NOTE]
 > Bộ cài hiện chưa có chữ ký số nên Windows có thể hiển thị tên nhà phát hành là "Unknown Publisher". Chỉ tải từ trang Releases của project và kiểm tra đúng phiên bản trước khi cài.
 
+> [!NOTE]
+> Ứng dụng dùng Microsoft Edge WebView2 chỉ để mở trang đăng nhập UNETI. WebView2 có sẵn trên Windows 11 và phần lớn máy Windows 10. Nếu máy chưa có, ứng dụng sẽ báo khi đăng nhập kèm đường dẫn tải của Microsoft.
+
+### Nâng cấp từ bản 1.9
+
+Bản 2.0 cài cho từng người dùng và không cần quyền quản trị. Lần đầu mở, ứng dụng chép phiên đăng nhập, lịch, bảng điểm, lịch sử trò chuyện, API key và cài đặt từ bản cũ, rồi gỡ bản cũ. Nếu bản cũ được cài cho mọi người dùng, Windows sẽ hỏi quyền quản trị một lần để gỡ; bạn có thể từ chối và tự gỡ sau.
+
+Dữ liệu của bản cũ được giữ đến lần cập nhật kế tiếp hoặc đến khi bạn đăng xuất.
+
 ## Sử dụng
 
 ### Đăng nhập và xem lịch
 
-Mở ứng dụng lần đầu sẽ hiện cửa sổ đăng nhập. Nhập tài khoản / mật khẩu trang sinh viên UNETI như bình thường.
+Bấm **Đăng nhập** để mở trang đăng nhập của UNETI, rồi nhập tài khoản và mật khẩu cổng sinh viên như bình thường.
 
 > [!NOTE]
-> Bạn nhập mật khẩu trên trang đăng nhập UNETI. Ứng dụng lưu cookie phiên bằng Windows Credential Manager hoặc cơ chế mã hóa của hệ điều hành để truy cập dữ liệu theo tài khoản của bạn.
+> Bạn nhập mật khẩu trên trang đăng nhập UNETI. Ứng dụng chỉ lưu cookie phiên, mã hóa bằng Windows DPAPI theo tài khoản Windows của bạn.
 
-Sau khi đăng nhập, lịch sẽ tự động hiển thị. Dùng nút "← Trước" và "Sau →" để chuyển tuần.
+Sau khi đăng nhập, lịch sẽ tự động hiển thị. Dùng nút **Trước** và **Sau** để chuyển tuần, **Hiện tại** để về tuần này.
 
 Bấm **Làm mới** để lấy lịch mới nhất từ cổng trường. Dù ứng dụng có tự đồng bộ, bạn vẫn nên kiểm tra lại trước ngày thi hoặc những buổi học quan trọng.
+
+Bấm ra ngoài hoặc bấm **Thu nhỏ** thì ứng dụng ẩn xuống khay hệ thống và vẫn chạy để nhắc lịch. Bấm vào biểu tượng ở khay để mở lại đúng chỗ đang xem. Nhấn `Esc` để quay lại màn hình trước, `Ctrl+W` để ẩn cửa sổ.
 
 ### Bảng điểm và kế hoạch GPA
 
 1. Bấm nút **GPA** trên thanh điều hướng.
 2. Ứng dụng tự động tải kết quả học tập chính thức từ trang sinh viên UNETI và tính toán GPA hệ 4, hệ 10 (theo kỳ và toàn khóa). Kỳ đang học được tự động nhận diện và hiển thị số tín chỉ đăng ký cùng danh sách môn chờ điểm thi.
 3. **Chọn mục tiêu**: Chọn xếp loại mong muốn (**Xuất sắc ≥ 3.60**, **Giỏi ≥ 3.20**, **Khá ≥ 2.50**).
-4. **Gợi ý tự động**: Bấm nút **Gợi ý tự động** (✨), hệ thống sẽ phân tích và chọn phương án cần nâng ít môn lên điểm A nhất trong các phương án được xét để đạt xếp loại mục tiêu.
-5. **Mô phỏng tùy chỉnh**: Bạn có thể tự chọn mục tiêu (A, B+, B, C, D) cho từng môn ở cột **Mục tiêu**, hoặc gõ thẳng điểm số vào ô **Dự kiến ✎**. Cả hai sẽ tự đồng bộ 2 chiều theo thời gian thực và cập nhật ngay lập tức bảng tổng kết GPA bên trên. Bấm **Đặt lại** để quay về điểm thực tế ban đầu bất cứ lúc nào.
+4. **Gợi ý tự động**: Bấm **Gợi ý tự động**, ứng dụng chọn phương án cần nâng ít môn lên điểm A nhất trong các phương án được xét để đạt xếp loại mục tiêu.
+5. **Mô phỏng tùy chỉnh**: Bạn có thể tự chọn mục tiêu (A, B+, B, C, D) cho từng môn ở cột **Mục tiêu**, hoặc gõ thẳng điểm số vào ô **Dự kiến**. Sửa ô này thì ô kia và bảng tổng kết GPA phía trên đổi theo. Bấm **Xóa điểm dự kiến** để quay về điểm thực tế.
 6. Các môn không tính GPA (như Thể dục, Quốc phòng, kiểm tra Tiếng Anh đầu vào TOEIC...) được nhận diện và tự phân loại riêng, không ảnh hưởng đến điểm tích lũy.
 
 **Xem chi tiết học phần.**
@@ -109,10 +135,10 @@ Chuột phải vào biểu tượng khay hệ thống để mở menu:
 
 - **Khởi động cùng Windows**: Tự động chạy khi khởi động máy
 - **Xoá dữ liệu lịch**: Xoá lịch đã lưu (dùng khi lịch bị lỗi)
-- **Đăng xuất**: Đăng xuất tài khoản và xoá hoàn toàn dữ liệu người dùng
-- **Xem nhật ký**: Xem file log (để debug khi có lỗi)
-- **Giới thiệu**: Xem version của ứng dụng, thông tin của dev
-- **Tự động kiểm tra cập nhật**: Tự động kiểm tra cập nhật khi có phiên bản mới (mặc định bật)
+- **Đăng xuất**: Đăng xuất và xoá phiên đăng nhập, lịch, bảng điểm, lịch sử trò chuyện và API key trên máy
+- **Xem nhật ký**: Mở file nhật ký để tìm nguyên nhân khi có lỗi. Nhật ký được giữ 7 ngày
+- **Giới thiệu**: Người viết, trang GitHub và email liên hệ
+- **Tự động kiểm tra cập nhật**: Báo khi có phiên bản mới (mặc định bật)
 - **Thoát**: Thoát ứng dụng
 
 ## Trợ lý học tập AI
@@ -156,12 +182,12 @@ Vào **Cài đặt AI**, bấm **Kiểm tra kết nối** để xem trạng thá
 
 ## Dữ liệu và quyền riêng tư
 
-Ứng dụng không lưu mật khẩu. Dữ liệu cục bộ nằm trong `%APPDATA%\uneti-schedule-widget\`.
+Ứng dụng không lưu mật khẩu. Dữ liệu cục bộ nằm trong `%APPDATA%\com.hoaug.uneti.schedule\`.
 
 **Dữ liệu trên máy**
 
-- Cookie phiên được lưu qua Keytar trong Windows Credential Manager khi khả dụng. Nếu không thành công, ứng dụng thử lưu JSON mã hóa bằng `safeStorage`.
-- API key riêng được mã hóa bằng Electron `safeStorage`. Lịch sử trò chuyện lưu theo tài khoản và được mã hóa khi `safeStorage` khả dụng; nếu không, lịch sử có thể được lưu trên máy dưới dạng không mã hóa.
+- Cookie phiên, API key riêng và lịch sử trò chuyện được mã hóa bằng Windows DPAPI. Chỉ tài khoản Windows đã lưu mới giải mã được.
+- Lịch, bảng điểm và hồ sơ sinh viên lấy từ cổng trường được lưu dạng JSON không mã hóa để xem khi mất mạng. Lịch sử trò chuyện lưu riêng theo từng tài khoản sinh viên.
 - Đăng xuất sẽ thực hiện xóa cookie, lịch, bảng điểm, thông tin người dùng, lịch sử trò chuyện của tài khoản và API key đã lưu. Thao tác này không xóa dữ liệu mà nhà cung cấp AI bên ngoài đang giữ.
 
 **Dữ liệu gửi đến AI**
@@ -170,7 +196,7 @@ Vào **Cài đặt AI**, bấm **Kiểm tra kết nối** để xem trạng thá
 - Hồ sơ học vụ đưa vào AI loại bỏ họ tên, mã sinh viên, CCCD, số điện thoại, email và địa chỉ. Mật khẩu và cookie không được dùng làm ngữ cảnh cho model. Không nhập thông tin nhạy cảm vào câu hỏi.
 - Khi tắt chia sẻ, câu hỏi không được gửi đến model; trợ lý chỉ tra cứu quy chế cục bộ hoặc thông báo cần bật chia sẻ. Lịch và điểm không được đưa vào ngữ cảnh AI.
 
-Nếu dùng API bên ngoài, dữ liệu chịu chính sách xử lý và lưu trữ của nhà cung cấp. Chi tiết triển khai: [`aiAssistant.js`](main/aiAssistant.js), [`aiChatStore.js`](main/aiChatStore.js), [`encryption.js`](app/utils/encryption.js).
+Nếu dùng API bên ngoài, dữ liệu chịu chính sách xử lý và lưu trữ của nhà cung cấp. Chi tiết triển khai: [`assistant`](src/ai/assistant), [`chats.rs`](src/ai/assistant/chats.rs), [`secret.rs`](src/storage/secret.rs).
 
 ## Câu hỏi thường gặp
 
@@ -192,11 +218,15 @@ Nếu dùng API bên ngoài, dữ liệu chịu chính sách xử lý và lưu t
 
 - **Ứng dụng có hoạt động offline không?**
 
-  Có. Ứng dụng có thể dùng lịch đã lưu trong tối đa 30 ngày; lịch quá 6 giờ sẽ có cảnh báo. Khi có mạng và phiên đăng nhập còn hiệu lực, ứng dụng sẽ thử tải dữ liệu mới.
+  Có. Ứng dụng có thể dùng lịch đã lưu trong tối đa 30 ngày; thời điểm cập nhật hiện ở góc dưới. Khi có mạng và phiên đăng nhập còn hiệu lực, ứng dụng sẽ thử tải dữ liệu mới.
 
 - **Dữ liệu lưu ở đâu?**
 
-  `%APPDATA%/uneti-schedule-widget/`. Cookie được lưu qua Windows Credential Manager hoặc mã hóa bằng cơ chế của hệ điều hành.
+  `%APPDATA%\com.hoaug.uneti.schedule\`. Cookie, API key và lịch sử trò chuyện được mã hóa bằng Windows DPAPI.
+
+- **Gỡ ứng dụng có mất dữ liệu không?**
+
+  Không, trừ khi bạn chọn xóa dữ liệu ứng dụng trong lúc gỡ. Khi chọn, lịch, bảng điểm, phiên đăng nhập, lịch sử trò chuyện và cài đặt đều bị xóa, kể cả phần còn lại của bản 1.9.
 
 ## Xử lý sự cố
 
@@ -204,7 +234,7 @@ Nếu dùng API bên ngoài, dữ liệu chịu chính sách xử lý và lưu t
 
 Bấm nút Đăng nhập nhưng không mở cửa sổ đăng nhập.
 
-1. Kiểm tra kết nối internet
+1. Kiểm tra kết nối internet. Nếu ứng dụng báo thiếu WebView2, bấm vào thông báo để tải từ Microsoft
 2. Kiểm tra xem cổng sinh viên UNETI có đăng nhập được trên trình duyệt không
 3. Tắt ứng dụng đi và mở lại
 4. Chuột phải vào biểu tượng khay hệ thống → Đăng xuất → Thử lại
@@ -225,9 +255,9 @@ Khi chuyển tuần bấm nút Trước/Sau bị chuyển hướng về màn hì
 
 **Giải pháp**: Đăng nhập lại để ứng dụng tiếp tục tải dữ liệu từ cổng trường.
 
-**Thông báo "Bạn đang Offline" không biến mất**
+**Vẫn báo Offline dù đã có mạng**
 
-Dù đã có mạng nhưng vẫn hiện thông báo offline.
+Thông báo "Bạn đang Offline, lịch có thể không là mới nhất" không biến mất.
 
 1. Đợi 5-10 giây
 2. Bấm nút "Làm mới"
@@ -242,7 +272,7 @@ Dù đã có mạng nhưng vẫn hiện thông báo offline.
 
 - Kết nối mạng không ổn định
 - Quyền ghi file bị chặn bởi antivirus / Windows Defender
-- File update bị xóa trong quá trình tải
+- File cập nhật tải về không đúng chữ ký nên ứng dụng từ chối cài
 - Lỗi trong ứng dụng hoặc bộ cài; xem nhật ký để xác định nguyên nhân
 
 **Giải pháp**:
@@ -250,7 +280,7 @@ Dù đã có mạng nhưng vẫn hiện thông báo offline.
 1. Thoát hoàn toàn ứng dụng
 2. Truy cập trang [Releases](https://github.com/hoaug-tran/uneti-schedule-app/releases)
 3. Tải và cài đặt **phiên bản mới nhất**
-4. Ghi đè lên bản cũ (không cần gỡ cài đặt trước)
+4. Cài đè lên bản cũ, không cần gỡ trước và không mất dữ liệu
 
 > [!NOTE]
 > Sau khi nâng cấp, ứng dụng có thể yêu cầu đăng nhập lại nếu phiên đã hết hạn hoặc định dạng dữ liệu lưu thay đổi.
@@ -271,40 +301,65 @@ Dù đã bật "Khởi động cùng Windows" nhưng không tự khởi động.
 
 **Công nghệ:**
 
-- Electron 44.x
-- JavaScript (ES Modules)
-- JSON để lưu lịch và kết quả học tập
-- Keytar và Electron safeStorage để bảo vệ cookie
-- Lucide Icons & Vanilla CSS
+- Rust, giao diện vẽ bằng GPU qua Direct3D 11 với [GPUI](https://www.gpui.rs)
+- WebView2 chỉ dùng cho trang đăng nhập UNETI
+- JSON để lưu lịch và kết quả học tập, Windows DPAPI để mã hóa
+- Lucide Icons
+
+| Thư mục | Nội dung |
+| --- | --- |
+| `src/ui/` | Giao diện: lịch, bảng điểm, trợ lý và các thành phần dùng chung |
+| `src/app/` | Khay hệ thống, đăng nhập, nhắc lịch, thông báo và cập nhật |
+| `src/uneti/` | Đọc lịch, điểm từ cổng UNETI và lưu trên máy |
+| `src/gpa/` | Tính GPA và kế hoạch GPA |
+| `src/ai/` | Trợ lý học tập |
+| `src/electron/` | Chép dữ liệu và gỡ bản 1.9 |
+| `resources/` | Biểu tượng, bản dịch và kho kiến thức của trợ lý |
+| `installer/` | Bộ cài NSIS |
+| `scripts/release/` | Build bộ cài, ký và chuẩn bị bản phát hành |
+| `scripts/smoke/` | Chạy thử giao diện với cổng UNETI giả lập |
+| `scripts/ai-gateway.js` | Máy chủ AI mặc định, chạy bằng Node.js |
 
 ### Chạy từ mã nguồn
 
-Cần Node.js 22.12.0 trở lên. Các lệnh dưới đây sử dụng npm; repo cũng có lockfile cho pnpm.
+Cần Node.js 22.12.0 trở lên, [Rust](https://rustup.rs) và Visual Studio Build Tools có phần "Desktop development with C++". Phiên bản Rust được ghim trong `rust-toolchain.toml`. Để tạo bộ cài cần thêm [NSIS](https://nsis.sourceforge.io) 3.
 
 ```bash
 git clone https://github.com/hoaug-tran/uneti-schedule-app.git
 cd uneti-schedule-app
-npm ci
 npm run dev
 ```
 
 ### Build
 
 ```bash
-npm run build -- --publish never
+npm run build
 ```
 
-Bộ cài nằm trong `dist/`. Chạy `npm run check` và `npm test` trước khi build.
+Bộ cài nằm trong `dist/`.
 
-Nội dung GitHub Release được lấy tự động từ mục khớp version trong [CHANGELOG.md](CHANGELOG.md). Hướng dẫn thử máy chủ cập nhật: [TEST_UPDATE_SERVER.md](docs/TEST_UPDATE_SERVER.md).
-
-Bạn có thể kiểm tra giao diện và luồng AI bằng dữ liệu mô phỏng:
+### Kiểm tra
 
 ```bash
-npx electron scripts/ai-ui-smoke.cjs
+npm run lint
+npm test
 ```
 
-Tài liệu về công cụ, nguồn kiến thức và cách chạy gateway riêng nằm trong [Kiến trúc Trợ lý học tập AI](docs/ai/ARCHITECTURE.md).
+Kiểm tra giao diện, đăng nhập và trợ lý AI bằng cổng UNETI và model giả lập chạy trên máy:
+
+```bash
+cargo build --features ui-test
+npm run test:smoke
+```
+
+Các file trong `tests/golden/` là kết quả của bản JavaScript 1.9.6, dùng để bảo đảm bản Rust tính giống hệt.
+
+### Tài liệu
+
+- [Kiến trúc ứng dụng](docs/ARCHITECTURE.md): các module, vòng đời cửa sổ, dữ liệu trên máy, nâng cấp từ 1.9
+- [Kiến trúc Trợ lý học tập AI](docs/ai/ARCHITECTURE.md): công cụ, nguồn kiến thức, cách chạy gateway riêng
+- [Phát hành](docs/RELEASE.md): khóa ký, GitHub Actions, các bước ra bản mới
+- [Thử cập nhật trên máy](docs/TEST_UPDATE_SERVER.md)
 
 ## Giấy phép
 
