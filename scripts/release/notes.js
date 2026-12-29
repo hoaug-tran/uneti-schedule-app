@@ -1,11 +1,8 @@
-import { readFileSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
-import path from "node:path";
-
 export function extractReleaseNotes(changelog, version) {
   if (
     !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)
   ) {
-    throw new Error(`Invalid package version: ${version}`);
+    throw new Error(`Invalid version: ${version}`);
   }
   const sections = [];
   let section = null;
@@ -49,19 +46,4 @@ export function extractReleaseNotes(changelog, version) {
     .trim();
   if (!meaningful) throw new Error(`CHANGELOG.md section ${version} is empty`);
   return `${notes}\n`;
-}
-
-export function writeReleaseNotes(root) {
-  const output = path.join(root, "dist", "release-notes.md");
-  rmSync(output, { force: true });
-  const { version } = JSON.parse(
-    readFileSync(path.join(root, "package.json"), "utf8")
-  );
-  const notes = extractReleaseNotes(
-    readFileSync(path.join(root, "CHANGELOG.md"), "utf8"),
-    version
-  );
-  mkdirSync(path.dirname(output), { recursive: true });
-  writeFileSync(output, notes, "utf8");
-  return version;
 }

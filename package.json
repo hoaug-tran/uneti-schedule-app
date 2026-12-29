@@ -1,25 +1,19 @@
 {
   "name": "uneti-schedule-widget",
-  "version": "2.0.0",
   "description": "Widget lịch học UNETI",
   "author": "Trần Kính Hoàng (hoaug)",
+  "private": true,
   "type": "module",
-  "scripts": {
-    "dev": "tauri dev",
-    "build": "tauri build",
-    "check": "node scripts/check-syntax.js",
-    "test": "node --test --test-concurrency=2 test/*.test.js",
-    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml --lib",
-    "test:smoke": "node scripts/smoke/run.js",
-    "lint:rust": "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
-    "release:build": "tauri build --config src-tauri/tauri.release.conf.json",
-    "release:prepare": "node scripts/release/prepare.js"
-  },
-  "devDependencies": {
-    "@tauri-apps/cli": "2.13.1"
-  },
   "engines": {
     "node": ">=22.12.0"
   },
-  "private": true
+  "scripts": {
+    "dev": "cargo run",
+    "build": "node scripts/release/build.js",
+    "lint": "cargo fmt --check && cargo clippy --all-targets --features ui-test -- -D warnings",
+    "test": "cargo test --lib && node --test --test-concurrency=2 test/*.test.js",
+    "test:smoke": "node scripts/smoke/run.js",
+    "release:key": "node scripts/release/create-key.js",
+    "release:prepare": "node scripts/release/prepare.js"
+  }
 }

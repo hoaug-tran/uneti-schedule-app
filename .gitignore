@@ -6,18 +6,11 @@ pnpm-debug.log*
 
 dist/
 
-build/
 *.snap
 *.msi
 *.exe
 *.dmg
 *.AppImage
-!build/license.txt
-
-.playwright/
-test-results/
-
-app/store/
 
 .DS_Store
 Thumbs.db

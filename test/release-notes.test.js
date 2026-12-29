@@ -1,18 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  mkdtempSync,
-  writeFileSync,
-  readFileSync,
-  existsSync,
-  rmSync,
-} from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import {
-  extractReleaseNotes,
-  writeReleaseNotes,
-} from "../scripts/release/notes.js";
+import { extractReleaseNotes } from "../scripts/release/notes.js";
 
 test("selects the exact package version, excluding other releases and Unreleased", () => {
   const input =
@@ -58,26 +46,4 @@ test("ignores release-like headings inside fenced examples", () => {
     extractReleaseNotes(`## [1.9.3]\n${notes}## [1.9.2]\nold`, "1.9.3"),
     notes
   );
-});
-
-test("writes UTF-8 notes and removes stale output on validation failure", () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "uneti-release-"));
-  try {
-    writeFileSync(
-      path.join(root, "package.json"),
-      JSON.stringify({ version: "1.9.3" })
-    );
-    writeFileSync(
-      path.join(root, "CHANGELOG.md"),
-      "## [1.9.3]\n- Tiếng Việt\n## [1.9.2]\nold"
-    );
-    assert.equal(writeReleaseNotes(root), "1.9.3");
-    const output = path.join(root, "dist", "release-notes.md");
-    assert.equal(readFileSync(output, "utf8"), "- Tiếng Việt\n");
-    writeFileSync(path.join(root, "CHANGELOG.md"), "## [1.9.2]\nold");
-    assert.throws(() => writeReleaseNotes(root));
-    assert.equal(existsSync(output), false);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
 });
