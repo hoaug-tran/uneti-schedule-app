@@ -138,7 +138,7 @@ The assistant can look up schedules, grades, credit progress for your major, spe
 
 **How it handles academic data**
 
-Common Vietnamese questions about schedules, grades, attendance, credits, and GPA simulations are answered directly from your data without reaching the model. GPA, projected grades, and credits are calculated by application tools rather than relying on the language model to do the arithmetic. The agent has eleven read-only tools for retrieving records, planning GPA targets, running simulations, and searching regulations.
+Common Vietnamese questions about schedules, grades, attendance, credits, and GPA simulations are answered directly from your data without reaching the model. Common regulation questions are answered from the source documents, with the source shown. GPA, projected grades, and credits are calculated by application tools rather than relying on the language model to do the arithmetic. The agent has eleven read-only tools for retrieving records, planning GPA targets, running simulations, and searching regulations.
 
 The application checks numerical claims against tool results. It can revise an answer or fall back to tool data if a discrepancy is detected. For regulations, it can cite source documents, articles, and page numbers when available in its knowledge base. These checks reduce errors; they do not guarantee that every AI response is correct. If data is missing, refresh the timetable or transcript before asking again.
 

@@ -139,7 +139,7 @@ Trợ lý tra cứu lịch, điểm, điểm danh, tiến độ tín chỉ theo 
 
 **Số liệu và nguồn trả lời**
 
-Câu hỏi thông dụng bằng tiếng Việt về lịch, điểm, điểm danh, tín chỉ và mô phỏng GPA được ứng dụng trả lời trực tiếp từ dữ liệu, không gửi tới model. Các phép tính GPA, điểm dự kiến và tín chỉ được thực hiện bằng công cụ của ứng dụng, thay vì để model tự tính. Trợ lý sử dụng 11 công cụ chỉ đọc để lấy dữ liệu, chạy mô phỏng và tra cứu quy chế.
+Câu hỏi thông dụng bằng tiếng Việt về lịch, điểm, điểm danh, tín chỉ và mô phỏng GPA được ứng dụng trả lời trực tiếp từ dữ liệu, không gửi tới model. Quy định thường gặp được trả lời theo nội dung văn bản kèm nguồn. Các phép tính GPA, điểm dự kiến và tín chỉ được thực hiện bằng công cụ của ứng dụng, thay vì để model tự tính. Trợ lý sử dụng 11 công cụ chỉ đọc để lấy dữ liệu, chạy mô phỏng và tra cứu quy chế.
 
 Ứng dụng đối chiếu số liệu trong câu trả lời với kết quả công cụ. Khi phát hiện lệch, trợ lý thử sửa hoặc trả dữ liệu tính toán trực tiếp. Quy chế có thể kèm tài liệu nguồn, điều khoản và số trang nếu kho kiến thức có thông tin đó. AI vẫn có thể trả lời sai; nếu thiếu dữ liệu, hãy làm mới lịch hoặc bảng điểm rồi hỏi lại.
 
