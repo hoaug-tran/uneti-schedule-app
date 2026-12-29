@@ -1,0 +1,9 @@
+{
+  "publicKey": "untrusted comment: UNETI Schedule Widget\nRWQBAQEBAQEBAYqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29c\n",
+  "release": {
+    "version": "2.0.1",
+    "date": "2026-12-29T00:00:00.000Z",
+    "url": "https://github.com/hoaug-tran/uneti-schedule-app/releases/download/v2.0.1/uneti-schedule-widget-2.0.1-setup.exe",
+    "signature": "untrusted comment: UNETI Schedule Widget\nRUQBAQEBAQEBATxkbWPBjFazziA096aNRwvqQxWUllfek+KGiZFhV9td04w+eM8HmtU9trqKeNtak7Ac8rN+PxHHbb7GruiFFAU=\ntrusted comment: timestamp:1798502400\tfile:uneti-schedule-widget-2.0.1-setup.exe\tversion:2.0.1\n9dq13rT2J9+eaauhSa3TrlFVB+3Oqj3a+bfdxiLsONFB1bpi9pGwtnD8QCwLocumHK8zwjVB2HldKNi50lFRCw==\n"
+  }
+}

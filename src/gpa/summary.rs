@@ -12,7 +12,7 @@ use super::{
 use crate::core::{
     error::{Error, Result},
     format::{course_key_of, number_of},
-    js::{self, num, opt_num},
+    js::{self, num},
 };
 
 const MAX_SUBJECTS: usize = 500;
@@ -123,10 +123,6 @@ impl Gpa {
     }
 }
 
-fn rows_of(subjects: &[Subject]) -> Vec<Value> {
-    subjects.iter().map(|s| s.row.clone()).collect()
-}
-
 fn override_grade(overrides: &Value, key: &str) -> Option<Grade> {
     number_of(&overrides[key]).and_then(grade_of_score)
 }
@@ -208,18 +204,6 @@ pub struct Simulation {
     pub credits: f64,
     pub gpa: f64,
     pub gpa10: Option<f64>,
-    pub subjects: Vec<Subject>,
-}
-
-impl Simulation {
-    pub fn to_json(&self) -> Value {
-        json!({
-            "credits": num(self.credits),
-            "gpa": num(self.gpa),
-            "gpa10": opt_num(self.gpa10),
-            "subjects": rows_of(&self.subjects),
-        })
-    }
 }
 
 pub fn simulate_gpa(subjects: &[Value], overrides: &Value) -> Result<Simulation> {
@@ -229,13 +213,7 @@ pub fn simulate_gpa(subjects: &[Value], overrides: &Value) -> Result<Simulation>
             subject.set_grade(grade);
         }
     }
-    let counted = Gpa::of(
-        simulated
-            .iter()
-            .filter(|s| s.is_passed())
-            .cloned()
-            .collect(),
-    );
+    let counted = Gpa::of(simulated.into_iter().filter(Subject::is_passed).collect());
     let (weighted, credits) = counted
         .subjects
         .iter()
@@ -247,6 +225,5 @@ pub fn simulate_gpa(subjects: &[Value], overrides: &Value) -> Result<Simulation>
         credits: counted.credits,
         gpa: counted.gpa,
         gpa10: (credits != 0.0).then(|| weighted / credits),
-        subjects: simulated,
     })
 }

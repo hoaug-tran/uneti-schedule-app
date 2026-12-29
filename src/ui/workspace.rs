@@ -19,9 +19,10 @@ use crate::{
         schedule::Refresh,
     },
     core::{
-        error::Result,
+        config::WEBVIEW2_DOWNLOAD_URL,
+        error::{Error, Result},
         i18n::{self, Lang, t},
-        logger, runtime,
+        logger, runtime, shell,
     },
     storage::settings::LANGUAGE,
 };
@@ -209,14 +210,31 @@ impl Workspace {
         let login = runtime::run(account::login(self.backend.clone()));
         cx.spawn(
             async move |workspace: WeakEntity<Self>, cx: &mut AsyncApp| {
-                let _ = login.await;
+                let result = login.await;
                 let _ = workspace.update(cx, |workspace, cx| {
                     workspace.is_signing_in = false;
+                    if let Err(error) = result {
+                        workspace.explain_failed_login(&error, cx);
+                    }
                     workspace.check_access(cx);
                 });
             },
         )
         .detach();
+    }
+
+    fn explain_failed_login(&self, error: &Error, cx: &mut Context<Self>) {
+        let failed = |key| Toast::text(Slot::Action, Kind::Error, t(key));
+        let toast = match error {
+            Error::Cancelled | Error::SessionChanged => return,
+            Error::BrowserMissing => failed("loginNeedsBrowser").on_click(|_| {
+                if let Err(error) = shell::open(WEBVIEW2_DOWNLOAD_URL) {
+                    logger::warn(format!("[login] the download did not open: {error}"));
+                }
+            }),
+            _ => failed("loginFailed").lasting(NORMAL),
+        };
+        self.toasts.update(cx, |toasts, cx| toasts.show(toast, cx));
     }
 
     fn check_access(&mut self, cx: &mut Context<Self>) {

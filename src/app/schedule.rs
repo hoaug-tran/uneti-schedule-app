@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     core::{date, error::Result, logger},
-    uneti::schedule::{Freshness, Week},
+    uneti::schedule::Freshness,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,13 +31,12 @@ impl Backend {
             })
     }
 
-    pub async fn load_week(&self, monday: NaiveDate) -> Result<Option<Week>> {
+    pub async fn load_week(&self, monday: NaiveDate) -> Result<Freshness> {
         let result = self.uneti.schedule.refresh(&[monday]).await;
         background::requires_login(self, &result);
-        let weeks = result.inspect_err(|error| {
+        result.inspect_err(|error| {
             logger::warn(format!("[schedule] week was not loaded: {error}"));
-        })?;
-        Ok(weeks.into_iter().next())
+        })
     }
 
     pub async fn refresh_schedule(&self) -> Refresh {
@@ -51,9 +50,7 @@ impl Backend {
         }
         self.send(Event::Reload);
         match result {
-            Ok(weeks) if weeks.iter().all(|week| week.freshness == Freshness::Live) => {
-                Refresh::Live
-            }
+            Ok(Freshness::Live) => Refresh::Live,
             Ok(_) => Refresh::Stale,
             Err(error) => {
                 logger::warn(format!("[schedule] refresh failed: {error}"));

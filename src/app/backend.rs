@@ -16,6 +16,7 @@ pub enum Event {
     LoginSuccess,
     Notify { title: String, body: String },
     Online(bool),
+    Quit,
     Reload,
     ShowWindow,
     ToggleWindow,

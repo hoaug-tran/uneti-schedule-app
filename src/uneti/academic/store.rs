@@ -53,13 +53,6 @@ impl AcademicStore {
         }))
     }
 
-    pub fn subjects(&self) -> Result<Vec<Value>> {
-        Ok(self
-            .load()?
-            .and_then(|results| results["subjects"].as_array().cloned())
-            .unwrap_or_default())
-    }
-
     pub fn clear(&self) -> Result<()> {
         json_file::erase(&self.path)
     }

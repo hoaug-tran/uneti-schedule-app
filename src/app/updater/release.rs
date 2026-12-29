@@ -1,12 +1,8 @@
-use std::collections::HashMap;
-
-use base64::{Engine, engine::general_purpose::STANDARD};
 use minisign_verify::{PublicKey, Signature};
 use reqwest::Client;
 use semver::Version;
 use serde::Deserialize;
 
-const PLATFORM: &str = "windows-x86_64";
 const VERSION_FIELD: &str = "version:";
 const MAX_INSTALLER_BYTES: u64 = 200 * 1024 * 1024;
 
@@ -29,37 +25,10 @@ impl From<reqwest::Error> for Failure {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-struct Download {
-    url: String,
-    signature: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct Manifest {
-    version: Version,
-    platforms: HashMap<String, Download>,
-}
-
-#[derive(Debug, Clone)]
 pub struct Release {
     pub version: Version,
-    download: Download,
-}
-
-impl Manifest {
-    fn newer_than(mut self, installed: &Version) -> Result<Option<Release>, Failure> {
-        if self.version <= *installed {
-            return Ok(None);
-        }
-        let download = self
-            .platforms
-            .remove(PLATFORM)
-            .ok_or_else(|| Failure::Broken(format!("{PLATFORM} is missing")))?;
-        Ok(Some(Release {
-            version: self.version,
-            download,
-        }))
-    }
+    url: String,
+    signature: String,
 }
 
 pub async fn find(
@@ -67,7 +36,7 @@ pub async fn find(
     endpoint: &str,
     installed: &Version,
 ) -> Result<Option<Release>, Failure> {
-    let manifest: Manifest = client
+    let release: Release = client
         .get(endpoint)
         .send()
         .await?
@@ -75,7 +44,7 @@ pub async fn find(
         .json()
         .await
         .map_err(|error| Failure::Broken(error.without_url().to_string()))?;
-    manifest.newer_than(installed)
+    Ok((release.version > *installed).then_some(release))
 }
 
 impl Release {
@@ -84,11 +53,7 @@ impl Release {
         client: &Client,
         mut on_progress: impl FnMut(u64, u64),
     ) -> Result<Vec<u8>, Failure> {
-        let mut response = client
-            .get(&self.download.url)
-            .send()
-            .await?
-            .error_for_status()?;
+        let mut response = client.get(&self.url).send().await?.error_for_status()?;
         let total = response.content_length().unwrap_or_default();
         let mut installer = Vec::new();
         while let Some(chunk) = response.chunk().await? {
@@ -103,29 +68,19 @@ impl Release {
     }
 
     pub fn verify(&self, installer: &[u8], public_key: &str) -> Result<(), Failure> {
-        let untrusted = |error: String| Failure::Untrusted(error);
-        let key = PublicKey::decode(&decode_text(public_key)?)
-            .map_err(|error| untrusted(error.to_string()))?;
-        let signature = Signature::decode(&decode_text(&self.download.signature)?)
-            .map_err(|error| untrusted(error.to_string()))?;
+        let untrusted = |error: minisign_verify::Error| Failure::Untrusted(error.to_string());
+        let key = PublicKey::decode(public_key).map_err(untrusted)?;
+        let signature = Signature::decode(&self.signature).map_err(untrusted)?;
         key.verify(installer, &signature, false)
-            .map_err(|error| untrusted(error.to_string()))?;
+            .map_err(untrusted)?;
         match signed_version(signature.trusted_comment()) {
             Some(version) if version == self.version => Ok(()),
-            version => Err(untrusted(format!(
+            version => Err(Failure::Untrusted(format!(
                 "Announced {} but signed {version:?}",
                 self.version
             ))),
         }
     }
-}
-
-fn decode_text(encoded: &str) -> Result<String, Failure> {
-    STANDARD
-        .decode(encoded.trim())
-        .ok()
-        .and_then(|bytes| String::from_utf8(bytes).ok())
-        .ok_or_else(|| Failure::Untrusted("The signature is not readable".into()))
 }
 
 fn signed_version(comment: &str) -> Option<Version> {
@@ -137,32 +92,43 @@ fn signed_version(comment: &str) -> Option<Version> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
+    use crate::golden;
 
-    fn manifest(version: &str, platform: &str) -> Manifest {
-        serde_json::from_value(json!({
-            "version": version,
-            "notes": "",
-            "platforms": { platform: { "url": "https://x/setup.exe", "signature": "c2ln" } },
-        }))
-        .unwrap()
+    fn release() -> Release {
+        let release = golden::load("update-release")["release"].take();
+        serde_json::from_value(release).unwrap()
+    }
+
+    fn public_key() -> String {
+        golden::load("update-release")["publicKey"]
+            .as_str()
+            .unwrap()
+            .to_owned()
     }
 
     #[test]
-    fn offers_only_newer_versions() {
-        let installed = Version::new(2, 0, 0);
-        let newer = |version: &str| manifest(version, PLATFORM).newer_than(&installed);
-        assert_eq!(
-            newer("2.0.1").unwrap().unwrap().version,
-            Version::new(2, 0, 1)
-        );
-        assert!(newer("2.0.0").unwrap().is_none());
-        assert!(newer("2.0.0-beta.1").unwrap().is_none());
-        assert!(newer("1.9.6").unwrap().is_none());
-        let elsewhere = manifest("2.0.1", "linux-x86_64").newer_than(&installed);
-        assert!(matches!(elsewhere, Err(Failure::Broken(_))));
+    fn accepts_what_the_release_script_signed() {
+        assert_eq!(release().verify(b"installer", &public_key()), Ok(()));
+    }
+
+    #[test]
+    fn refuses_installers_that_were_not_signed_for_this_version() {
+        let is_refused = |release: Release, installer: &[u8], key: &str| {
+            matches!(release.verify(installer, key), Err(Failure::Untrusted(_)))
+        };
+        assert!(is_refused(release(), b"changed", &public_key()));
+        assert!(is_refused(release(), b"installer", ""));
+        let renamed = Release {
+            version: Version::new(9, 0, 0),
+            ..release()
+        };
+        assert!(is_refused(renamed, b"installer", &public_key()));
+        let unsigned = Release {
+            signature: String::new(),
+            ..release()
+        };
+        assert!(is_refused(unsigned, b"installer", &public_key()));
     }
 
     #[test]
@@ -171,15 +137,5 @@ mod tests {
         assert_eq!(signed_version(comment), Some(Version::new(2, 0, 1)));
         assert_eq!(signed_version("timestamp:1\tfile:setup.exe"), None);
         assert_eq!(signed_version("version:latest"), None);
-    }
-
-    #[test]
-    fn refuses_unsigned_installers() {
-        let release = manifest("2.0.1", PLATFORM)
-            .newer_than(&Version::new(2, 0, 0))
-            .unwrap()
-            .unwrap();
-        let result = release.verify(b"installer", "");
-        assert!(matches!(result, Err(Failure::Untrusted(_))));
     }
 }

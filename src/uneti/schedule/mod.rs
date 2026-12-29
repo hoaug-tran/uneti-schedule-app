@@ -4,7 +4,6 @@ mod store;
 use std::sync::Arc;
 
 use chrono::{Days, NaiveDate};
-use serde_json::Value;
 use tokio::sync::Mutex;
 
 #[cfg(test)]
@@ -35,11 +34,6 @@ pub enum Freshness {
     AuthExpired,
 }
 
-pub struct Week {
-    pub freshness: Freshness,
-    pub entry: Value,
-}
-
 pub struct ScheduleService {
     api: Arc<Api>,
     session: Arc<Session>,
@@ -64,47 +58,41 @@ impl ScheduleService {
         }
     }
 
-    pub async fn refresh_current(&self) -> Result<Vec<Week>> {
+    pub async fn refresh_current(&self) -> Result<Freshness> {
         let monday = date::start_of_week(date::vietnam_now().date());
         self.refresh(&[monday, monday + Days::new(DAYS_PER_WEEK)])
             .await
     }
 
-    pub async fn refresh(&self, mondays: &[NaiveDate]) -> Result<Vec<Week>> {
+    pub async fn refresh(&self, mondays: &[NaiveDate]) -> Result<Freshness> {
         let _turn = self.in_flight.lock().await;
         let snapshot = self.session.capture();
-        let cached: Vec<Option<Value>> = mondays
-            .iter()
-            .map(|monday| self.store.week(&date::ymd(*monday)))
-            .collect::<Result<_>>()?;
-        match self.download(mondays).await {
-            Ok(entries) => Ok(entries
-                .into_iter()
-                .map(|entry| Week {
-                    freshness: Freshness::Live,
-                    entry,
-                })
-                .collect()),
-            Err(error) => {
-                snapshot.ensure_active()?;
-                let freshness = if error.is_auth() {
-                    Freshness::AuthExpired
-                } else {
-                    Freshness::Cached
-                };
-                let Some(entries) = cached.into_iter().collect::<Option<Vec<_>>>() else {
-                    return Err(error);
-                };
-                logger::info(format!("[schedule] using saved weeks: {error}"));
-                Ok(entries
-                    .into_iter()
-                    .map(|entry| Week { freshness, entry })
-                    .collect())
-            }
+        let is_saved = self.has_saved(mondays)?;
+        let Err(error) = self.download(mondays).await else {
+            return Ok(Freshness::Live);
+        };
+        snapshot.ensure_active()?;
+        if !is_saved {
+            return Err(error);
         }
+        logger::info(format!("[schedule] using saved weeks: {error}"));
+        Ok(if error.is_auth() {
+            Freshness::AuthExpired
+        } else {
+            Freshness::Cached
+        })
     }
 
-    async fn download(&self, mondays: &[NaiveDate]) -> Result<Vec<Value>> {
+    fn has_saved(&self, mondays: &[NaiveDate]) -> Result<bool> {
+        for monday in mondays {
+            if self.store.week(&date::ymd(*monday))?.is_none() {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    async fn download(&self, mondays: &[NaiveDate]) -> Result<()> {
         let snapshot = self.session.capture();
         let owner = self
             .account
@@ -124,34 +112,19 @@ impl ScheduleService {
         }
         let now = date::now_ms();
         let mut weeks = mapping::group_by_week(classes, exams, now);
-        let requested = mondays
-            .iter()
-            .map(|monday| {
-                weeks
-                    .entry(date::ymd(*monday))
-                    .or_insert_with(|| mapping::week_entry(*monday, Vec::new(), now))
-                    .clone()
-            })
-            .collect();
-        self.store.replace(&weeks, &owner, &snapshot)?;
-        Ok(requested)
+        for monday in mondays {
+            weeks
+                .entry(date::ymd(*monday))
+                .or_insert_with(|| mapping::week_entry(*monday, Vec::new(), now));
+        }
+        self.store.replace(&weeks, &owner, &snapshot)
     }
-}
-
-pub fn monday_from(offset: i64, base: Option<&str>) -> Result<NaiveDate> {
-    let day = match base {
-        Some(text) => date::parse_js_date(text)
-            .ok_or_else(|| Error::new("Invalid schedule date"))?
-            .date_naive(),
-        None => date::vietnam_now().date(),
-    };
-    day.checked_add_signed(chrono::Duration::weeks(offset))
-        .map(date::start_of_week)
-        .ok_or_else(|| Error::new("Invalid week offset"))
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::Value;
+
     use super::*;
     use crate::golden;
 
@@ -178,12 +151,5 @@ mod tests {
             .collect::<serde_json::Map<_, _>>()
             .into();
         golden::assert_same("weeks", &golden["weeks"], &actual);
-    }
-
-    #[test]
-    fn moves_whole_weeks_from_any_day() {
-        let sunday = monday_from(1, Some("2025-12-28T10:00:00")).unwrap();
-        assert_eq!(date::ymd(sunday), "2025-12-29");
-        assert!(monday_from(0, Some("not a date")).is_err());
     }
 }

@@ -60,7 +60,14 @@ fn matches_the_javascript_results() {
                 let CourseRecords { courses, stats } = resolve_course_records(&rows);
                 json!({ "courses": courses, "stats": stats_json(&stats) })
             }
-            "simulateGpa" => simulate_gpa(&rows, &args[1])?.to_json(),
+            "simulateGpa" => {
+                let simulation = simulate_gpa(&rows, &args[1])?;
+                json!({
+                    "credits": num(simulation.credits),
+                    "gpa": num(simulation.gpa),
+                    "gpa10": opt_num(simulation.gpa10),
+                })
+            }
             "planGpa" => plan_gpa(&rows, &args[1])?,
             "solveCustomGpaPlan" => {
                 let keys: Vec<String> = serde_json::from_value(args[2].clone())?;

@@ -64,3 +64,31 @@ pub fn t_with(key: &str, params: &[(&str, &Value)]) -> String {
         text.replace(&format!("{{{name}}}"), &js::text(value))
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+
+    fn placeholders(text: &str) -> BTreeSet<&str> {
+        text.split('{')
+            .skip(1)
+            .filter_map(|part| Some(part.split_once('}')?.0))
+            .collect()
+    }
+
+    #[test]
+    fn both_languages_say_the_same_things() {
+        let languages = [Lang::Vi, Lang::En].map(|lang| TRANSLATIONS[lang.code()].as_object());
+        let [Some(vi), Some(en)] = languages else {
+            panic!("both languages are translated");
+        };
+        assert!(vi.keys().eq(en.keys()));
+        for key in vi.keys() {
+            let (vi, en) = (t_in(Lang::Vi, key), t_in(Lang::En, key));
+            assert!(!vi.is_empty() && !en.is_empty(), "{key}");
+            assert_eq!(placeholders(vi), placeholders(en), "{key}");
+        }
+    }
+}

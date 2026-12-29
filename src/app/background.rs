@@ -9,7 +9,7 @@ use super::{
 };
 use crate::{
     core::{date, error::Result, logger, runtime::spawn},
-    uneti::schedule::{Freshness, Week},
+    uneti::schedule::Freshness,
 };
 
 const REFRESH_INTERVAL: Duration = Duration::from_secs(60 * 60);
@@ -60,11 +60,9 @@ async fn refresh(backend: &Backend) {
     }
 }
 
-pub fn requires_login(backend: &Backend, result: &Result<Vec<Week>>) -> bool {
+pub fn requires_login(backend: &Backend, result: &Result<Freshness>) -> bool {
     let is_expired = match result {
-        Ok(weeks) => weeks
-            .iter()
-            .any(|week| week.freshness == Freshness::AuthExpired),
+        Ok(freshness) => *freshness == Freshness::AuthExpired,
         Err(error) => error.is_auth(),
     };
     if is_expired {

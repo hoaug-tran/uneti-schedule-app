@@ -1,6 +1,5 @@
 use chrono::{
-    DateTime, Datelike, Days, FixedOffset, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeZone,
-    Utc,
+    Datelike, Days, FixedOffset, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc,
 };
 use serde_json::Value;
 
@@ -59,19 +58,6 @@ pub fn parse_ymd(text: &str) -> Option<NaiveDate> {
 
 pub fn week_key(day: NaiveDate) -> String {
     ymd(start_of_week(day))
-}
-
-pub fn parse_js_date(text: &str) -> Option<DateTime<Local>> {
-    if let Some(day) = parse_ymd(text) {
-        return Some(day.and_time(NaiveTime::MIN).and_utc().with_timezone(&Local));
-    }
-    if let Ok(instant) = DateTime::parse_from_rfc3339(text) {
-        return Some(instant.with_timezone(&Local));
-    }
-    ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%dT%H:%M"]
-        .iter()
-        .find_map(|format| NaiveDateTime::parse_from_str(text, format).ok())
-        .and_then(|local| Local.from_local_datetime(&local).earliest())
 }
 
 pub fn local_midnight_iso(day: NaiveDate) -> String {

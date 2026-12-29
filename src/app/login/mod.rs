@@ -22,6 +22,7 @@ pub struct SignedIn {
 }
 
 pub async fn sign_in(backend: &Backend) -> Result<()> {
+    wry::webview_version().map_err(|_| Error::BrowserMissing)?;
     let session = backend.uneti.session.capture();
     let (sender, receiver) = oneshot::channel();
     let data_dir = backend.paths.browser.clone();
@@ -29,9 +30,7 @@ pub async fn sign_in(backend: &Backend) -> Result<()> {
     thread::Builder::new()
         .name("login".into())
         .spawn(move || browser::run(LOGIN_URL, data_dir, &watched, sender))?;
-    let signed_in = receiver
-        .await
-        .map_err(|_| Error::new("Login cancelled"))??;
+    let signed_in = receiver.await.map_err(|_| Error::Cancelled)??;
     session.ensure_active()?;
     save(backend, signed_in)
 }

@@ -5,6 +5,8 @@ use serde::{Serialize, Serializer};
 #[derive(Debug, Clone, PartialEq)]
 pub enum Error {
     AuthExpired(String),
+    BrowserMissing,
+    Cancelled,
     SessionChanged,
     Message(String),
 }
@@ -25,6 +27,8 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::AuthExpired(message) | Self::Message(message) => f.write_str(message),
+            Self::BrowserMissing => f.write_str("WebView2 is not installed"),
+            Self::Cancelled => f.write_str("Cancelled"),
             Self::SessionChanged => f.write_str("Session changed"),
         }
     }

@@ -8,6 +8,7 @@ pub mod instance;
 mod leftovers;
 mod login;
 pub mod network;
+pub mod notification;
 mod paths;
 mod reminders;
 pub mod schedule;

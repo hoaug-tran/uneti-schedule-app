@@ -1,9 +1,6 @@
 use std::{
     future::Future,
-    sync::{
-        Mutex, MutexGuard, PoisonError,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant},
 };
 
@@ -34,7 +31,6 @@ pub struct AccountFlow {
     logout: Mutex<Option<SharedTask>>,
     services: Mutex<CancellationToken>,
     last_prompt: Mutex<Option<Instant>>,
-    needs_login: AtomicBool,
 }
 
 fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -53,14 +49,6 @@ where
 }
 
 impl AccountFlow {
-    pub fn needs_login(&self) -> bool {
-        self.needs_login.load(Ordering::Relaxed)
-    }
-
-    fn set_needs_login(&self, needed: bool) {
-        self.needs_login.store(needed, Ordering::Relaxed);
-    }
-
     fn may_prompt(&self) -> bool {
         let mut last_prompt = lock(&self.last_prompt);
         if last_prompt.is_some_and(|time| time.elapsed() < PROMPT_INTERVAL) {
@@ -99,16 +87,12 @@ async fn complete_login(backend: Backend) -> Result<()> {
     }
     let result = login_and_load(&backend).await;
     backend.send(Event::ShowWindow);
-    result.map_err(|error| {
-        logger::error(format!("[login] failed: {error}"));
-        Error::new("Login failed or cancelled")
-    })
+    result.inspect_err(|error| logger::error(format!("[login] failed: {error}")))
 }
 
 async fn login_and_load(backend: &Backend) -> Result<()> {
     login::sign_in(backend).await?;
     let snapshot = backend.uneti.session.capture();
-    backend.account.set_needs_login(false);
     start_services(backend);
     match backend.uneti.schedule.refresh_current().await {
         Ok(_) => {
@@ -160,7 +144,6 @@ pub fn require_login(backend: &Backend, reason: &str) {
     logger::warn(format!("[account] login required: {reason}"));
     backend.uneti.session.invalidate();
     backend.account.stop_services();
-    backend.account.set_needs_login(true);
     backend.send(Event::LoginRequired);
     backend.notify_when_in_background(t("title"), t("sessionExpiredNotification"));
 }

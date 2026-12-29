@@ -14,7 +14,7 @@ mod window;
 mod workspace;
 
 use futures_util::{Stream, StreamExt};
-use gpui::{App, AsyncApp, Entity, Global, QuitMode, SystemNotification};
+use gpui::{App, AsyncApp, Entity, Global, QuitMode};
 
 use self::{assets::Assets, workspace::Workspace};
 use crate::{
@@ -22,14 +22,12 @@ use crate::{
         self, APP_ID, APP_NAME,
         backend::{Backend, Event},
         background,
-        instance::Instance,
-        network,
+        instance::{Instance, Request},
+        network, notification,
         tray::{Command, Tray},
     },
     core::{debug_env, logger},
 };
-
-const NOTIFICATION_TAG: &str = "uneti";
 
 struct TrayIcon(Tray);
 
@@ -91,13 +89,17 @@ fn create_tray(backend: &Backend, cx: &mut App) {
 
 fn forward_system_events(backend: &Backend, instance: Instance, cx: &mut App) {
     let sender = backend.clone();
-    instance.on_repeated_launch(move || sender.send(Event::ShowWindow));
+    instance.on_request(move |request| {
+        sender.send(match request {
+            Request::Show => Event::ShowWindow,
+            Request::Quit => Event::Quit,
+        });
+    });
     let sender = backend.clone();
     network::on_change(move |is_online| sender.send(Event::Online(is_online)));
     let wakened = backend.clone();
     cx.on_system_wake(move |_| background::refresh_after_sleep(&wakened))
         .detach();
-    cx.on_system_notification_response(|_, cx| window::show(cx));
 }
 
 fn handle(event: Event, backend: &Backend, workspace: &Entity<Workspace>, cx: &mut App) {
@@ -115,11 +117,11 @@ fn handle(event: Event, backend: &Backend, workspace: &Entity<Workspace>, cx: &m
             let updates = workspace.read(cx).updates.clone();
             updates.update(cx, |updates, cx| updates.handle(event, cx));
         }
-        Event::Notify { title, body } => notify(title, body, cx),
+        Event::Notify { title, body } => notify(&title, &body, backend),
         Event::ShowWindow => window::show(cx),
         Event::ToggleWindow => window::toggle(cx),
         Event::LanguageChanged => refresh_tray(backend, cx),
-        Event::Tray(Command::Exit) => cx.quit(),
+        Event::Quit | Event::Tray(Command::Exit) => cx.quit(),
         Event::Tray(command) => {
             command.run(backend);
             refresh_tray(backend, cx);
@@ -133,15 +135,14 @@ fn refresh_tray(backend: &Backend, cx: &App) {
     }
 }
 
-fn notify(title: String, body: String, cx: &App) {
+fn notify(title: &str, body: &str, backend: &Backend) {
     if debug_env::is_unattended() {
         logger::info(format!("[notification] {title}: {body}"));
         return;
     }
-    cx.show_system_notification(SystemNotification {
-        tag: NOTIFICATION_TAG.into(),
-        title: title.into(),
-        body: body.into(),
-        actions: Vec::new(),
-    });
+    let sender = backend.clone();
+    let on_click = move || sender.send(Event::ShowWindow);
+    if let Err(error) = notification::show(title, body, on_click) {
+        logger::warn(format!("[notification] was not shown: {error}"));
+    }
 }

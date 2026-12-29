@@ -20,16 +20,6 @@ pub enum Level {
 }
 
 impl Level {
-    pub fn parse(name: &str) -> Option<Self> {
-        match name {
-            "debug" => Some(Self::Debug),
-            "info" => Some(Self::Info),
-            "warn" => Some(Self::Warn),
-            "error" => Some(Self::Error),
-            _ => None,
-        }
-    }
-
     fn label(self) -> &'static str {
         match self {
             Self::Debug => "DEBUG",

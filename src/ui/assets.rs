@@ -38,7 +38,6 @@ icons! {
     Calculator => "calculator",
     CalendarCheck => "calendar-check-2",
     CalendarOff => "calendar-off",
-    Check => "check",
     ChevronDown => "chevron-down",
     ChevronLeft => "chevron-left",
     ChevronRight => "chevron-right",

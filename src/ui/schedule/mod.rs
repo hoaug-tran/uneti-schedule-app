@@ -115,16 +115,12 @@ impl Schedule {
         })
     }
 
-    fn finish(
-        &mut self,
-        result: Result<Option<crate::uneti::schedule::Week>, Error>,
-        cx: &mut Context<Self>,
-    ) {
+    fn finish(&mut self, result: Result<Freshness, Error>, cx: &mut Context<Self>) {
         self.is_loading = false;
         self.reload(cx);
         let failure = match result {
-            Ok(Some(week)) if week.freshness == Freshness::Live => return,
-            Ok(Some(week)) if week.freshness == Freshness::AuthExpired => LoadFailure::SignedOut,
+            Ok(Freshness::Live) => return,
+            Ok(Freshness::AuthExpired) => LoadFailure::SignedOut,
             Err(error) if error.is_auth() => LoadFailure::SignedOut,
             _ if self.week.is_some() => LoadFailure::Saved,
             _ => LoadFailure::Empty,
