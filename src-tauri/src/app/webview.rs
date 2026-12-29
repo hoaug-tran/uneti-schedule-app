@@ -1,9 +1,10 @@
 use std::path::PathBuf;
 
-use tauri::{AppHandle, WebviewWindowBuilder, Wry, webview::PlatformWebview};
+use tauri::{AppHandle, WebviewWindow, WebviewWindowBuilder, Wry, webview::PlatformWebview};
 use webview2_com::{
     Microsoft::Web::WebView2::Win32::{
-        COREWEBVIEW2_PERMISSION_STATE_DENY, ICoreWebView2, ICoreWebView2Settings,
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+        COREWEBVIEW2_PERMISSION_STATE_DENY, ICoreWebView2, ICoreWebView2_19, ICoreWebView2Settings,
         ICoreWebView2Settings3, ICoreWebView2Settings4, ICoreWebView2Settings6,
     },
     PermissionRequestedEventHandler,
@@ -36,6 +37,26 @@ pub fn lock_down(webview: PlatformWebview) {
     if let Err(error) = result {
         logger::error(format!("[webview] could not be locked down: {error}"));
     }
+}
+
+pub fn set_low_memory(window: &WebviewWindow, is_low: bool) {
+    let level = if is_low {
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+    } else {
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+    };
+    let _ = window.with_webview(move |webview| {
+        let result = unsafe {
+            webview
+                .controller()
+                .CoreWebView2()
+                .and_then(|core| core.cast::<ICoreWebView2_19>())
+                .and_then(|core| core.SetMemoryUsageTargetLevel(level))
+        };
+        if let Err(error) = result {
+            logger::warn(format!("[webview] memory target was not set: {error}"));
+        }
+    });
 }
 
 unsafe fn deny_permissions(core: &ICoreWebView2) -> Result<()> {

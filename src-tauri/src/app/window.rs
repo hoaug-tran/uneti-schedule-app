@@ -79,7 +79,7 @@ fn watch_events(window: &WebviewWindow) {
     window.on_window_event(move |event| match event {
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
-            let _ = main.hide();
+            hide_window(&main);
         }
         WindowEvent::Focused(false) => hide_after_blur(main.clone()),
         _ => {}
@@ -93,7 +93,7 @@ fn hide_after_blur(window: WebviewWindow) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(BLUR_HIDE_DELAY).await;
         if !is_foreground(&window) {
-            let _ = window.hide();
+            hide_window(&window);
         }
     });
 }
@@ -115,8 +115,13 @@ pub fn is_in_front(app: &AppHandle) -> bool {
 
 pub fn hide(app: &AppHandle) {
     if let Some(window) = main_window(app) {
-        let _ = window.hide();
+        hide_window(&window);
     }
+}
+
+fn hide_window(window: &WebviewWindow) {
+    let _ = window.hide();
+    webview::set_low_memory(window, true);
 }
 
 pub fn show(app: &AppHandle) {
@@ -126,6 +131,7 @@ pub fn show(app: &AppHandle) {
     if let Some(monitor) = monitor_at_cursor(app) {
         let _ = center_on(&window, &monitor);
     }
+    webview::set_low_memory(&window, false);
     let _ = window.show();
     let _ = window.set_focus();
 }
