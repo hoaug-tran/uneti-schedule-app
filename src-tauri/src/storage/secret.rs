@@ -14,7 +14,10 @@ use crate::core::error::{Error, Result};
 const PREFIX: &str = "v2:";
 
 pub fn encrypt(plain: &str) -> Result<String> {
-    Ok(format!("{PREFIX}{}", STANDARD.encode(protect(plain.as_bytes())?)))
+    Ok(format!(
+        "{PREFIX}{}",
+        STANDARD.encode(protect(plain.as_bytes())?)
+    ))
 }
 
 pub fn decrypt(sealed: &str) -> Result<String> {

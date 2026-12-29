@@ -78,7 +78,10 @@ pub fn local_midnight_iso(day: NaiveDate) -> String {
     Local
         .from_local_datetime(&day.and_time(NaiveTime::MIN))
         .earliest()
-        .map_or_else(|| day.and_time(NaiveTime::MIN).and_utc(), |local| local.to_utc())
+        .map_or_else(
+            || day.and_time(NaiveTime::MIN).and_utc(),
+            |local| local.to_utc(),
+        )
         .format("%Y-%m-%dT%H:%M:%S%.3fZ")
         .to_string()
 }

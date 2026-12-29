@@ -22,8 +22,7 @@ use super::{
     session::{Session, Snapshot},
 };
 use crate::core::{
-    config,
-    date,
+    config, date,
     error::{Error, Result},
     logger,
 };
@@ -106,7 +105,8 @@ impl AcademicService {
             self.api.get(Endpoint::SemesterGpa, &params, snapshot),
             self.api.get_optional(Endpoint::Schedule, &params, snapshot),
             self.curriculum(student_id, snapshot),
-            self.api.get_optional(Endpoint::Attendance, &params, snapshot),
+            self.api
+                .get_optional(Endpoint::Attendance, &params, snapshot),
         )?;
         let curriculum = checked_rows(curriculum)?;
         let major_curriculum = self

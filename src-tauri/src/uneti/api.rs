@@ -1,7 +1,10 @@
-use std::{sync::Arc, time::{Duration, Instant}};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use reqwest::{
-    Client, StatusCode,
+    Client, ClientBuilder, StatusCode,
     header::{COOKIE, HeaderMap, HeaderValue, ORIGIN, REFERER},
     redirect::Policy,
 };
@@ -9,10 +12,12 @@ use serde_json::Value;
 
 use super::{cookies::CookieStore, endpoint::Endpoint, session::Snapshot};
 use crate::core::{
+    debug_env,
     error::{Error, Result},
     logger,
 };
 
+const API_HOST: &str = "apiv3.uneti.edu.vn";
 const TIMEOUT: Duration = Duration::from_secs(15);
 const SITE_ORIGIN: &str = "https://support.uneti.edu.vn";
 const SITE_REFERER: &str = "https://support.uneti.edu.vn/";
@@ -28,14 +33,13 @@ impl Api {
         let mut headers = HeaderMap::new();
         headers.insert(ORIGIN, HeaderValue::from_static(SITE_ORIGIN));
         headers.insert(REFERER, HeaderValue::from_static(SITE_REFERER));
-        let client = Client::builder()
+        let builder = Client::builder()
             .user_agent(USER_AGENT)
             .default_headers(headers)
             .redirect(Policy::none())
             .https_only(true)
-            .timeout(TIMEOUT)
-            .build()
-            .expect("http client");
+            .timeout(TIMEOUT);
+        let client = with_test_server(builder).build().expect("http client");
         Self { client, cookies }
     }
 
@@ -113,6 +117,15 @@ impl Api {
                 "Invalid response envelope from {label}"
             )))
         }
+    }
+}
+
+fn with_test_server(builder: ClientBuilder) -> ClientBuilder {
+    match debug_env::var("UNETI_TEST_SERVER").and_then(|address| address.parse().ok()) {
+        Some(address) => builder
+            .resolve(API_HOST, address)
+            .danger_accept_invalid_certs(true),
+        None => builder,
     }
 }
 

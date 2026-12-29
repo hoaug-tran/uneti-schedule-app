@@ -59,12 +59,7 @@ impl Uneti {
                 account.clone(),
                 schedules,
             ),
-            academic: AcademicService::new(
-                api.clone(),
-                session.clone(),
-                account.clone(),
-                results,
-            ),
+            academic: AcademicService::new(api.clone(), session.clone(), account.clone(), results),
             session,
             cookies,
             account,
@@ -78,7 +73,11 @@ impl Uneti {
         };
         let snapshot = self.session.capture();
         self.api
-            .get(Endpoint::Schedule, &[(STUDENT_PARAM, &student_id)], &snapshot)
+            .get(
+                Endpoint::Schedule,
+                &[(STUDENT_PARAM, &student_id)],
+                &snapshot,
+            )
             .await
             .map(drop)
     }

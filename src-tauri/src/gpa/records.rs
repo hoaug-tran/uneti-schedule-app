@@ -84,7 +84,11 @@ pub struct CourseRecords {
 
 pub fn resolve_course_records(subjects: &[Value]) -> CourseRecords {
     let mut grouped: IndexMap<String, Vec<Attempt>> = IndexMap::new();
-    for (index, row) in subjects.iter().enumerate().filter(|(_, row)| row.is_object()) {
+    for (index, row) in subjects
+        .iter()
+        .enumerate()
+        .filter(|(_, row)| row.is_object())
+    {
         let key = match course_key_of(row) {
             key if key.is_empty() => match js::text_or_empty(&row["subjectName"]) {
                 name if name.is_empty() => format!("row_{index}"),
@@ -125,7 +129,9 @@ fn course_record(key: String, mut attempts: Vec<Attempt>, stats: &mut CourseStat
             best = Some(index);
         }
     }
-    let had_failed = graded.iter().any(|&index| is_attempt_failed(&attempts[index].row));
+    let had_failed = graded
+        .iter()
+        .any(|&index| is_attempt_failed(&attempts[index].row));
     let is_pending = attempts[0].pending;
     let displayed = if is_pending { 0 } else { best.unwrap_or(0) };
     let shown = &attempts[displayed].row;
@@ -181,7 +187,10 @@ fn course_record(key: String, mut attempts: Vec<Attempt>, stats: &mut CourseStat
             ))
         })
         .collect();
-    let previous: Vec<&Value> = described.iter().filter(|a| a["isDisplayed"] != true).collect();
+    let previous: Vec<&Value> = described
+        .iter()
+        .filter(|a| a["isDisplayed"] != true)
+        .collect();
     let first = graded
         .iter()
         .copied()

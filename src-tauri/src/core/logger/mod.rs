@@ -97,9 +97,7 @@ mod tests {
     fn matches_the_previous_log_format() {
         golden::check("logger", |name, args| match name {
             "sanitizeLogText" => Ok(redact_text(args[0].as_str().unwrap_or_default()).into()),
-            "formatMessage" => {
-                Ok(format_line(golden::NOW, Level::Info, "hello", &args[0]).into())
-            }
+            "formatMessage" => Ok(format_line(golden::NOW, Level::Info, "hello", &args[0]).into()),
             _ => unreachable!("unknown case {name}"),
         });
     }

@@ -22,9 +22,16 @@ pub type Weeks = IndexMap<String, Value>;
 
 pub fn group_by_week(classes: &[Value], exams: &[Value], now: i64) -> Weeks {
     let mut grouped: IndexMap<NaiveDate, Vec<Value>> = IndexMap::new();
-    for item in classes.iter().map(class_item).chain(exams.iter().map(exam_item)) {
+    for item in classes
+        .iter()
+        .map(class_item)
+        .chain(exams.iter().map(exam_item))
+    {
         if let Some(day) = item["day"].as_str().and_then(date::parse_ymd) {
-            grouped.entry(date::start_of_week(day)).or_default().push(item);
+            grouped
+                .entry(date::start_of_week(day))
+                .or_default()
+                .push(item);
         }
     }
     grouped
@@ -72,7 +79,10 @@ fn joined(parts: [&Value; 2]) -> String {
 }
 
 fn room_name(room: &str) -> String {
-    regex!(r"^Phòng học\/", "i").replace(room, "").trim().to_owned()
+    regex!(r"^Phòng học\/", "i")
+        .replace(room, "")
+        .trim()
+        .to_owned()
 }
 
 fn periods(from: &Value, to: &Value) -> Vec<i64> {

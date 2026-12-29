@@ -120,9 +120,10 @@ impl ScheduleService {
 
     async fn download(&self, mondays: &[NaiveDate]) -> Result<Vec<Value>> {
         let snapshot = self.session.capture();
-        let owner = self.account.student_id()?.ok_or_else(|| {
-            Error::AuthExpired("Session expired: no student logged in".into())
-        })?;
+        let owner = self
+            .account
+            .student_id()?
+            .ok_or_else(|| Error::AuthExpired("Session expired: no student logged in".into()))?;
         let params = [(STUDENT_PARAM, owner.as_str())];
         let (classes, exams) = tokio::try_join!(
             self.api.get(Endpoint::Schedule, &params, &snapshot),

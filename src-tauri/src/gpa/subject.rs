@@ -46,7 +46,12 @@ pub fn parse_semester_order(name: &Value) -> i64 {
         .group(name, 1)
         .and_then(|year| year.parse::<i64>().ok())
         .unwrap_or(0);
-    if regex!(r"hockyphu|ky\s*phu|học\s*kỳ\s*phụ|kỳ\s*hè|ky\s*he|summer", "i").test(name) {
+    if regex!(
+        r"hockyphu|ky\s*phu|học\s*kỳ\s*phụ|kỳ\s*hè|ky\s*he|summer",
+        "i"
+    )
+    .test(name)
+    {
         return start_year * ORDERS_PER_YEAR + SUMMER_TERM;
     }
     let before_paren = regex!(r"\([^)]*\)", "g").replace_all(name, " ");

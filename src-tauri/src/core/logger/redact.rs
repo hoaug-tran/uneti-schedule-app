@@ -28,8 +28,8 @@ pub fn redact_text(text: &str) -> String {
         "g"
     )
     .replace_all(&text, "[REDACTED_KEY]");
-    let text = regex!(r"(Bearer\s+)(?!\[REDACTED\])[^\s;\[\]]+", "gi")
-        .replace_all(&text, "$1[REDACTED]");
+    let text =
+        regex!(r"(Bearer\s+)(?!\[REDACTED\])[^\s;\[\]]+", "gi").replace_all(&text, "$1[REDACTED]");
     regex!(
         r#"(["']?(?:password|passwd|pwd|api_?key|token|access_token|refresh_token|cookie|cookies|studentId|student_id|maSinhVien|masv|secret|session)["']?\s*[:=]\s*["']?)(?!\[REDACTED(?:_JWT|_KEY)?\])[^"',;\s}\[\]]+(["']?)"#,
         "gi"

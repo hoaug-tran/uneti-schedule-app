@@ -27,9 +27,10 @@ pub fn difference(path: &str, expected: &Value, actual: &Value) -> Option<String
             .zip(b)
             .enumerate()
             .find_map(|(index, (a, b))| difference(&format!("{path}[{index}]"), a, b)),
-        (Value::Object(a), Value::Object(b)) => a.keys().chain(b.keys()).find_map(|key| {
-            difference(&format!("{path}.{key}"), &expected[key], &actual[key])
-        }),
+        (Value::Object(a), Value::Object(b)) => a
+            .keys()
+            .chain(b.keys())
+            .find_map(|key| difference(&format!("{path}.{key}"), &expected[key], &actual[key])),
         _ => (expected != actual).then(|| format!("{path}: expected {expected}, got {actual}")),
     }
 }
@@ -63,7 +64,10 @@ pub fn check_cases(cases: &[Value], run: impl Fn(&str, &[Value]) -> Result<Value
             };
             problem.map(|problem| {
                 let args = Value::from(args.to_vec()).to_string();
-                format!("{problem}\n    args {}", &args[..args.floor_char_boundary(1500)])
+                format!(
+                    "{problem}\n    args {}",
+                    &args[..args.floor_char_boundary(1500)]
+                )
             })
         })
         .collect();

@@ -1,48 +1,43 @@
 use std::{thread, time::Duration};
 
-use serde_json::{Value, json};
 use tauri::{
     AppHandle, LogicalSize, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewUrl,
     WebviewWindow, WebviewWindowBuilder, WindowEvent,
-    webview::{Color, NewWindowResponse, PlatformWebview},
+    webview::{Color, NewWindowResponse},
 };
-use webview2_com::Microsoft::Web::WebView2::Win32::{
-    ICoreWebView2Settings3, ICoreWebView2Settings4, ICoreWebView2Settings6,
-};
-use windows::{
-    Win32::{
-        Graphics::Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute},
-        UI::WindowsAndMessaging::GetForegroundWindow,
-    },
-    core::Interface,
+use windows::Win32::{
+    Graphics::Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute},
+    UI::WindowsAndMessaging::GetForegroundWindow,
 };
 
-use crate::debug_env;
+use super::webview;
+use crate::core::{
+    debug_env,
+    error::{Error, Result},
+};
 
 pub const MAIN: &str = "main";
+pub const BACKGROUND: Color = Color(0x14, 0x14, 0x14, 0xff);
 
 const APP_HOST: &str = "tauri.localhost";
-const BACKGROUND: Color = Color(0x14, 0x14, 0x14, 0xff);
 const WIDTH: f64 = 800.0;
 const HEIGHT: f64 = 610.0;
 const MAX_REQUESTED_HEIGHT: f64 = 10_000.0;
 const BLUR_HIDE_DELAY: Duration = Duration::from_millis(150);
 const PROFILE_RELEASE_ATTEMPTS: u32 = 40;
 const PROFILE_RELEASE_INTERVAL: Duration = Duration::from_millis(250);
-const WRY_DEFAULT_BROWSER_ARGS: &str =
-    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
 
 pub fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(MAIN)
 }
 
-pub fn create_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+pub fn create_main(app: &AppHandle) -> tauri::Result<()> {
     let window = build_once_profile_is_released(app)?;
-    window.with_webview(disable_browser_features)?;
+    window.with_webview(webview::lock_down)?;
     round_corners(&window);
-    watch_window_events(&window);
+    watch_events(&window);
     show(app);
-    Ok(window)
+    Ok(())
 }
 
 fn build_once_profile_is_released(app: &AppHandle) -> tauri::Result<WebviewWindow> {
@@ -70,17 +65,10 @@ fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .devtools(cfg!(debug_assertions))
         .on_navigation(|url| url.host_str() == Some(APP_HOST))
         .on_new_window(|_, _| NewWindowResponse::Deny);
-    match debug_env::var("UNETI_CDP_PORT") {
-        Some(port) => builder
-            .additional_browser_args(&format!(
-                "{WRY_DEFAULT_BROWSER_ARGS} --remote-debugging-port={port}"
-            ))
-            .build(),
-        None => builder.build(),
-    }
+    webview::with_test_profile(builder).build()
 }
 
-fn watch_window_events(window: &WebviewWindow) {
+fn watch_events(window: &WebviewWindow) {
     let main = window.clone();
     window.on_window_event(move |event| match event {
         WindowEvent::CloseRequested { api, .. } => {
@@ -110,6 +98,21 @@ fn is_foreground(window: &WebviewWindow) -> bool {
         .is_ok_and(|hwnd| unsafe { GetForegroundWindow() } == hwnd)
 }
 
+pub fn is_visible(app: &AppHandle) -> bool {
+    main_window(app).is_some_and(|window| window.is_visible().unwrap_or(false))
+}
+
+pub fn is_in_front(app: &AppHandle) -> bool {
+    main_window(app)
+        .is_some_and(|window| window.is_visible().unwrap_or(false) && is_foreground(&window))
+}
+
+pub fn hide(app: &AppHandle) {
+    if let Some(window) = main_window(app) {
+        let _ = window.hide();
+    }
+}
+
 pub fn show(app: &AppHandle) {
     let Some(window) = main_window(app) else {
         return;
@@ -121,7 +124,15 @@ pub fn show(app: &AppHandle) {
     let _ = window.set_focus();
 }
 
-fn monitor_at_cursor(app: &AppHandle) -> Option<Monitor> {
+pub fn toggle(app: &AppHandle) {
+    if is_visible(app) {
+        hide(app);
+    } else {
+        show(app);
+    }
+}
+
+pub fn monitor_at_cursor(app: &AppHandle) -> Option<Monitor> {
     app.cursor_position()
         .and_then(|cursor| app.monitor_from_point(cursor.x, cursor.y))
         .ok()
@@ -144,53 +155,20 @@ fn center_on(window: &WebviewWindow, monitor: &Monitor) -> tauri::Result<()> {
     ))
 }
 
-fn centered(start: i32, available: u32, size: u32) -> i32 {
+pub fn centered(start: i32, available: u32, size: u32) -> i32 {
     start + (available as i32 - size as i32) / 2
 }
 
-#[tauri::command]
-pub fn window_resize_height(window: WebviewWindow, height: f64) -> Result<Value, String> {
-    if !(1.0..=MAX_REQUESTED_HEIGHT).contains(&height) {
-        return Err("Invalid window height".into());
+pub fn fit_height(window: &WebviewWindow, requested: f64) -> Result<f64> {
+    if !(1.0..=MAX_REQUESTED_HEIGHT).contains(&requested) {
+        return Err(Error::new("Invalid window height"));
     }
-    let height = HEIGHT.min(available_height(&window));
-    window
-        .set_size(LogicalSize::new(WIDTH, height))
-        .map_err(|error| error.to_string())?;
-    Ok(json!({ "ok": true, "height": height }))
-}
-
-fn available_height(window: &WebviewWindow) -> f64 {
-    window
-        .current_monitor()
-        .ok()
-        .flatten()
-        .map_or(HEIGHT, |monitor| {
-            f64::from(monitor.work_area().size.height) / monitor.scale_factor()
-        })
-}
-
-fn disable_browser_features(webview: PlatformWebview) {
-    if let Err(error) = unsafe { apply_locked_settings(&webview) } {
-        eprintln!("[window] WebView2 settings failed: {error}");
-    }
-}
-
-unsafe fn apply_locked_settings(webview: &PlatformWebview) -> windows::core::Result<()> {
-    unsafe {
-        let settings = webview.controller().CoreWebView2()?.Settings()?;
-        settings.SetAreDefaultContextMenusEnabled(false)?;
-        settings.SetIsStatusBarEnabled(false)?;
-        settings
-            .cast::<ICoreWebView2Settings3>()?
-            .SetAreBrowserAcceleratorKeysEnabled(false)?;
-        let autofill = settings.cast::<ICoreWebView2Settings4>()?;
-        autofill.SetIsPasswordAutosaveEnabled(false)?;
-        autofill.SetIsGeneralAutofillEnabled(false)?;
-        settings
-            .cast::<ICoreWebView2Settings6>()?
-            .SetIsSwipeNavigationEnabled(false)
-    }
+    let available = window.current_monitor()?.map_or(HEIGHT, |monitor| {
+        f64::from(monitor.work_area().size.height) / monitor.scale_factor()
+    });
+    let height = HEIGHT.min(available);
+    window.set_size(LogicalSize::new(WIDTH, height))?;
+    Ok(height)
 }
 
 fn round_corners(window: &WebviewWindow) {

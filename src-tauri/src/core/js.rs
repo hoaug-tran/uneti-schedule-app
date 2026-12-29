@@ -61,7 +61,13 @@ pub fn text(value: &Value) -> String {
         Value::String(text) => text.clone(),
         Value::Array(items) => items
             .iter()
-            .map(|item| if item.is_null() { String::new() } else { text(item) })
+            .map(|item| {
+                if item.is_null() {
+                    String::new()
+                } else {
+                    text(item)
+                }
+            })
             .collect::<Vec<_>>()
             .join(","),
         Value::Object(_) => "[object Object]".into(),

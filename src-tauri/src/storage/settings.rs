@@ -62,7 +62,12 @@ impl Settings {
         let mut values = self.values();
         let mut next = values.clone();
         change(&mut next);
-        json_file::write(&self.path, &Value::Object(next.clone()), Backup::Keep, || Ok(()))?;
+        json_file::write(
+            &self.path,
+            &Value::Object(next.clone()),
+            Backup::Keep,
+            || Ok(()),
+        )?;
         *values = next;
         Ok(())
     }

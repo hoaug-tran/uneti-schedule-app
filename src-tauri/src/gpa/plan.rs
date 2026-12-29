@@ -6,7 +6,9 @@ use serde_json::{Value, json};
 use super::{
     scale::{MAX_POINT, letter_point},
     subject::is_blank,
-    summary::{Gpa, Subject, calculate_cumulative_gpa, calculate_gpa, checked_overrides, deduplicated},
+    summary::{
+        Gpa, Subject, calculate_cumulative_gpa, calculate_gpa, checked_overrides, deduplicated,
+    },
 };
 use crate::core::{
     error::{Error, Result},
@@ -122,8 +124,7 @@ fn improvements(subject: &Subject) -> Vec<Choice<'_>> {
 }
 
 fn required_gain(target: f64, base: &Gpa) -> i64 {
-    ((target * base.credits - base.gpa * base.credits).max(0.0) * GAIN_PER_POINT
-        - GAIN_TOLERANCE)
+    ((target * base.credits - base.gpa * base.credits).max(0.0) * GAIN_PER_POINT - GAIN_TOLERANCE)
         .ceil() as i64
 }
 
@@ -162,19 +163,20 @@ pub fn plan_gpa(subjects: &[Value], target: &Value) -> Result<Value> {
     } else {
         calculate_gpa(subjects)?
     };
-    let result = |achieved: bool, possible: bool, projected: f64, suggestions: Value, groups: Value| {
-        json!({
-            "target": num(target),
-            "credits": num(official.credits),
-            "gpa": num(official.gpa),
-            "achieved": achieved,
-            "possible": possible,
-            "customMode": false,
-            "suggestions": suggestions,
-            "equivalentGroups": groups,
-            "projectedGpa": num(projected),
-        })
-    };
+    let result =
+        |achieved: bool, possible: bool, projected: f64, suggestions: Value, groups: Value| {
+            json!({
+                "target": num(target),
+                "credits": num(official.credits),
+                "gpa": num(official.gpa),
+                "achieved": achieved,
+                "possible": possible,
+                "customMode": false,
+                "suggestions": suggestions,
+                "equivalentGroups": groups,
+                "projectedGpa": num(projected),
+            })
+        };
     let required = required_gain(target, &base);
     if required == 0 {
         return Ok(result(true, true, official.gpa, json!([]), json!([])));
@@ -220,7 +222,10 @@ pub fn plan_gpa(subjects: &[Value], target: &Value) -> Result<Value> {
         })
         .filter(|group| group["alternatives"] != json!([]))
         .collect();
-    let suggestions = choices.iter().map(|choice| suggestion(choice, false)).collect();
+    let suggestions = choices
+        .iter()
+        .map(|choice| suggestion(choice, false))
+        .collect();
     Ok(result(
         false,
         true,
@@ -299,7 +304,8 @@ pub fn solve_custom_gpa_plan(
         }
         states = next;
     }
-    let projected = |gain: i64| (base.gpa * base.credits + gain as f64 / GAIN_PER_POINT) / base.credits;
+    let projected =
+        |gain: i64| (base.gpa * base.credits + gain as f64 / GAIN_PER_POINT) / base.credits;
     let suggestions = |path: &Path| {
         path.choices()
             .iter()

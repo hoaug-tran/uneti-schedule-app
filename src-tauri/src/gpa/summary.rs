@@ -19,8 +19,10 @@ const MAX_SUBJECTS: usize = 500;
 const MAX_SUBJECT_CREDIT: f64 = 30.0;
 const MAX_TOTAL_CREDITS: f64 = 600.0;
 
-
-pub(super) fn checked_overrides<'a>(overrides: &'a Value, label: &str) -> Result<Option<&'a Map<String, Value>>> {
+pub(super) fn checked_overrides<'a>(
+    overrides: &'a Value,
+    label: &str,
+) -> Result<Option<&'a Map<String, Value>>> {
     match overrides {
         Value::Object(map) => Ok(Some(map)),
         value if !js::truthy(value) => Ok(None),
@@ -51,7 +53,11 @@ fn validate_subjects(subjects: &[Value]) -> Result<()> {
             "Subject count exceeds limit of {MAX_SUBJECTS}"
         )));
     }
-    for (index, row) in subjects.iter().enumerate().filter(|(_, row)| row.is_object()) {
+    for (index, row) in subjects
+        .iter()
+        .enumerate()
+        .filter(|(_, row)| row.is_object())
+    {
         let label = || match course_key_of(row) {
             key if key.is_empty() => format!("row_{index}"),
             key => key,
@@ -107,7 +113,11 @@ impl Gpa {
         let weighted = subjects.iter().map(|s| s.credit * s.point).sum::<f64>();
         Self {
             credits,
-            gpa: if credits == 0.0 { 0.0 } else { weighted / credits },
+            gpa: if credits == 0.0 {
+                0.0
+            } else {
+                weighted / credits
+            },
             subjects,
         }
     }
@@ -142,7 +152,10 @@ pub(super) fn deduplicated(subjects: &[Value], overrides: &Value) -> Result<Vec<
             continue;
         }
         let grade = override_grade(overrides, &key);
-        let Some(point) = grade.map(|grade| grade.point).or_else(|| grade_point_of(row)) else {
+        let Some(point) = grade
+            .map(|grade| grade.point)
+            .or_else(|| grade_point_of(row))
+        else {
             continue;
         };
         let letter = match letter_field(row) {
@@ -224,7 +237,13 @@ pub fn simulate_gpa(subjects: &[Value], overrides: &Value) -> Result<Simulation>
             subject.set_grade(grade);
         }
     }
-    let counted = Gpa::of(simulated.iter().filter(|s| s.is_passed()).cloned().collect());
+    let counted = Gpa::of(
+        simulated
+            .iter()
+            .filter(|s| s.is_passed())
+            .cloned()
+            .collect(),
+    );
     let (weighted, credits) = counted
         .subjects
         .iter()

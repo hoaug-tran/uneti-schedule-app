@@ -67,8 +67,7 @@ pub fn estimate_process_score(details: &Value) -> ProcessScore {
     let attendance = &details["attendance"];
     let credit_weight = number_of(&details["credits"]).unwrap_or(1.0).max(1.0);
     let (mut sum, mut weight) = (0.0, 0.0);
-    let attended =
-        number_of(&attendance["theory"]).or_else(|| number_of(&attendance["practice"]));
+    let attended = number_of(&attendance["theory"]).or_else(|| number_of(&attendance["practice"]));
     if let Some(score) = attended.filter(|score| (0.0..=MAX_SCORE).contains(score)) {
         sum += score * credit_weight;
         weight += credit_weight;
@@ -117,7 +116,5 @@ pub fn course_final_score(process: f64, exam: f64) -> Option<Grade> {
 pub fn required_exam_score(process: f64, target: f64) -> Option<f64> {
     (0..=EXAM_STEPS)
         .map(|step| f64::from(step) / EXAM_STEPS_PER_POINT)
-        .find(|exam| {
-        course_final_score(process, *exam).is_some_and(|grade| grade.score >= target)
-    })
+        .find(|exam| course_final_score(process, *exam).is_some_and(|grade| grade.score >= target))
 }

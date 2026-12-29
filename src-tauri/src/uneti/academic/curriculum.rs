@@ -196,8 +196,7 @@ impl TakenCourses {
     }
 
     fn has(&self, course: &Course) -> bool {
-        self.codes.contains(&course.key())
-            || self.names.contains(&normalized(Some(&course.name)))
+        self.codes.contains(&course.key()) || self.names.contains(&normalized(Some(&course.name)))
     }
 }
 

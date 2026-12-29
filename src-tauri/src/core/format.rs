@@ -44,7 +44,9 @@ pub fn parse_decimal(text: &str) -> Option<f64> {
     let text = text.trim();
     let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
     let is_decimal = digits.bytes().any(|b| b.is_ascii_digit())
-        && digits.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'.' | b','))
+        && digits
+            .bytes()
+            .all(|b| b.is_ascii_digit() || matches!(b, b'.' | b','))
         && digits.bytes().filter(|b| !b.is_ascii_digit()).count() <= 1;
     is_decimal
         .then(|| text.replace(',', ".").parse().ok())

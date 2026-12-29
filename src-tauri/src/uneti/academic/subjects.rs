@@ -181,8 +181,10 @@ fn pending_subjects(
         .iter()
         .filter(|row| semester.is_none_or(|semester| js::text(&row["TenDot"]) == semester));
     for row in current {
-        let section =
-            js::text_or_empty(js::first_truthy(row, &["MaLopHocPhan", fields::CLASS_SECTION_ID]));
+        let section = js::text_or_empty(js::first_truthy(
+            row,
+            &["MaLopHocPhan", fields::CLASS_SECTION_ID],
+        ));
         let name = js::text_or_empty(js::first_truthy(row, &["TenMonHoc", fields::SUBJECT_NAME]));
         let is_known = section.is_empty()
             || name.is_empty()

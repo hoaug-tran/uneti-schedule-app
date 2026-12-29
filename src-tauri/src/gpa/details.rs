@@ -56,8 +56,7 @@ fn indexed_scores(raw: &Value, prefix: &str, max: usize) -> Vec<Value> {
 
 pub fn extract_course_score_details(subject: &Value) -> Value {
     let raw = &subject["raw"];
-    let final_score =
-        number_of(final_score_of(subject)).or_else(|| raw_number(raw, "DiemTongKet"));
+    let final_score = number_of(final_score_of(subject)).or_else(|| raw_number(raw, "DiemTongKet"));
     let banded = final_score.and_then(grade_of_score);
     let grade_point = number_of(grade_point_field(subject))
         .or_else(|| raw_number(raw, "DiemTinChi"))

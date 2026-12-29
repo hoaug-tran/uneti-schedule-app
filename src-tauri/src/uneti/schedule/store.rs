@@ -68,7 +68,9 @@ impl ScheduleStore {
         snapshot.ensure_active()?;
         self.account.ensure_owner(owner)?;
         let saved = json!({ "schema": SCHEMA, "owner": owner, "weeks": weeks });
-        json_file::write(&self.path, &saved, Backup::Keep, || snapshot.ensure_active())
+        json_file::write(&self.path, &saved, Backup::Keep, || {
+            snapshot.ensure_active()
+        })
     }
 
     pub fn clear(&self) -> Result<()> {
@@ -88,7 +90,11 @@ fn with_age(mut entry: Value, now: i64) -> Option<Value> {
 
 fn free_week_between(weeks: &Weeks, key: &str) -> Option<Value> {
     let monday = date::parse_ymd(key)?;
-    let is_busy = |entry: &Value| entry["data"].as_array().is_some_and(|data| !data.is_empty());
+    let is_busy = |entry: &Value| {
+        entry["data"]
+            .as_array()
+            .is_some_and(|data| !data.is_empty())
+    };
     let busy = || weeks.iter().filter(|(_, entry)| is_busy(entry));
     let first = busy().map(|(week, _)| week).min()?;
     let (last, newest) = busy().max_by_key(|(week, _)| *week)?;

@@ -40,7 +40,10 @@ impl LogFiles {
     }
 
     pub fn append(&self, line: &str) {
-        let _guard = self.write_lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let _guard = self
+            .write_lock
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         if let Err(error) = self.write(line) {
             eprintln!("[logger] write failed: {error}");
         }
@@ -53,7 +56,10 @@ impl LogFiles {
             Ok(_) => {}
             Err(_) => self.clean(),
         }
-        let mut file = fs::OpenOptions::new().create(true).append(true).open(path)?;
+        let mut file = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)?;
         writeln!(file, "{line}")
     }
 

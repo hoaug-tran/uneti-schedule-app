@@ -161,7 +161,9 @@ mod tests {
         let dir = TempDir::new();
         let path = dir.path().join("data.json");
         write(&path, &json!(1), Backup::None, || Ok(())).unwrap();
-        let refused = write(&path, &json!(2), Backup::None, || Err(Error::SessionChanged));
+        let refused = write(&path, &json!(2), Backup::None, || {
+            Err(Error::SessionChanged)
+        });
         assert_eq!(refused, Err(Error::SessionChanged));
         assert_eq!(read(&path, Backup::None).unwrap(), Some(json!(1)));
     }
