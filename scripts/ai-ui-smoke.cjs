@@ -355,6 +355,7 @@ app
       await js(`Boolean(document.querySelector('#btn-ai').closest('.head'))`),
       true
     );
+    await js(`Promise.race([document.querySelector('.title .logo').decode().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 5000))])`);
     assert.ok(await js(`(() => { const logo = document.querySelector('.title .logo'); return logo && logo.complete && logo.naturalWidth > 0 && logo.getBoundingClientRect().width > 0; })()`), "App header logo must load and remain visible");
     await js(`document.getElementById('btn-ai').click()`);
     assert.equal(
@@ -505,6 +506,19 @@ app
 
     await js(`document.querySelector('[aria-label="Cài đặt AI"]').click()`);
     assert.equal(await js(`document.querySelector('.ai-custom').hidden`), true);
+    assert.deepEqual(
+      await js(`(() => {
+        const note = document.querySelector('.ai-data-note');
+        const box = document.querySelector('.ai-switch input');
+        const seen = [Boolean(note.querySelector('svg')), note.offsetHeight > 0];
+        box.click();
+        seen.push(note.offsetHeight > 0);
+        box.click();
+        return [...seen, note.textContent, document.querySelectorAll('.ai-notice').length];
+      })()`),
+      [true, true, false, "Câu hỏi và dữ liệu liên quan được gửi tới server AI.", 1],
+      "Data notice must live in settings and follow the sharing toggle"
+    );
     const uiGeom = await js(`(() => {
       const tip = document.querySelector('.ai-info-tip').getBoundingClientRect();
       const sw = document.querySelector('.ai-switch').getBoundingClientRect();

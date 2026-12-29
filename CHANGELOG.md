@@ -34,6 +34,7 @@ Phiên bản này giúp Trợ lý học tập AI trả lời nhanh và chính x�
 ### Giao diện
 
 - Hiển thị trạng thái kết nối AI bằng chữ, phân biệt mất kết nối với lỗi khi trả lời và không còn kẹt ở bước kiểm tra.
+- Chuyển ghi chú về dữ liệu gửi đến AI từ dưới ô nhập vào cài đặt AI.
 - Thêm màu riêng cho nhãn lịch học trực tuyến; nút đăng xuất đổi theo ngôn ngữ đang chọn.
 
 ### Bảo mật và cập nhật

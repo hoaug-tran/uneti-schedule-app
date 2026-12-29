@@ -275,8 +275,6 @@ function mount() {
   welcome.append(prompts);
   messages.append(welcome);
 
-  const notice = el("small", "ai-notice", copy("aiServerNotice"));
-
   const disclaimer = el("small", "ai-notice", copy("aiDisclaimer"));
 
   const settings = el("form", "ai-settings");
@@ -366,6 +364,16 @@ function mount() {
       consentBox.checked ? "true" : "false"
     );
   });
+  const dataNote = el("p", "ai-data-note");
+  const dataNoteText = el("span");
+  dataNote.append(iconEl("alert-circle"), dataNoteText);
+  const syncDataNote = () => {
+    dataNote.hidden = !consentBox.checked;
+    dataNoteText.textContent = t(
+      mode.value === "server" ? "aiServerNotice" : "aiCustomNotice"
+    );
+  };
+  consentBox.addEventListener("change", syncDataNote);
   const consentCard = el("label", "ai-toggle-card");
   const consentCopy = el("div", "ai-toggle-copy");
   consentCopy.append(
@@ -409,13 +417,14 @@ function mount() {
   settingsInner.append(
     modeField,
     consentCard,
+    dataNote,
     custom,
     controlsRow,
     privacy
   );
   settings.append(settingsInner);
 
-  mainCol.append(settings, messages, disclaimer, form, notice);
+  mainCol.append(settings, messages, disclaimer, form);
   body.append(historyDrawer, mainCol);
   panel.append(header, body);
   document.body.append(panel);
@@ -580,7 +589,6 @@ function mount() {
     settings.hidden = true;
     messages.hidden = false;
     form.hidden = disclaimer.hidden = false;
-    notice.hidden = messages.contains(welcome) ? false : true;
     testEpoch++;
     setDraftConnection(null);
   };
@@ -841,6 +849,7 @@ function mount() {
     const isCustom = mode.value === "custom";
     custom.hidden = !isCustom;
     endpoint.required = model.required = isCustom;
+    syncDataNote();
   }
 
   const draft = () =>
@@ -881,9 +890,6 @@ function mount() {
           ? "aiHistoryEncrypted"
           : "aiHistoryLocal"
       );
-      notice.textContent = t(
-        mode.value === "server" ? "aiServerNotice" : "aiCustomNotice"
-      );
       applyMode();
     } catch (error) {
       setConfigStatus(error.message, "error");
@@ -896,7 +902,6 @@ function mount() {
     messages.hidden =
       form.hidden =
       disclaimer.hidden =
-      notice.hidden =
         true;
     historyDrawer.hidden = true;
     historyToggle.classList.remove("active");
@@ -1090,7 +1095,6 @@ function mount() {
     const ticket = ++epoch;
     lastQuestion = message;
     welcome.remove();
-    notice.hidden = true;
     messages.append(el("div", "ai-message ai-user", message));
     const reply = el("article", "ai-message ai-assistant");
     activeReply = reply;
@@ -1163,7 +1167,6 @@ function mount() {
     ]) {
       for (const update of bindings.get(node) || []) update();
     }
-    const activeMode = savedSettings?.mode || mode.value;
     renderConnection();
     apiKey.placeholder = t(
       draftClearKey
@@ -1172,9 +1175,7 @@ function mount() {
           ? "aiSavedKey"
           : "aiOptional"
     );
-    notice.textContent = t(
-      activeMode === "server" ? "aiServerNotice" : "aiCustomNotice"
-    );
+    syncDataNote();
     historyFootLabel.textContent = t(
       savedSettings?.historyProtected ? "aiHistoryEncrypted" : "aiHistoryLocal"
     );
