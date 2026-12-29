@@ -27,7 +27,7 @@ Lịch học, lịch thi và chuyện điểm số, ngay trên Windows.
 
 Widget này mình viết để theo dõi lịch học UNETI cho tiện. Thay vì mỗi lần xem lịch lại phải mở trình duyệt và đăng nhập cổng sinh viên, mình có thể mở ngay từ khay hệ thống. Lịch đã lưu vẫn xem được khi mất mạng hoặc khi trang của trường gặp sự cố.
 
-Ngoài lịch học và lịch thi, ứng dụng có bảng điểm, chi tiết học phần, mô phỏng GPA và trợ lý AI để hỏi về dữ liệu học tập hoặc quy chế UNETI. Lịch tuần hiện tại được làm mới mỗi giờ, tuần kế tiếp mỗi 6 giờ khi ứng dụng đang chạy, có kết nối và phiên đăng nhập còn hiệu lực; bạn cũng có thể bấm **Làm mới** bất cứ lúc nào.
+Ngoài lịch học và lịch thi, ứng dụng có bảng điểm, chi tiết học phần, mô phỏng GPA và trợ lý AI để hỏi về dữ liệu học tập hoặc quy chế UNETI. Lịch được làm mới mỗi giờ, từ 6 giờ đến 24 giờ, khi ứng dụng đang chạy, có kết nối và phiên đăng nhập còn hiệu lực; bạn cũng có thể bấm **Làm mới** bất cứ lúc nào.
 
 ## Có gì trong widget?
 
@@ -76,7 +76,7 @@ Có giao diện sáng/tối, tiếng Việt/tiếng Anh và tùy chọn khởi �
 > Bộ cài hiện chưa có chữ ký số nên Windows có thể hiển thị tên nhà phát hành là "Unknown Publisher". Chỉ tải từ trang Releases của project và kiểm tra đúng phiên bản trước khi cài.
 
 > [!NOTE]
-> Ứng dụng dùng Microsoft Edge WebView2, có sẵn trên Windows 11 và phần lớn máy Windows 10. Nếu máy chưa có, bộ cài sẽ tải về, nên cần mạng khi cài.
+> Ứng dụng dùng Microsoft Edge WebView2 chỉ để mở trang đăng nhập UNETI. WebView2 có sẵn trên Windows 11 và phần lớn máy Windows 10. Nếu máy chưa có, ứng dụng sẽ báo khi đăng nhập kèm đường dẫn tải của Microsoft.
 
 ### Nâng cấp từ bản 1.9
 
@@ -103,7 +103,7 @@ Bấm **Làm mới** để lấy lịch mới nhất từ cổng trường. Dù 
 2. Ứng dụng tự động tải kết quả học tập chính thức từ trang sinh viên UNETI và tính toán GPA hệ 4, hệ 10 (theo kỳ và toàn khóa). Kỳ đang học được tự động nhận diện và hiển thị số tín chỉ đăng ký cùng danh sách môn chờ điểm thi.
 3. **Chọn mục tiêu**: Chọn xếp loại mong muốn (**Xuất sắc ≥ 3.60**, **Giỏi ≥ 3.20**, **Khá ≥ 2.50**).
 4. **Gợi ý tự động**: Bấm nút **Gợi ý tự động** (✨), hệ thống sẽ phân tích và chọn phương án cần nâng ít môn lên điểm A nhất trong các phương án được xét để đạt xếp loại mục tiêu.
-5. **Mô phỏng tùy chỉnh**: Bạn có thể tự chọn mục tiêu (A, B+, B, C, D) cho từng môn ở cột **Mục tiêu**, hoặc gõ thẳng điểm số vào ô **Dự kiến ✎**. Cả hai sẽ tự đồng bộ 2 chiều theo thời gian thực và cập nhật ngay lập tức bảng tổng kết GPA bên trên. Bấm **Đặt lại** để quay về điểm thực tế ban đầu bất cứ lúc nào.
+5. **Mô phỏng tùy chỉnh**: Bạn có thể tự chọn mục tiêu (A, B+, B, C, D) cho từng môn ở cột **Mục tiêu**, hoặc gõ thẳng điểm số vào ô **Dự kiến ✎**. Cả hai sẽ tự đồng bộ 2 chiều theo thời gian thực và cập nhật ngay lập tức bảng tổng kết GPA bên trên. Bấm **Xóa điểm dự kiến** để quay về điểm thực tế ban đầu bất cứ lúc nào.
 6. Các môn không tính GPA (như Thể dục, Quốc phòng, kiểm tra Tiếng Anh đầu vào TOEIC...) được nhận diện và tự phân loại riêng, không ảnh hưởng đến điểm tích lũy.
 
 **Xem chi tiết học phần.**
@@ -179,7 +179,7 @@ Vào **Cài đặt AI**, bấm **Kiểm tra kết nối** để xem trạng thá
 - Hồ sơ học vụ đưa vào AI loại bỏ họ tên, mã sinh viên, CCCD, số điện thoại, email và địa chỉ. Mật khẩu và cookie không được dùng làm ngữ cảnh cho model. Không nhập thông tin nhạy cảm vào câu hỏi.
 - Khi tắt chia sẻ, câu hỏi không được gửi đến model; trợ lý chỉ tra cứu quy chế cục bộ hoặc thông báo cần bật chia sẻ. Lịch và điểm không được đưa vào ngữ cảnh AI.
 
-Nếu dùng API bên ngoài, dữ liệu chịu chính sách xử lý và lưu trữ của nhà cung cấp. Chi tiết triển khai: [`assistant`](src-tauri/src/ai/assistant), [`chats.rs`](src-tauri/src/ai/assistant/chats.rs), [`secret.rs`](src-tauri/src/storage/secret.rs).
+Nếu dùng API bên ngoài, dữ liệu chịu chính sách xử lý và lưu trữ của nhà cung cấp. Chi tiết triển khai: [`assistant`](src/ai/assistant), [`chats.rs`](src/ai/assistant/chats.rs), [`secret.rs`](src/storage/secret.rs).
 
 ## Câu hỏi thường gặp
 
@@ -201,7 +201,7 @@ Nếu dùng API bên ngoài, dữ liệu chịu chính sách xử lý và lưu t
 
 - **Ứng dụng có hoạt động offline không?**
 
-  Có. Ứng dụng có thể dùng lịch đã lưu trong tối đa 30 ngày; lịch quá 6 giờ sẽ có cảnh báo. Khi có mạng và phiên đăng nhập còn hiệu lực, ứng dụng sẽ thử tải dữ liệu mới.
+  Có. Ứng dụng có thể dùng lịch đã lưu trong tối đa 30 ngày; thời điểm cập nhật hiện ở góc dưới. Khi có mạng và phiên đăng nhập còn hiệu lực, ứng dụng sẽ thử tải dữ liệu mới.
 
 - **Dữ liệu lưu ở đâu?**
 
@@ -284,29 +284,30 @@ Dù đã bật "Khởi động cùng Windows" nhưng không tự khởi động.
 
 **Công nghệ:**
 
-- Rust và Tauri 2, hiển thị bằng WebView2
-- Giao diện HTML, CSS và JavaScript (ES Modules), không dùng framework
+- Rust, giao diện vẽ trực tiếp bằng GPU với [GPUI](https://www.gpui.rs)
+- WebView2 chỉ dùng cho trang đăng nhập UNETI
 - JSON để lưu lịch và kết quả học tập, Windows DPAPI để mã hóa
 - Lucide Icons
 
 | Thư mục | Nội dung |
 | --- | --- |
-| `app/` | Giao diện |
-| `src-tauri/src/app/` | Cửa sổ, khay hệ thống, cập nhật, đăng nhập và các lệnh giao diện được gọi |
-| `src-tauri/src/uneti/` | Đọc lịch, điểm từ cổng UNETI và lưu trên máy |
-| `src-tauri/src/gpa/` | Tính GPA và kế hoạch GPA |
-| `src-tauri/src/ai/` | Trợ lý học tập |
-| `src-tauri/src/electron/` | Chép dữ liệu và gỡ bản 1.9 |
+| `src/ui/` | Giao diện: lịch, bảng điểm, trợ lý và các thành phần dùng chung |
+| `src/app/` | Khay hệ thống, đăng nhập, nhắc lịch, thông báo và cập nhật |
+| `src/uneti/` | Đọc lịch, điểm từ cổng UNETI và lưu trên máy |
+| `src/gpa/` | Tính GPA và kế hoạch GPA |
+| `src/ai/` | Trợ lý học tập |
+| `src/electron/` | Chép dữ liệu và gỡ bản 1.9 |
+| `resources/` | Biểu tượng, bản dịch và kho kiến thức của trợ lý |
+| `installer/` | Bộ cài NSIS |
 | `scripts/ai-gateway.js` | Máy chủ AI mặc định, chạy bằng Node.js |
 
 ### Chạy từ mã nguồn
 
-Cần Node.js 22.12.0 trở lên, [Rust](https://rustup.rs) và Visual Studio Build Tools có phần "Desktop development with C++". Phiên bản Rust được ghim trong `src-tauri/rust-toolchain.toml`. Các lệnh dưới đây sử dụng npm; repo cũng có lockfile cho pnpm.
+Cần Node.js 22.12.0 trở lên, [Rust](https://rustup.rs) và Visual Studio Build Tools có phần "Desktop development with C++". Phiên bản Rust được ghim trong `rust-toolchain.toml`. Để tạo bộ cài cần thêm [NSIS](https://nsis.sourceforge.io) 3.
 
 ```bash
 git clone https://github.com/hoaug-tran/uneti-schedule-app.git
 cd uneti-schedule-app
-npm ci
 npm run dev
 ```
 
@@ -316,25 +317,23 @@ npm run dev
 npm run build
 ```
 
-Bộ cài nằm trong `src-tauri/target/release/bundle/nsis/`.
+Bộ cài nằm trong `dist/`.
 
 ### Kiểm tra
 
 ```bash
-npm run check
+npm run lint
 npm test
-npm run lint:rust
-npm run test:rust
 ```
 
 Kiểm tra giao diện, đăng nhập và trợ lý AI bằng cổng UNETI và model giả lập chạy trên máy:
 
 ```bash
-cargo build --manifest-path src-tauri/Cargo.toml
+cargo build --features ui-test
 npm run test:smoke
 ```
 
-Các file trong `src-tauri/tests/golden/` là kết quả của bản JavaScript 1.9.6, dùng để bảo đảm bản Rust tính giống hệt.
+Các file trong `tests/golden/` là kết quả của bản JavaScript 1.9.6, dùng để bảo đảm bản Rust tính giống hệt.
 
 Cách ký và phát hành: [RELEASE.md](docs/RELEASE.md). Cách thử cập nhật trên máy: [TEST_UPDATE_SERVER.md](docs/TEST_UPDATE_SERVER.md).
 

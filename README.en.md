@@ -27,7 +27,7 @@ Your UNETI schedule, grades, and GPA plans on Windows.
 
 I wrote this widget to make checking my UNETI schedule more convenient. Instead of opening a browser and signing in to the student portal every time, I can open it from the system tray. Saved schedules remain available when I am offline or the university website is unavailable.
 
-The app also includes grades, course details, GPA simulations, and an AI assistant for questions about academic records and UNETI regulations. While running with a connection and a valid session, it refreshes the current week every hour and the following week every six hours. You can also click **Refresh** whenever you need an update.
+The app also includes grades, course details, GPA simulations, and an AI assistant for questions about academic records and UNETI regulations. While running with a connection and a valid session, it refreshes the schedule every hour between 6 a.m. and midnight. You can also click **Refresh** whenever you need an update.
 
 ## What’s in the widget?
 
@@ -76,7 +76,7 @@ The app supports **Windows 10/11 (64-bit)**.
 > The current installer is unsigned, so Windows may display "Unknown Publisher". Download only from this project’s Releases page and check the version before installing.
 
 > [!NOTE]
-> The app uses Microsoft Edge WebView2, which is included in Windows 11 and most Windows 10 installations. If it is missing, the installer downloads it, so an internet connection is needed during setup.
+> The app uses Microsoft Edge WebView2 only to open the UNETI sign-in page. It is included in Windows 11 and most Windows 10 installations. If it is missing, the app says so when you sign in and links to the Microsoft download.
 
 ### Upgrading from version 1.9
 
@@ -180,7 +180,7 @@ The application uses your student portal session and does not store your passwor
 - Identifying fields such as name, student ID, national ID, phone number, email, and address are excluded from the academic profile passed to AI. Passwords and session cookies are not used as model context. Do not include sensitive information in your questions.
 - When sharing is disabled, the assistant does not send your question to the model for processing. It can only search local regulations or explain that sharing is required. Schedules and grades are not included in the AI context.
 
-When using an external API, the provider's own data processing and retention policies apply. Relevant source files: [`assistant`](src-tauri/src/ai/assistant), [`chats.rs`](src-tauri/src/ai/assistant/chats.rs), and [`secret.rs`](src-tauri/src/storage/secret.rs).
+When using an external API, the provider's own data processing and retention policies apply. Relevant source files: [`assistant`](src/ai/assistant), [`chats.rs`](src/ai/assistant/chats.rs), and [`secret.rs`](src/storage/secret.rs).
 
 ## FAQ
 
@@ -202,7 +202,7 @@ When using an external API, the provider's own data processing and retention pol
 
 - **Does the app work offline?**
 
-  Yes. Saved schedules remain available for up to 30 days, with a warning after six hours. Refresh resumes when the app has a connection and a valid session.
+  Yes. Saved schedules remain available for up to 30 days, and the time of the last update is shown in the footer. Refresh resumes when the app has a connection and a valid session.
 
 - **Where is data stored?**
 
@@ -283,29 +283,30 @@ The application does not update to a newer version automatically, or the update 
 
 **Stack:**
 
-- Rust and Tauri 2, rendered with WebView2
-- HTML, CSS, and JavaScript (ES Modules) interface without a framework
+- Rust, with an interface drawn on the GPU by [GPUI](https://www.gpui.rs)
+- WebView2 only for the UNETI sign-in page
 - JSON for schedule and academic-result storage, Windows DPAPI for encryption
 - Lucide Icons
 
 | Folder | Contents |
 | --- | --- |
-| `app/` | Interface |
-| `src-tauri/src/app/` | Window, tray, updates, sign-in, and the commands the interface calls |
-| `src-tauri/src/uneti/` | Reads schedules and grades from the UNETI portal and stores them |
-| `src-tauri/src/gpa/` | GPA calculation and planning |
-| `src-tauri/src/ai/` | Study assistant |
-| `src-tauri/src/electron/` | Copies data from version 1.9 and removes it |
+| `src/ui/` | Interface: schedule, grades, assistant, and shared components |
+| `src/app/` | Tray, sign-in, reminders, notifications, and updates |
+| `src/uneti/` | Reads schedules and grades from the UNETI portal and stores them |
+| `src/gpa/` | GPA calculation and planning |
+| `src/ai/` | Study assistant |
+| `src/electron/` | Copies data from version 1.9 and removes it |
+| `resources/` | Icons, translations, and the assistant's knowledge base |
+| `installer/` | NSIS installer |
 | `scripts/ai-gateway.js` | Default AI server, runs on Node.js |
 
 ### Setup
 
-You need Node.js 22.12.0 or newer, [Rust](https://rustup.rs), and Visual Studio Build Tools with "Desktop development with C++". The Rust version is pinned in `src-tauri/rust-toolchain.toml`. The commands below use npm; the repository also includes a pnpm lockfile.
+You need Node.js 22.12.0 or newer, [Rust](https://rustup.rs), and Visual Studio Build Tools with "Desktop development with C++". The Rust version is pinned in `rust-toolchain.toml`. Building the installer also requires [NSIS](https://nsis.sourceforge.io) 3.
 
 ```bash
 git clone https://github.com/hoaug-tran/uneti-schedule-app.git
 cd uneti-schedule-app
-npm ci
 npm run dev
 ```
 
@@ -315,25 +316,23 @@ npm run dev
 npm run build
 ```
 
-The installer is written to `src-tauri/target/release/bundle/nsis/`.
+The installer is written to `dist/`.
 
 ### Checks
 
 ```bash
-npm run check
+npm run lint
 npm test
-npm run lint:rust
-npm run test:rust
 ```
 
 Check the interface, sign-in, and AI assistant against a simulated UNETI portal and model on your machine:
 
 ```bash
-cargo build --manifest-path src-tauri/Cargo.toml
+cargo build --features ui-test
 npm run test:smoke
 ```
 
-The files in `src-tauri/tests/golden/` are results from the JavaScript version 1.9.6 and ensure that the Rust version computes the same values.
+The files in `tests/golden/` are results from the JavaScript version 1.9.6 and ensure that the Rust version computes the same values.
 
 See [RELEASE.md](docs/RELEASE.md) for signing and releasing, and [TEST_UPDATE_SERVER.md](docs/TEST_UPDATE_SERVER.md) for testing updates locally (both in Vietnamese).
 
