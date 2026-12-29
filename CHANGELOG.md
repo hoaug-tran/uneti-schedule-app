@@ -32,7 +32,7 @@ Phiên bản này viết lại toàn bộ ứng dụng bằng Rust, giao diện 
 
 ### Giao diện
 
-- Các nhãn cùng loại, như điểm chữ và loại buổi học, có cùng chiều rộng.
+- Các nhãn gọn hơn, bo góc nhẹ. Điểm chữ trong bảng điểm có cùng chiều rộng.
 - Sinh viên chưa có điểm thấy dấu gạch thay cho GPA 0.00 và xếp loại Kém.
 - Ứng dụng mở sẵn qua thứ Hai tự chuyển sang tuần mới.
 - Bấm F11 không còn làm cửa sổ nhảy lên góc màn hình.
