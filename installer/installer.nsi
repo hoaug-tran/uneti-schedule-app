@@ -18,6 +18,7 @@ BrandingText "${APP_NAME} ${VERSION}"
 
 !define MUI_ICON "${RESOURCES}\icon.ico"
 !define MUI_UNICON "${RESOURCES}\icon.ico"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "sidebar.bmp"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION OpenApp

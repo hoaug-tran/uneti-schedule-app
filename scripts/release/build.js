@@ -4,6 +4,8 @@ import path from "node:path";
 import { DIST, ROOT, installerName, isMain, readVersion } from "./project.js";
 
 const COMPILER = "NSIS/makensis.exe";
+const BINARY = "target/release/uneti-schedule-widget.exe";
+const VISUAL_C_RUNTIME = "VCRUNTIME140";
 
 function findCompiler() {
   const compilers = [
@@ -17,6 +19,12 @@ function findCompiler() {
   return compiler;
 }
 
+function assertSelfContained(binary) {
+  if (fs.readFileSync(binary).includes(VISUAL_C_RUNTIME)) {
+    throw new Error(`${binary} needs ${VISUAL_C_RUNTIME}, which a clean Windows lacks`);
+  }
+}
+
 export function buildInstaller(root) {
   const run = (program, args) =>
     execFileSync(program, args, { cwd: root, stdio: "inherit" });
@@ -24,6 +32,7 @@ export function buildInstaller(root) {
   const output = path.join(root, DIST, installerName(version));
   const compiler = findCompiler();
   run("cargo", ["build", "--release", "--locked"]);
+  assertSelfContained(path.join(root, BINARY));
   fs.mkdirSync(path.dirname(output), { recursive: true });
   run(compiler, [
     "/WX",
