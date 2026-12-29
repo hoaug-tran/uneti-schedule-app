@@ -5,47 +5,55 @@ dung của phiên bản tương ứng trong file này.
 
 ## [1.9.6] - 2026-12-29
 
-Phiên bản này giúp Trợ lý học tập AI trả lời nhanh và chính xác hơn, mở rộng kho quy định của Trường, sửa cách tính GPA tích lũy và khắc phục lỗi ở màn hình GPA.
+Phiên bản này bổ sung dữ liệu điểm danh và quy định của Trường cho Trợ lý học tập AI, sửa cách tính GPA tích lũy và lỗi làm mới ở màn hình GPA.
 
 ### Trợ lý học tập AI
 
-- Trả lời trực tiếp các câu hỏi tiếng Việt thông dụng về lịch, điểm, điểm danh, giảng viên, tín chỉ, mô phỏng và kế hoạch GPA từ dữ liệu của bạn, không cần chờ model.
-- Trả lời các câu hỏi quy định thường gặp theo nội dung văn bản, kèm nguồn; các câu hỏi quy chế khác được tra nguồn trước khi trả lời.
-- Bổ sung quy định về chuyên cần, cấm thi, kỳ thi phụ, khóa luận, chuyển ngành, học hai chương trình, điểm rèn luyện, học bổng, miễn giảm học phí, chuẩn đầu ra, học trực tuyến, kỷ luật, phúc khảo, thủ tục hành chính và thư viện. Sửa trích dẫn về bảo lưu, vắng thi và mức tín chỉ đăng ký theo Quyết định 832.
-- Hỏi lịch theo thứ, ngày, tuần hoặc tháng trong khoảng tối đa một năm; đếm số buổi còn lại và tìm ngày trống.
-- Tìm môn theo tên viết tắt, học kỳ, mức điểm hoặc điểm chữ; xem môn cao nhất, thấp nhất và môn đã học lại. Câu hỏi về học kỳ đã qua dùng điểm của đúng học kỳ đó.
-- Thêm công cụ điểm danh: xem số buổi, số tiết đã vắng, điểm chuyên cần và số tiết còn được vắng trước khi bị cấm thi.
-- Tính điểm thi cần đạt từ điểm quá trình, GPA khi học thêm tín chỉ và mức trung bình cần có để đạt hạng tốt nghiệp. Cảnh báo khi số tín chỉ học lại có thể làm hạ bậc bằng Giỏi hoặc Xuất sắc.
-- Đối chiếu dữ liệu của bạn với mốc hạ bậc tốt nghiệp, cảnh báo học tập và điều kiện học bổng.
-- Kiểm tra thêm số tiền, tên giảng viên, phòng ban và thứ ngày trong câu trả lời của model; báo chưa có thông tin khi tài liệu không đề cập.
-- Trả lời theo ngôn ngữ của câu hỏi và thêm dòng nhắc kiểm tra lại thông tin quan trọng phía trên ô nhập.
+- Ứng dụng trả lời các câu hỏi tiếng Việt thường gặp về lịch, điểm, điểm danh, giảng viên, tín chỉ và GPA bằng dữ liệu đã tải, không gọi model.
+- Câu hỏi quy định thường gặp được trả lời theo nội dung văn bản và kèm nguồn.
+- Bổ sung quy định về chuyên cần, cấm thi, kỳ thi phụ, khóa luận, chuyển ngành và học hai chương trình.
+- Bổ sung quy định về điểm rèn luyện, học bổng, miễn giảm học phí, chuẩn đầu ra, học trực tuyến và kỷ luật.
+- Bổ sung hướng dẫn phúc khảo, thủ tục hành chính, tài khoản sinh viên và thư viện.
+- Sửa trích dẫn về bảo lưu, vắng thi và mức tín chỉ đăng ký theo Quyết định 832.
+- Thêm công cụ điểm danh: số buổi và số tiết đã vắng, điểm chuyên cần, số tiết còn được vắng trước khi bị cấm thi.
+- Hỏi lịch theo thứ, ngày, tuần hoặc tháng, trong khoảng tối đa một năm. Có thể đếm số buổi còn lại và tìm ngày trống.
+- Tìm môn theo tên viết tắt, học kỳ, mức điểm hoặc điểm chữ. Có thể xem môn cao nhất, thấp nhất và môn đã học lại.
+- Câu hỏi về học kỳ đã qua dùng điểm của học kỳ đó.
+- Tính điểm thi cần đạt từ điểm quá trình, GPA khi học thêm tín chỉ và mức trung bình cần có để đạt hạng tốt nghiệp.
+- Đối chiếu dữ liệu với mốc hạ bậc tốt nghiệp, cảnh báo học tập và điều kiện học bổng.
+- Câu trả lời của model được đối chiếu thêm số tiền, tên giảng viên, phòng ban và thứ ngày. Khi tài liệu không đề cập, trợ lý báo chưa có thông tin.
+- Câu hỏi tiếng Anh được trả lời bằng tiếng Anh.
 
 ### Kết quả học tập và kế hoạch GPA
 
-- GPA tích lũy không tính học phần chưa đạt, khớp với cách tính của cổng UNETI. Trước đây GPA dự kiến và kế hoạch GPA bị thấp hơn khi còn môn nợ.
-- Nút làm mới ở màn hình GPA không còn kẹt thông báo đang tải. Mục tiêu, điểm dự kiến và chi tiết học phần đang mở được giữ lại sau khi làm mới.
-- Đọc khoa, ngành và khóa học từ hồ sơ đã lưu lúc đăng nhập để đối chiếu đúng chương trình của bạn.
+- GPA tích lũy không tính học phần chưa đạt, theo cách tính của cổng UNETI. Trước đây GPA dự kiến và kế hoạch GPA bị thấp hơn khi còn môn nợ.
+- Sửa lỗi nút làm mới ở màn hình GPA kẹt thông báo đang tải.
+- Giữ lại mục tiêu, điểm dự kiến và chi tiết học phần đang mở sau khi làm mới.
+- Đọc khoa, ngành và khóa học từ hồ sơ đã lưu lúc đăng nhập.
 
 ### Lịch học và thông báo
 
-- Hiển thị lịch trống cho tuần không có buổi học thay vì báo chưa có dữ liệu.
-- Thông báo nhắc lịch theo ngôn ngữ đang chọn.
+- Tuần không có buổi học hiển thị lịch trống thay vì báo chưa có dữ liệu.
+- Thông báo nhắc lịch dùng ngôn ngữ đang chọn.
 
 ### Giao diện
 
-- Hiển thị trạng thái kết nối AI bằng chữ, phân biệt mất kết nối với lỗi khi trả lời và không còn kẹt ở bước kiểm tra.
+- Hiển thị trạng thái kết nối AI bằng chữ. Trạng thái mất kết nối và lỗi khi trả lời được tách riêng.
+- Sửa lỗi trạng thái kết nối AI kẹt ở bước kiểm tra.
+- Thêm dòng nhắc kiểm tra lại thông tin phía trên ô nhập câu hỏi.
 - Chuyển ghi chú về dữ liệu gửi đến AI từ dưới ô nhập vào cài đặt AI.
-- Thêm màu riêng cho nhãn lịch học trực tuyến; nút đăng xuất đổi theo ngôn ngữ đang chọn.
+- Nhãn lịch học trực tuyến có màu riêng. Nút đăng xuất đổi theo ngôn ngữ đang chọn.
 
 ### Bảo mật và cập nhật
 
-- Tăng cường giới hạn tài nguyên của AI gateway để tránh bị lạm dụng; gateway chỉ báo sẵn sàng khi model đã có trong Ollama.
-- Từ chối yêu cầu bỏ qua quy tắc của trợ lý trước khi gửi đến model.
-- Cập nhật semver lên 7.8.6 để nhận bản vá bảo mật.
+- AI gateway giới hạn 60 yêu cầu mỗi giờ cho một địa chỉ IP, giới hạn yêu cầu đọc trạng thái và ngắt kết nối nhận dữ liệu quá chậm.
+- AI gateway chỉ báo sẵn sàng khi model đã có trong Ollama.
+- Từ chối yêu cầu bỏ qua quy tắc của trợ lý trước khi gọi model.
+- Cập nhật semver lên 7.8.6.
 
 ### Phát triển, kiểm thử và tài liệu
 
-- Bổ sung test hồi quy cho trả lời trực tiếp, câu hỏi quy định, điểm danh, tính GPA và AI gateway.
+- Bổ sung test cho phần trả lời không qua model, câu hỏi quy định, điểm danh, GPA và AI gateway.
 - Cập nhật README tiếng Việt, tiếng Anh và [tài liệu kiến trúc Trợ lý học tập AI](https://github.com/hoaug-tran/uneti-schedule-app/blob/v1.9.6/docs/ai/ARCHITECTURE.md).
 
 ## [1.9.5] - 2026-12-05

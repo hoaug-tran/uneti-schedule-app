@@ -62,7 +62,7 @@ flowchart TD
 
 ### Tra cứu quy chế
 
-Kết hợp ba cách xếp hạng rồi gộp bằng Reciprocal Rank Fusion: BM25F (tiêu đề > từ khóa > nội dung), cosine trên n-gram con của từ, và embedding (tùy chọn qua Ollama `/api/embed`). Không cộng điểm thủ công theo từ khóa. Khi hai cách đầu đã khớp rõ, bước embedding được bỏ qua để trả lời nhanh hơn. Mỗi đoạn kiến thức có nguồn, phạm vi áp dụng và số trang nếu tài liệu có.
+Kết hợp ba cách xếp hạng rồi gộp bằng Reciprocal Rank Fusion: BM25F (tiêu đề > từ khóa > nội dung), cosine trên n-gram con của từ, và embedding (tùy chọn qua Ollama `/api/embed`). Không cộng điểm thủ công theo từ khóa. Khi hai cách đầu đã khớp rõ, bước embedding được bỏ qua. Mỗi đoạn kiến thức có nguồn, phạm vi áp dụng và số trang nếu tài liệu có.
 
 Các ngưỡng dễ đọc nhầm (chuyên cần, xếp loại rèn luyện, GPA tối thiểu, loại học bổng) được so sánh bằng code rồi đưa kết luận cho model.
 
