@@ -35,34 +35,38 @@ flowchart TD
     C -->|khớp| O
 ```
 
-1. **Kiểm tra đầu vào:** `validateAiQuestion` chặn câu rỗng, quá dài, có mật khẩu hoặc API key. Khi công tắc chia sẻ tắt, AI không đọc dữ liệu cá nhân. Yêu cầu bỏ qua quy tắc hoặc in system prompt bị từ chối bằng code, không gửi đến model.
-2. **Trả lời trực tiếp:** `routeQuestion` nhận các câu hỏi thông dụng về lịch, điểm, điểm danh, giảng viên, tín chỉ, mô phỏng và kế hoạch GPA. Những câu này được chạy công cụ và trả lời bằng code, không gọi model. Câu hỏi quy định thường gặp được trả lời bằng câu viết sẵn từ văn bản trong `main/aiRules.js`, kèm đúng nguồn. Quy định khác, câu hỏi về người khác, câu nối tiếp hoặc môn không có trong bảng điểm được chuyển sang bước sau. Câu hỏi tiếng Anh vẫn được chọn công cụ bằng code nhưng do model viết câu trả lời.
+1. **Kiểm tra đầu vào:** `Question::parse` chặn câu rỗng, quá dài, có mật khẩu hoặc API key. Khi công tắc chia sẻ tắt, AI không đọc dữ liệu cá nhân. Yêu cầu bỏ qua quy tắc hoặc in system prompt bị từ chối bằng code, không gửi đến model.
+2. **Trả lời trực tiếp:** `router::route` nhận các câu hỏi thông dụng về lịch, điểm, điểm danh, giảng viên, tín chỉ, mô phỏng và kế hoạch GPA. Những câu này được chạy công cụ và trả lời bằng code, không gọi model. Câu hỏi quy định thường gặp được trả lời bằng câu viết sẵn từ văn bản trong `regulation-answers.json`, kèm đúng nguồn. Quy định khác, câu hỏi về người khác, câu nối tiếp hoặc môn không có trong bảng điểm được chuyển sang bước sau. Câu hỏi tiếng Anh vẫn được chọn công cụ bằng code nhưng do model viết câu trả lời.
 3. **Phân loại và chọn công cụ:** một lượt gọi model trả về JSON gồm hành động và danh sách công cụ. Yêu cầu ngoài học vụ (viết code, giải bài tập, thời tiết) bị chặn trước khi chạm vào dữ liệu.
 4. **Chạy công cụ:** nếu model không trả kế hoạch, agent chuyển sang `tool_calls` gốc, tối đa 3 bước. Câu hỏi khớp rõ với quy chế luôn được tra `search_regulations`, kể cả khi model không chọn công cụ hoặc chọn nhầm công cụ tổng quan. Ngày trong câu hỏi, điểm quá trình và điểm thi được đọc bằng code, ưu tiên hơn tham số model đưa ra. Các câu cần dữ liệu cụ thể (mục tiêu GPA, điểm danh, tên môn có trong bảng điểm) được bổ sung công cụ còn thiếu bằng code.
 5. **Tổng hợp và kiểm tra:** kết quả công cụ được đổi thành các câu ngắn trong `<computed_facts>`, model chỉ viết lại từ đó. Câu trả lời được đối chiếu với kết quả công cụ, số tiền, tên giảng viên và phòng ban cũng phải có trong dữ liệu, thứ phải khớp với ngày. Ngôn ngữ trả lời theo ngôn ngữ của câu hỏi. Câu hỏi về quy định mà kho tài liệu không có thì trả lời thẳng là chưa có thông tin, không gọi model. Số nào không có trong dữ liệu sẽ bị chặn, lệch thì tự sửa một lần, vẫn lệch thì dùng kết quả công cụ.
 
 ## 2. Thành phần chính
 
+Trợ lý chạy trong tiến trình Rust của ứng dụng. Đường dẫn không ghi thư mục gốc được tính từ `src-tauri/src/ai/`, riêng `shared/` là `src-tauri/shared/`.
+
 | Thành phần | File | Việc làm |
 | --- | --- | --- |
-| Agent | `main/aiAgent.js` | Phân loại, chọn công cụ, vòng lặp công cụ, tự sửa |
-| Trả lời trực tiếp | `main/aiRouter.js`, `main/aiDirect.js` | Nhận câu hỏi rõ ràng, gọi công cụ và viết câu trả lời từ kết quả |
-| Câu trả lời quy định | `main/aiRules.js` | Câu trả lời viết sẵn cho quy định thường gặp. Khi sửa `app/knowledge/uneti.js` cần sửa cả file này |
-| Điều phối | `main/aiAssistant.js` | Kiểm tra câu hỏi, làm sạch đầu ra, gọi agent |
-| Công cụ | `main/aiTools.js` | 11 công cụ chỉ đọc, loại bỏ thông tin định danh |
-| Lịch | `main/aiScheduleTools.js`, `main/aiDates.js` | Đổi thứ, ngày, tuần, tháng trong câu hỏi thành ngày cụ thể; lọc và đếm buổi học, buổi thi |
-| Môn học | `main/aiCourses.js` | Khớp tên môn, tên viết tắt, mã môn và học kỳ |
-| Đối chiếu quy chế | `main/aiAcademicChecks.js` | Mốc hạ bậc tốt nghiệp, cảnh báo học tập, học bổng, kế hoạch tốt nghiệp |
-| Kết nối model | `main/aiClient.js` | OpenAI-compatible và Ollama, `ping`, `health`, `chatTurn`, `embed` |
+| Agent | `agent/` | Phân loại, chọn công cụ, vòng lặp công cụ, tự sửa |
+| Trả lời trực tiếp | `router/`, `answers/` | Nhận câu hỏi rõ ràng, gọi công cụ và viết câu trả lời từ kết quả |
+| Câu trả lời quy định | `rules.rs`, `shared/ai/regulation-answers.json` | Câu trả lời viết sẵn cho quy định thường gặp. Khi sửa `knowledge.json` cần sửa cả file này |
+| Điều phối | `assistant/` | Kiểm tra câu hỏi, giữ ngữ cảnh hội thoại, gọi agent |
+| Công cụ | `tools/` | 11 công cụ chỉ đọc, loại bỏ thông tin định danh |
+| Lịch | `tools/schedule/`, `dates.rs` | Đổi thứ, ngày, tuần, tháng trong câu hỏi thành ngày cụ thể; lọc và đếm buổi học, buổi thi |
+| Môn học | `courses/` | Khớp tên môn, tên viết tắt, mã môn và học kỳ |
+| Đối chiếu quy chế | `tools/checks.rs`, `knowledge/checks.rs` | Mốc hạ bậc tốt nghiệp, cảnh báo học tập, học bổng, kế hoạch tốt nghiệp |
+| Kết nối model | `client/` | Giao thức OpenAI và Ollama, kiểm tra kết nối, đọc câu trả lời theo luồng |
+| Kiến thức quy chế | `knowledge/`, `shared/ai/knowledge.json` | Tra cứu QĐ 832, các quyết định về rèn luyện, học bổng, miễn giảm, kỷ luật, hướng dẫn thủ tục và chương trình 2026 kèm nguồn, số trang nếu có |
+| Kiểm tra số liệu | `verifier.rs` | Đối chiếu số trong câu trả lời với dữ liệu gốc |
+| Lịch sử chat | `assistant/chats.rs`, `assistant/conversation.rs` | Lưu theo tài khoản, mã hóa, cô lập phiên |
 | Gateway | `scripts/ai-gateway.js` | Lọc tool, chặn role `system` từ client, giới hạn hàng đợi và tốc độ |
-| Kiến thức quy chế | `main/aiKnowledge.js`, `app/knowledge/uneti.js` | Tra cứu QĐ 832, các quyết định về rèn luyện, học bổng, miễn giảm, kỷ luật, hướng dẫn thủ tục và chương trình 2026 kèm nguồn, số trang nếu có |
-| Kiểm tra số liệu | `main/aiVerifier.js` | Đối chiếu số trong câu trả lời với dữ liệu gốc |
-| Lịch sử chat | `main/aiChatStore.js`, `main/aiMemory.js` | Lưu theo tài khoản, mã hóa, cô lập phiên |
 | Giao diện | `app/aiChat.js` | Khung chat, lịch sử, cài đặt, hiển thị Markdown bằng DOM thuần |
+
+Prompt, mô tả công cụ và kho kiến thức nằm trong `src-tauri/shared/ai/`, được đóng vào file chạy khi build.
 
 ### Tra cứu quy chế
 
-Kết hợp ba cách xếp hạng rồi gộp bằng Reciprocal Rank Fusion: BM25F (tiêu đề > từ khóa > nội dung), cosine trên n-gram con của từ, và embedding (tùy chọn qua Ollama `/api/embed`). Không cộng điểm thủ công theo từ khóa. Khi hai cách đầu đã khớp rõ, bước embedding được bỏ qua. Mỗi đoạn kiến thức có nguồn, phạm vi áp dụng và số trang nếu tài liệu có.
+Kết hợp hai cách xếp hạng rồi gộp bằng Reciprocal Rank Fusion: BM25F (tiêu đề > từ khóa > nội dung) và cosine trên n-gram con của từ. Việc tra cứu chạy hoàn toàn trên máy, không cộng điểm thủ công theo từ khóa. Mỗi đoạn kiến thức có nguồn, phạm vi áp dụng và số trang nếu tài liệu có.
 
 Các ngưỡng dễ đọc nhầm (chuyên cần, xếp loại rèn luyện, GPA tối thiểu, loại học bổng) được so sánh bằng code rồi đưa kết luận cho model.
 
@@ -72,7 +76,7 @@ Cùng một vòng lặp chạy được với server mặc định, OpenAI, Gemi
 
 ## 3. Bộ công cụ chỉ đọc
 
-Chỉ 11 công cụ này nằm trong `AI_ALLOWED_TOOLS`, ở cả client, agent lẫn gateway. Công cụ lạ (`exec`, `shell`...) bị từ chối.
+Ứng dụng chỉ chạy 11 công cụ khai báo trong `shared/ai/tools.json`. Gateway giữ danh sách riêng là `AI_ALLOWED_TOOLS` trong `app/constants.js`; khi thêm công cụ cần sửa cả hai. Công cụ lạ (`exec`, `shell`...) bị từ chối.
 
 | Công cụ | Dùng để |
 | --- | --- |
@@ -90,7 +94,7 @@ Chỉ 11 công cụ này nằm trong `AI_ALLOWED_TOOLS`, ở cả client, agent 
 
 ## 4. Dữ liệu gửi cho AI
 
-`extractSafeStudentProfile` chỉ giữ 8 trường học vụ ngay khi nhận dữ liệu từ cổng: khóa, khoa, ngành, chuyên ngành, bậc đào tạo, loại hình đào tạo, cơ sở, trạng thái học tập. Họ tên, mã sinh viên, CCCD, số điện thoại, email, địa chỉ, số tài khoản bị loại bỏ ngay từ đầu, không đi tiếp vào bất kỳ tầng nào.
+`safe_profile` trong `src-tauri/src/uneti/academic/profile.rs` chỉ giữ 8 trường học vụ ngay khi nhận dữ liệu từ cổng: khóa, khoa, ngành, chuyên ngành, bậc đào tạo, loại hình đào tạo, cơ sở, trạng thái học tập. Họ tên, mã sinh viên, CCCD, số điện thoại, email, địa chỉ, số tài khoản bị loại bỏ ngay từ đầu, không đi tiếp vào bất kỳ tầng nào.
 
 Khối `<student_snapshot>` đưa vào ngữ cảnh chỉ gồm GPA, tín chỉ, môn chờ điểm và thông tin ngành/khóa ở trên, và chỉ được tạo sau khi đã xác nhận câu hỏi thuộc phạm vi học vụ.
 
@@ -100,10 +104,10 @@ Các khái niệm tín chỉ được tách riêng để AI không nhầm: `regi
 
 | Tầng | Cơ chế |
 | --- | --- |
-| IPC | `isTrustedSender` xác thực đúng main frame và file entry, `validateIpc` kiểm tra kiểu dữ liệu, chặn prototype pollution |
-| API cổng UNETI | Chỉ endpoint HTTPS nằm trong danh sách trắng, `redirect: "error"`, không ghi log query hay nội dung phản hồi thô |
+| IPC | Quyền trong `src-tauri/capabilities/main.json` chỉ cho cửa sổ chính gọi lệnh, cửa sổ đăng nhập không có quyền nào; mỗi lệnh nhận kiểu dữ liệu xác định và kiểm tra giới hạn độ dài |
+| API cổng UNETI | Chỉ endpoint HTTPS nằm trong danh sách trắng, không theo redirect, không ghi log query hay nội dung phản hồi thô |
 | Quyền chia sẻ | Công tắc `shareData` kiểm soát việc đọc lịch và điểm, tắt là chặn hoàn toàn |
-| Lưu trữ | API key và lịch sử chat mã hóa bằng `safeStorage`, cookie dùng Windows Credential Manager |
+| Lưu trữ | API key, lịch sử chat và cookie mã hóa bằng Windows DPAPI |
 | Hiển thị | Markdown dựng bằng `createElement`/`createTextNode`, không dùng `innerHTML`, HTML trong câu trả lời chỉ hiện dạng chữ |
 | Đầu ra | Che chuỗi giống token/API key, xóa thẻ `<think>`, chuẩn hóa `≥`, `≤` |
 | Tài nguyên | `num_ctx: 8192`, `OUTPUT_TOKENS: 512`, `AGENT_MAX_STEPS: 3`, hàng đợi và giới hạn tốc độ ở gateway |
@@ -128,6 +132,9 @@ Lộ câu chữ prompt không tự cấp quyền truy cập hệ điều hành. 
 
 ## 6. File liên quan
 
-- Kiểm thử: `test/ai*.test.js`, `scripts/ai-ui-smoke.cjs` (Electron), `scripts/ai-smoke.js`
-- Cấu hình giới hạn và prompt: `app/constants.js`
+- Kiểm thử trợ lý: `src-tauri/src/ai/tests/`, đối chiếu với kết quả của bản JavaScript trong `src-tauri/tests/golden/ai-*.json`
+- Kiểm thử gateway: `test/ai-gateway*.test.js`
+- Kiểm thử giao diện với model giả lập: `scripts/smoke/`
+- Prompt: `src-tauri/shared/ai/prompts/`
+- Giới hạn của ứng dụng: `src-tauri/src/ai/limits.rs`; giới hạn của gateway: `AI_LIMITS` trong `app/constants.js`
 - Chuỗi giao diện song ngữ: `app/utils/i18n.js`

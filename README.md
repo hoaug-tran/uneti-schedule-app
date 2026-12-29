@@ -75,6 +75,15 @@ Có giao diện sáng/tối, tiếng Việt/tiếng Anh và tùy chọn khởi �
 > [!NOTE]
 > Bộ cài hiện chưa có chữ ký số nên Windows có thể hiển thị tên nhà phát hành là "Unknown Publisher". Chỉ tải từ trang Releases của project và kiểm tra đúng phiên bản trước khi cài.
 
+> [!NOTE]
+> Ứng dụng dùng Microsoft Edge WebView2, có sẵn trên Windows 11 và phần lớn máy Windows 10. Nếu máy chưa có, bộ cài sẽ tải về, nên cần mạng khi cài.
+
+### Nâng cấp từ bản 1.9
+
+Bản 2.0 cài cho từng người dùng và không cần quyền quản trị. Lần đầu mở, ứng dụng chép phiên đăng nhập, lịch, bảng điểm, lịch sử trò chuyện, API key và cài đặt từ bản cũ, rồi gỡ bản cũ. Nếu bản cũ được cài cho mọi người dùng, Windows sẽ hỏi quyền quản trị một lần để gỡ; bạn có thể từ chối và tự gỡ sau.
+
+Dữ liệu của bản cũ được giữ đến lần cập nhật kế tiếp hoặc đến khi bạn đăng xuất.
+
 ## Sử dụng
 
 ### Đăng nhập và xem lịch
@@ -82,7 +91,7 @@ Có giao diện sáng/tối, tiếng Việt/tiếng Anh và tùy chọn khởi �
 Mở ứng dụng lần đầu sẽ hiện cửa sổ đăng nhập. Nhập tài khoản / mật khẩu trang sinh viên UNETI như bình thường.
 
 > [!NOTE]
-> Bạn nhập mật khẩu trên trang đăng nhập UNETI. Ứng dụng lưu cookie phiên bằng Windows Credential Manager hoặc cơ chế mã hóa của hệ điều hành để truy cập dữ liệu theo tài khoản của bạn.
+> Bạn nhập mật khẩu trên trang đăng nhập UNETI. Ứng dụng chỉ lưu cookie phiên, mã hóa bằng Windows DPAPI theo tài khoản Windows của bạn.
 
 Sau khi đăng nhập, lịch sẽ tự động hiển thị. Dùng nút "← Trước" và "Sau →" để chuyển tuần.
 
@@ -156,12 +165,12 @@ Vào **Cài đặt AI**, bấm **Kiểm tra kết nối** để xem trạng thá
 
 ## Dữ liệu và quyền riêng tư
 
-Ứng dụng không lưu mật khẩu. Dữ liệu cục bộ nằm trong `%APPDATA%\uneti-schedule-widget\`.
+Ứng dụng không lưu mật khẩu. Dữ liệu cục bộ nằm trong `%APPDATA%\com.hoaug.uneti.schedule\`.
 
 **Dữ liệu trên máy**
 
-- Cookie phiên được lưu qua Keytar trong Windows Credential Manager khi khả dụng. Nếu không thành công, ứng dụng thử lưu JSON mã hóa bằng `safeStorage`.
-- API key riêng được mã hóa bằng Electron `safeStorage`. Lịch sử trò chuyện lưu theo tài khoản và được mã hóa khi `safeStorage` khả dụng; nếu không, lịch sử có thể được lưu trên máy dưới dạng không mã hóa.
+- Cookie phiên, API key riêng và lịch sử trò chuyện được mã hóa bằng Windows DPAPI. Chỉ tài khoản Windows đã lưu mới giải mã được.
+- Lịch và bảng điểm được lưu dạng JSON không mã hóa để xem khi mất mạng. Lịch sử trò chuyện lưu riêng theo từng tài khoản sinh viên.
 - Đăng xuất sẽ thực hiện xóa cookie, lịch, bảng điểm, thông tin người dùng, lịch sử trò chuyện của tài khoản và API key đã lưu. Thao tác này không xóa dữ liệu mà nhà cung cấp AI bên ngoài đang giữ.
 
 **Dữ liệu gửi đến AI**
@@ -170,7 +179,7 @@ Vào **Cài đặt AI**, bấm **Kiểm tra kết nối** để xem trạng thá
 - Hồ sơ học vụ đưa vào AI loại bỏ họ tên, mã sinh viên, CCCD, số điện thoại, email và địa chỉ. Mật khẩu và cookie không được dùng làm ngữ cảnh cho model. Không nhập thông tin nhạy cảm vào câu hỏi.
 - Khi tắt chia sẻ, câu hỏi không được gửi đến model; trợ lý chỉ tra cứu quy chế cục bộ hoặc thông báo cần bật chia sẻ. Lịch và điểm không được đưa vào ngữ cảnh AI.
 
-Nếu dùng API bên ngoài, dữ liệu chịu chính sách xử lý và lưu trữ của nhà cung cấp. Chi tiết triển khai: [`aiAssistant.js`](main/aiAssistant.js), [`aiChatStore.js`](main/aiChatStore.js), [`encryption.js`](app/utils/encryption.js).
+Nếu dùng API bên ngoài, dữ liệu chịu chính sách xử lý và lưu trữ của nhà cung cấp. Chi tiết triển khai: [`assistant`](src-tauri/src/ai/assistant), [`chats.rs`](src-tauri/src/ai/assistant/chats.rs), [`secret.rs`](src-tauri/src/storage/secret.rs).
 
 ## Câu hỏi thường gặp
 
@@ -196,7 +205,11 @@ Nếu dùng API bên ngoài, dữ liệu chịu chính sách xử lý và lưu t
 
 - **Dữ liệu lưu ở đâu?**
 
-  `%APPDATA%/uneti-schedule-widget/`. Cookie được lưu qua Windows Credential Manager hoặc mã hóa bằng cơ chế của hệ điều hành.
+  `%APPDATA%\com.hoaug.uneti.schedule\`. Cookie, API key và lịch sử trò chuyện được mã hóa bằng Windows DPAPI.
+
+- **Gỡ ứng dụng có mất dữ liệu không?**
+
+  Không, trừ khi bạn chọn xóa dữ liệu ứng dụng trong lúc gỡ. Khi chọn, lịch, bảng điểm, phiên đăng nhập, lịch sử trò chuyện và cài đặt đều bị xóa, kể cả phần còn lại của bản 1.9.
 
 ## Xử lý sự cố
 
@@ -271,15 +284,24 @@ Dù đã bật "Khởi động cùng Windows" nhưng không tự khởi động.
 
 **Công nghệ:**
 
-- Electron 44.x
-- JavaScript (ES Modules)
-- JSON để lưu lịch và kết quả học tập
-- Keytar và Electron safeStorage để bảo vệ cookie
-- Lucide Icons & Vanilla CSS
+- Rust và Tauri 2, hiển thị bằng WebView2
+- Giao diện HTML, CSS và JavaScript (ES Modules), không dùng framework
+- JSON để lưu lịch và kết quả học tập, Windows DPAPI để mã hóa
+- Lucide Icons
+
+| Thư mục | Nội dung |
+| --- | --- |
+| `app/` | Giao diện |
+| `src-tauri/src/app/` | Cửa sổ, khay hệ thống, cập nhật, đăng nhập và các lệnh giao diện được gọi |
+| `src-tauri/src/uneti/` | Đọc lịch, điểm từ cổng UNETI và lưu trên máy |
+| `src-tauri/src/gpa/` | Tính GPA và kế hoạch GPA |
+| `src-tauri/src/ai/` | Trợ lý học tập |
+| `src-tauri/src/electron/` | Chép dữ liệu và gỡ bản 1.9 |
+| `scripts/ai-gateway.js` | Máy chủ AI mặc định, chạy bằng Node.js |
 
 ### Chạy từ mã nguồn
 
-Cần Node.js 22.12.0 trở lên. Các lệnh dưới đây sử dụng npm; repo cũng có lockfile cho pnpm.
+Cần Node.js 22.12.0 trở lên, [Rust](https://rustup.rs) và Visual Studio Build Tools có phần "Desktop development with C++". Phiên bản Rust được ghim trong `src-tauri/rust-toolchain.toml`. Các lệnh dưới đây sử dụng npm; repo cũng có lockfile cho pnpm.
 
 ```bash
 git clone https://github.com/hoaug-tran/uneti-schedule-app.git
@@ -291,18 +313,30 @@ npm run dev
 ### Build
 
 ```bash
-npm run build -- --publish never
+npm run build
 ```
 
-Bộ cài nằm trong `dist/`. Chạy `npm run check` và `npm test` trước khi build.
+Bộ cài nằm trong `src-tauri/target/release/bundle/nsis/`.
 
-Nội dung GitHub Release được lấy tự động từ mục khớp version trong [CHANGELOG.md](CHANGELOG.md). Hướng dẫn thử máy chủ cập nhật: [TEST_UPDATE_SERVER.md](docs/TEST_UPDATE_SERVER.md).
-
-Bạn có thể kiểm tra giao diện và luồng AI bằng dữ liệu mô phỏng:
+### Kiểm tra
 
 ```bash
-npx electron scripts/ai-ui-smoke.cjs
+npm run check
+npm test
+npm run lint:rust
+npm run test:rust
 ```
+
+Kiểm tra giao diện, đăng nhập và trợ lý AI bằng cổng UNETI và model giả lập chạy trên máy:
+
+```bash
+cargo build --manifest-path src-tauri/Cargo.toml
+npm run test:smoke
+```
+
+Các file trong `src-tauri/tests/golden/` là kết quả của bản JavaScript 1.9.6, dùng để bảo đảm bản Rust tính giống hệt.
+
+Cách ký và phát hành: [RELEASE.md](docs/RELEASE.md). Cách thử cập nhật trên máy: [TEST_UPDATE_SERVER.md](docs/TEST_UPDATE_SERVER.md).
 
 Tài liệu về công cụ, nguồn kiến thức và cách chạy gateway riêng nằm trong [Kiến trúc Trợ lý học tập AI](docs/ai/ARCHITECTURE.md).
 

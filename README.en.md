@@ -75,6 +75,15 @@ The app supports **Windows 10/11 (64-bit)**.
 > [!NOTE]
 > The current installer is unsigned, so Windows may display "Unknown Publisher". Download only from this project’s Releases page and check the version before installing.
 
+> [!NOTE]
+> The app uses Microsoft Edge WebView2, which is included in Windows 11 and most Windows 10 installations. If it is missing, the installer downloads it, so an internet connection is needed during setup.
+
+### Upgrading from version 1.9
+
+Version 2.0 is installed per user and does not need administrator rights. On first launch it copies your session, schedules, grades, chat history, API key, and settings from the old version, then removes the old version. If the old version was installed for all users, Windows asks for administrator permission once to remove it; you can decline and uninstall it yourself later.
+
+The old version's data is kept until the next update or until you sign out.
+
 ## Usage
 
 ### Sign in and view your schedule
@@ -157,12 +166,12 @@ Open **AI Settings** and use **Test connection** to check availability and laten
 
 ## Data and privacy
 
-The application uses your student portal session and does not store your password. Local data is kept under `%APPDATA%\uneti-schedule-widget\`, with separate storage mechanisms for schedules, grades, and session information.
+The application uses your student portal session and does not store your password. Local data is kept under `%APPDATA%\com.hoaug.uneti.schedule\`.
 
 **Data stored on your device**
 
-- Session cookies are stored in Windows Credential Manager through Keytar when available. If that fails, the application attempts to save encrypted JSON using `safeStorage`.
-- Custom API keys are encrypted with Electron `safeStorage` before storage. Chat history is associated with your account and encrypted when `safeStorage` is available. If encryption is unavailable, the current version may store chat history unencrypted.
+- Session cookies, custom API keys, and chat history are encrypted with Windows DPAPI. Only the Windows account that saved them can decrypt them.
+- Schedules and grades are stored as unencrypted JSON for offline viewing. Chat history is kept separately for each student account.
 - Signing out triggers removal of cookies, cached schedules, grades, user information, the account's chat history, and the saved API key. It does not erase data held by an external AI provider.
 
 **Data sent to AI services**
@@ -171,7 +180,7 @@ The application uses your student portal session and does not store your passwor
 - Identifying fields such as name, student ID, national ID, phone number, email, and address are excluded from the academic profile passed to AI. Passwords and session cookies are not used as model context. Do not include sensitive information in your questions.
 - When sharing is disabled, the assistant does not send your question to the model for processing. It can only search local regulations or explain that sharing is required. Schedules and grades are not included in the AI context.
 
-When using an external API, the provider's own data processing and retention policies apply. Relevant source files: [`aiAssistant.js`](main/aiAssistant.js), [`aiChatStore.js`](main/aiChatStore.js), and [`encryption.js`](app/utils/encryption.js).
+When using an external API, the provider's own data processing and retention policies apply. Relevant source files: [`assistant`](src-tauri/src/ai/assistant), [`chats.rs`](src-tauri/src/ai/assistant/chats.rs), and [`secret.rs`](src-tauri/src/storage/secret.rs).
 
 ## FAQ
 
@@ -197,7 +206,11 @@ When using an external API, the provider's own data processing and retention pol
 
 - **Where is data stored?**
 
-  `%APPDATA%/uneti-schedule-widget/`. Cookies use Windows Credential Manager or operating-system encryption.
+  `%APPDATA%\com.hoaug.uneti.schedule\`. Cookies, API keys, and chat history are encrypted with Windows DPAPI.
+
+- **Does uninstalling remove my data?**
+
+  No, unless you choose to delete application data while uninstalling. That removes schedules, grades, your session, chat history, and settings, including anything left from version 1.9.
 
 ## Troubleshooting
 
@@ -270,15 +283,24 @@ The application does not update to a newer version automatically, or the update 
 
 **Stack:**
 
-- Electron 44.x
-- JavaScript (ES Modules)
-- JSON for schedule and academic-result storage
-- Keytar and Electron safeStorage for cookie protection
-- Lucide Icons & Vanilla CSS
+- Rust and Tauri 2, rendered with WebView2
+- HTML, CSS, and JavaScript (ES Modules) interface without a framework
+- JSON for schedule and academic-result storage, Windows DPAPI for encryption
+- Lucide Icons
+
+| Folder | Contents |
+| --- | --- |
+| `app/` | Interface |
+| `src-tauri/src/app/` | Window, tray, updates, sign-in, and the commands the interface calls |
+| `src-tauri/src/uneti/` | Reads schedules and grades from the UNETI portal and stores them |
+| `src-tauri/src/gpa/` | GPA calculation and planning |
+| `src-tauri/src/ai/` | Study assistant |
+| `src-tauri/src/electron/` | Copies data from version 1.9 and removes it |
+| `scripts/ai-gateway.js` | Default AI server, runs on Node.js |
 
 ### Setup
 
-You need Node.js 22.12.0 or newer. The commands below use npm; the repository also includes a pnpm lockfile.
+You need Node.js 22.12.0 or newer, [Rust](https://rustup.rs), and Visual Studio Build Tools with "Desktop development with C++". The Rust version is pinned in `src-tauri/rust-toolchain.toml`. The commands below use npm; the repository also includes a pnpm lockfile.
 
 ```bash
 git clone https://github.com/hoaug-tran/uneti-schedule-app.git
@@ -290,18 +312,30 @@ npm run dev
 ### Build
 
 ```bash
-npm run build -- --publish never
+npm run build
 ```
 
-Build files are written to `dist/`. Run `npm run check` and `npm test` before building.
+The installer is written to `src-tauri/target/release/bundle/nsis/`.
 
-GitHub Release descriptions are generated from the matching version in [CHANGELOG.md](CHANGELOG.md). See [TEST_UPDATE_SERVER.md](docs/TEST_UPDATE_SERVER.md) for local update-server instructions (Vietnamese).
-
-You can check the UI and AI flow with simulated data:
+### Checks
 
 ```bash
-npx electron scripts/ai-ui-smoke.cjs
+npm run check
+npm test
+npm run lint:rust
+npm run test:rust
 ```
+
+Check the interface, sign-in, and AI assistant against a simulated UNETI portal and model on your machine:
+
+```bash
+cargo build --manifest-path src-tauri/Cargo.toml
+npm run test:smoke
+```
+
+The files in `src-tauri/tests/golden/` are results from the JavaScript version 1.9.6 and ensure that the Rust version computes the same values.
+
+See [RELEASE.md](docs/RELEASE.md) for signing and releasing, and [TEST_UPDATE_SERVER.md](docs/TEST_UPDATE_SERVER.md) for testing updates locally (both in Vietnamese).
 
 See the [AI architecture documentation](docs/ai/ARCHITECTURE.md) for tools, knowledge sources, and instructions for running your own gateway (Vietnamese).
 

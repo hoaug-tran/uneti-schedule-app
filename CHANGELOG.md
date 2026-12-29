@@ -3,6 +3,43 @@
 Các thay đổi được ghi theo phiên bản. Mô tả trên GitHub Release chỉ sử dụng nội
 dung của phiên bản tương ứng trong file này.
 
+## [2.0.0] - 2026-12-29
+
+Phiên bản này viết lại ứng dụng bằng Rust và Tauri thay cho Electron. Giao diện và các tính năng giữ nguyên, bộ cài và dung lượng trên máy nhỏ hơn nhiều.
+
+### Hiệu năng
+
+- Bộ cài giảm từ 117 MB còn 3,4 MB, dung lượng sau khi cài từ 376 MB còn 12 MB.
+- RAM giảm khoảng 20%, kể cả khi ẩn xuống khay.
+- Mở nhanh hơn khoảng 0,2 giây.
+
+### Nâng cấp từ bản 1.9
+
+- Bản 1.9 tự cập nhật lên 2.0 như các lần trước.
+- Lần đầu mở, ứng dụng chép phiên đăng nhập, lịch, bảng điểm, lịch sử trò chuyện, API key và cài đặt từ bản cũ, rồi gỡ bản cũ.
+- Nếu bản cũ được cài cho mọi người dùng, Windows hỏi quyền quản trị một lần để gỡ. Từ chối thì bản mới vẫn dùng bình thường.
+- Nếu không đọc được lựa chọn chia sẻ dữ liệu với AI của bản cũ, ứng dụng đặt về tắt.
+- Dữ liệu của bản cũ được xóa ở lần cập nhật kế tiếp hoặc khi đăng xuất.
+
+### Cài đặt và cập nhật
+
+- Cài cho từng người dùng, không cần quyền quản trị.
+- Ứng dụng dùng Microsoft Edge WebView2. Bộ cài tự tải nếu máy chưa có.
+- Bản cập nhật phải có chữ ký đúng khóa của ứng dụng mới được cài.
+- Bộ cài đã tải được dọn sau khi cập nhật xong.
+- Gỡ ứng dụng sẽ xóa luôn mục khởi động cùng Windows. Nếu chọn xóa dữ liệu, dữ liệu còn lại của bản 1.9 cũng được xóa.
+
+### Giao diện
+
+- Bấm F11 không còn làm cửa sổ nhảy lên góc màn hình.
+- Bấm Ctrl và dấu trừ không còn thu nhỏ giao diện.
+
+### Dữ liệu và bảo mật
+
+- Dữ liệu chuyển sang `%APPDATA%\com.hoaug.uneti.schedule`.
+- Cookie, API key và lịch sử trò chuyện được mã hóa bằng Windows DPAPI.
+- Cửa sổ đăng nhập không gọi được lệnh nào của ứng dụng.
+
 ## [1.9.6] - 2026-12-29
 
 Phiên bản này bổ sung dữ liệu điểm danh và quy định của Trường cho Trợ lý học tập AI, sửa cách tính GPA tích lũy và lỗi làm mới ở màn hình GPA.

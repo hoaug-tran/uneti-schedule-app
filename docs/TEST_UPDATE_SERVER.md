@@ -1,66 +1,71 @@
-# Kiểm tra máy chủ cập nhật cục bộ
+# Thử cập nhật trên máy
 
-Hướng dẫn này giúp kiểm tra các file cập nhật do bản build tạo ra và phục vụ chúng
-qua HTTP trên máy phát triển. Không chạy thử cài đè trên bản ứng dụng đang dùng.
+Hướng dẫn này build hai phiên bản bằng khóa ký tạm rồi cho bản thấp tự cập nhật lên bản cao. Làm trong Windows Sandbox hoặc máy ảo, không cài đè lên bản đang dùng.
 
-## Build và mở máy chủ
-
-Yêu cầu Windows, Node.js từ 22.12 trở lên và npm. Chạy tại thư mục gốc project:
+## 1. Tạo khóa tạm
 
 ```powershell
-npm ci
-npm run check
-npm test
-npm run build -- --publish never
-npm run update-server
+npx tauri signer generate --ci -p "" -w tmp/test.key
 ```
 
-Máy chủ chạy tại `http://localhost:8080`, phục vụ các file trong `dist/`:
+Thư mục `tmp/` không được đưa vào git. Không dùng khóa này để phát hành.
 
-- `latest.yml`: phiên bản, tên bộ cài, kích thước và SHA-512.
-- `uneti-schedule-widget-<version>-setup.exe`: bộ cài.
-- File `.exe.blockmap` tương ứng: dữ liệu phục vụ tải cập nhật theo từng phần.
+## 2. Build hai phiên bản
 
-Bước sau build sẽ đối chiếu thông tin trong `latest.yml` với bộ cài. Nếu thay đổi
-bộ cài, hãy build lại để các file cập nhật khớp nhau.
+Tạo `tmp/update-test.json`, thay `pubkey` bằng nội dung `tmp/test.key.pub`:
 
-Mở cửa sổ PowerShell khác để xem máy chủ có trả metadata hay không:
+```json
+{
+  "version": "2.0.0",
+  "bundle": { "createUpdaterArtifacts": true },
+  "plugins": {
+    "updater": {
+      "pubkey": "NỘI DUNG test.key.pub",
+      "endpoints": ["http://127.0.0.1:8080/latest.json"],
+      "dangerousInsecureTransportProtocol": true
+    }
+  }
+}
+```
+
+Build, đổi `version` thành `2.0.1` rồi build lần nữa:
 
 ```powershell
-Invoke-WebRequest http://localhost:8080/latest.yml | Select-Object -ExpandProperty Content
+$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content tmp/test.key -Raw
+$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ''
+npm run build -- --config tmp/update-test.json
 ```
 
-Dừng máy chủ bằng `Ctrl+C` khi kiểm tra xong.
+Hai bộ cài và file `.sig` nằm trong `src-tauri/target/release/bundle/nsis/`.
 
-## Chạy từ source với máy chủ riêng
+## 3. Phục vụ bản cập nhật
 
-Bản chạy từ source mặc định dùng `http://localhost:8080`. Để dùng địa chỉ khác:
+Đặt bộ cài 2.0.1 vào một thư mục, đổi tên thành `setup.exe` và tạo `latest.json` cạnh nó. `signature` là nội dung file `.sig`:
+
+```json
+{
+  "version": "2.0.1",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "NỘI DUNG FILE .sig",
+      "url": "http://127.0.0.1:8080/setup.exe"
+    }
+  }
+}
+```
+
+Trong thư mục đó, chạy một máy chủ HTTP tĩnh ở cổng 8080, ví dụ:
 
 ```powershell
-$env:USE_LOCAL_UPDATE_SERVER = 'true'
-$env:LOCAL_UPDATE_SERVER_URL = 'http://localhost:8080'
-npm run dev
+python -m http.server 8080 --bind 127.0.0.1
 ```
 
-Các biến này chỉ áp dụng khi chạy từ source. Bản đã đóng gói lấy cập nhật từ
-GitHub. Để bỏ các biến trong cửa sổ PowerShell hiện tại:
+## 4. Cập nhật
 
-```powershell
-Remove-Item Env:USE_LOCAL_UPDATE_SERVER -ErrorAction SilentlyContinue
-Remove-Item Env:LOCAL_UPDATE_SERVER_URL -ErrorAction SilentlyContinue
-```
+Cài và mở bản 2.0.0, bấm **Cập nhật**. Kiểm tra:
 
-## Kiểm tra quá trình nâng cấp
+- Ứng dụng tải xong, cài và tự mở lại với phiên bản 2.0.1.
+- Vẫn còn đăng nhập, lịch, bảng điểm, lịch sử trò chuyện và cài đặt.
+- Sửa một ký tự trong `signature` thì ứng dụng báo lỗi và không cài.
 
-Project sử dụng bộ cài chưa ký và không yêu cầu chứng thư để phát hành hoặc
-cập nhật. File tải về được đối chiếu kích thước và SHA-512 với metadata. Phép
-đối chiếu này phát hiện file không khớp, không xác thực danh tính nhà phát hành.
-
-Updater chỉ đề xuất phiên bản cao hơn bản đang chạy. Vì vậy, build rồi kiểm tra
-cập nhật trên chính phiên bản đó sẽ không có bản mới để tải. Khi thử nâng cấp,
-cần chạy bản cũ và phục vụ bộ cài có version cao hơn.
-
-Việc tải được latest.yml từ máy chủ chỉ xác nhận máy chủ phục vụ file được.
-Để kiểm tra toàn bộ quá trình, dùng máy ảo hoặc Windows Sandbox: tải bản cập
-nhật, cài đặt, kiểm tra version sau cài, mở ứng dụng, đăng nhập, tải lịch và
-đăng xuất. Không thử cài đè trên bản đang dùng để học tập.
+Để thử nâng cấp từ 1.9, xem cách tạo `latest.yml` trong `scripts/release/prepare.js`.
