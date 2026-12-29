@@ -7,7 +7,11 @@ use super::{
     background,
 };
 use crate::{
-    core::{date, error::Result, logger},
+    core::{
+        date,
+        error::{Error, Result},
+        logger,
+    },
     uneti::schedule::Freshness,
 };
 
@@ -16,6 +20,7 @@ pub enum Refresh {
     Live,
     Stale,
     LoginRequired,
+    Interrupted,
     Failed,
 }
 
@@ -52,6 +57,7 @@ impl Backend {
         match result {
             Ok(Freshness::Live) => Refresh::Live,
             Ok(_) => Refresh::Stale,
+            Err(Error::SessionChanged) => Refresh::Interrupted,
             Err(error) => {
                 logger::warn(format!("[schedule] refresh failed: {error}"));
                 Refresh::Failed

@@ -8,7 +8,7 @@ use gpui_base::Root;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::Win32::Foundation::HWND;
 
-use super::{shell::Shell, workspace::Workspace};
+use super::{schedule::Schedule, shell::Shell, workspace::Workspace};
 use crate::{
     app::{
         backend::Backend,
@@ -54,6 +54,8 @@ pub fn init(workspace: Entity<Workspace>, cx: &mut App) {
 }
 
 pub fn show(cx: &mut App) {
+    let schedule = cx.global::<Main>().workspace.read(cx).schedule.clone();
+    schedule.update(cx, Schedule::catch_up);
     let main = cx.global_mut::<Main>();
     main.hiding = None;
     match main.stage {

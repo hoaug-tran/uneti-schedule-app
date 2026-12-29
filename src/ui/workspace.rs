@@ -234,7 +234,7 @@ impl Workspace {
             }),
             _ => failed("loginFailed").lasting(NORMAL),
         };
-        self.toasts.update(cx, |toasts, cx| toasts.show(toast, cx));
+        self.show(toast, cx);
     }
 
     fn check_access(&mut self, cx: &mut Context<Self>) {
@@ -264,15 +264,16 @@ impl Workspace {
                 let result = refresh.await;
                 let _ = workspace.update(cx, |workspace, cx| {
                     workspace.is_refreshing = false;
-                    let toast = match result {
-                        Ok(()) => Toast::text(Slot::Action, Kind::Success, t("gpaRefreshSuccess"))
-                            .lasting(SHORT),
-                        Err(error) => {
-                            let text = format!("{} {error}", t("gpaRefreshError"));
-                            Toast::text(Slot::Action, Kind::Error, text).lasting(NORMAL)
-                        }
-                    };
-                    workspace.show(toast, cx);
+                    match result {
+                        Ok(()) => workspace.show(
+                            Toast::text(Slot::Action, Kind::Success, t("gpaRefreshSuccess"))
+                                .lasting(SHORT),
+                            cx,
+                        ),
+                        Err(error) if error.is_auth() => workspace.ask_to_sign_in(cx),
+                        Err(Error::SessionChanged) => workspace.hide(Slot::Action, cx),
+                        Err(_) => workspace.show(workspace.unreachable(), cx),
+                    }
                     cx.notify();
                 });
             },
@@ -296,16 +297,15 @@ impl Workspace {
 
     fn finish_refresh(&mut self, outcome: Refresh, cx: &mut Context<Self>) {
         self.is_refreshing = false;
-        let toast = match outcome {
-            Refresh::Live => {
-                Toast::text(Slot::Action, Kind::Success, t("fetchSuccess")).lasting(SHORT)
-            }
-            Refresh::LoginRequired => {
-                Toast::text(Slot::Action, Kind::Error, t("sessionExpired")).lasting(NORMAL)
-            }
-            Refresh::Stale | Refresh::Failed => self.unreachable(),
-        };
-        self.show(toast, cx);
+        match outcome {
+            Refresh::Live => self.show(
+                Toast::text(Slot::Action, Kind::Success, t("fetchSuccess")).lasting(SHORT),
+                cx,
+            ),
+            Refresh::LoginRequired => self.ask_to_sign_in(cx),
+            Refresh::Interrupted => self.hide(Slot::Action, cx),
+            Refresh::Stale | Refresh::Failed => self.show(self.unreachable(), cx),
+        }
         cx.notify();
     }
 
@@ -329,12 +329,19 @@ impl Workspace {
     }
 
     pub fn on_reload(&mut self, cx: &mut Context<Self>) {
+        self.schedule.update(cx, Schedule::catch_up);
         self.check_access(cx);
     }
 
     pub fn on_login_required(&mut self, cx: &mut Context<Self>) {
         self.view = View::Schedule;
         self.chat.update(cx, Chat::start_over);
+        self.ask_to_sign_in(cx);
+        self.check_access(cx);
+    }
+
+    fn ask_to_sign_in(&self, cx: &mut Context<Self>) {
+        self.hide(Slot::Action, cx);
         let workspace = cx.weak_entity();
         self.show(
             Toast::text(Slot::LoginRequired, Kind::Error, t("sessionExpired")).on_click(
@@ -344,7 +351,6 @@ impl Workspace {
             ),
             cx,
         );
-        self.check_access(cx);
     }
 
     pub fn on_logged_out(&mut self, is_complete: bool, cx: &mut Context<Self>) {

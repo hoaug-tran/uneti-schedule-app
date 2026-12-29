@@ -1,7 +1,7 @@
 mod view;
 mod week;
 
-use std::time::Duration;
+use std::{mem, time::Duration};
 
 use chrono::{Days, Local, NaiveDate, TimeDelta};
 use gpui::{AppContext, AsyncApp, Context, Entity, EventEmitter, Task, WeakEntity};
@@ -37,6 +37,7 @@ pub enum LoadFailure {
 pub struct Schedule {
     backend: Backend,
     monday: NaiveDate,
+    this_monday: NaiveDate,
     week: Option<Week>,
     is_loading: bool,
     load: Option<Task<()>>,
@@ -56,6 +57,7 @@ impl Schedule {
                 week: saved_week(&backend, monday),
                 backend,
                 monday,
+                this_monday: monday,
                 is_loading: false,
                 load: None,
             }
@@ -77,6 +79,14 @@ impl Schedule {
     pub fn reload(&mut self, cx: &mut Context<Self>) {
         self.week = saved_week(&self.backend, self.monday);
         cx.notify();
+    }
+
+    pub fn catch_up(&mut self, cx: &mut Context<Self>) {
+        let now = current_monday();
+        let before = mem::replace(&mut self.this_monday, now);
+        if let Some(monday) = new_week(self.monday, before, now) {
+            self.open(monday, cx);
+        }
     }
 
     pub fn show_current(&mut self, cx: &mut Context<Self>) {
@@ -119,7 +129,7 @@ impl Schedule {
         self.is_loading = false;
         self.reload(cx);
         let failure = match result {
-            Ok(Freshness::Live) => return,
+            Ok(Freshness::Live) | Err(Error::SessionChanged) => return,
             Ok(Freshness::AuthExpired) => LoadFailure::SignedOut,
             Err(error) if error.is_auth() => LoadFailure::SignedOut,
             _ if self.week.is_some() => LoadFailure::Saved,
@@ -129,6 +139,23 @@ impl Schedule {
     }
 }
 
+fn new_week(shown: NaiveDate, before: NaiveDate, now: NaiveDate) -> Option<NaiveDate> {
+    (shown == before && before != now).then_some(now)
+}
+
 fn saved_week(backend: &Backend, monday: NaiveDate) -> Option<Week> {
     Week::parse(monday, &backend.saved_week(monday)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn follows_the_calendar_only_from_the_current_week() {
+        let day = |day| NaiveDate::from_ymd_opt(2026, 12, day).expect("date");
+        assert_eq!(new_week(day(21), day(21), day(28)), Some(day(28)));
+        assert_eq!(new_week(day(21), day(21), day(21)), None);
+        assert_eq!(new_week(day(14), day(21), day(28)), None);
+    }
 }

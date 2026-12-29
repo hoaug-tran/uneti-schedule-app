@@ -148,6 +148,7 @@ try {
     server.isSessionExpired = true;
     await app.press("refresh");
     await app.waitFor("login-toast");
+    await poll("a single message", async () => !(await app.exists("action-toast")));
     assert.ok(fs.existsSync(stored("schedules.json")));
     server.isSessionExpired = false;
     await app.press("login-toast");
