@@ -60,6 +60,12 @@ wry = { version = "0.58", default-features = false }
 gpui = { version = "0.3", features = ["test-support"] }
 tokio = { version = "1", features = ["io-util", "net", "test-util"] }
 
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [profile.release]
 codegen-units = 1
 lto = true

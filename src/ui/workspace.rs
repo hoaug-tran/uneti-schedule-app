@@ -3,6 +3,7 @@ use std::time::Duration;
 use gpui::{App, AppContext, AsyncApp, Context, Entity, Task, WeakEntity};
 
 use super::{
+    grades::Grades,
     schedule::{LoadFailure, Schedule},
     theme,
     toast::{Kind, LONG, NORMAL, SHORT, Slot, Toast, Toasts},
@@ -51,6 +52,7 @@ impl Access {
 pub struct Workspace {
     pub backend: Backend,
     pub schedule: Entity<Schedule>,
+    pub grades: Entity<Grades>,
     pub toasts: Entity<Toasts>,
     pub updates: Entity<Updates>,
     view: View,
@@ -65,9 +67,11 @@ impl Workspace {
     pub fn new(backend: Backend, cx: &mut App) -> Entity<Self> {
         let toasts = cx.new(|_| Toasts::default());
         let schedule = Schedule::new(backend.clone(), cx);
+        let grades = Grades::new(backend.clone(), cx);
         let updates = cx.new(|_| Updates::new(backend.clone(), toasts.clone()));
         cx.new(|cx| {
             cx.observe(&schedule, |_, _, cx| cx.notify()).detach();
+            cx.observe(&grades, |_, _, cx| cx.notify()).detach();
             cx.subscribe(&schedule, |workspace: &mut Self, _, failure, cx| {
                 workspace.explain_failure(failure, cx);
             })
@@ -77,6 +81,7 @@ impl Workspace {
                 is_signed_in: backend.uneti.cookies.has_valid(),
                 backend,
                 schedule,
+                grades,
                 toasts,
                 updates,
                 view: View::Schedule,
@@ -123,7 +128,16 @@ impl Workspace {
             View::Schedule => View::Grades,
             View::Grades => View::Schedule,
         };
+        self.open_grades(cx);
         cx.notify();
+    }
+
+    fn open_grades(&self, cx: &mut Context<Self>) {
+        if self.view == View::Grades {
+            let can_refresh = self.is_signed_in && self.is_online;
+            self.grades
+                .update(cx, |grades, cx| grades.open(can_refresh, cx));
+        }
     }
 
     pub fn toggle_language(&mut self, cx: &mut Context<Self>) {
@@ -178,6 +192,7 @@ impl Workspace {
     fn check_access(&mut self, cx: &mut Context<Self>) {
         self.is_signed_in = self.backend.uneti.cookies.has_valid();
         self.schedule.update(cx, Schedule::reload);
+        self.open_grades(cx);
         cx.notify();
     }
 
@@ -186,6 +201,38 @@ impl Workspace {
             return;
         }
         self.is_refreshing = true;
+        match self.view {
+            View::Schedule => self.refresh_schedule(cx),
+            View::Grades => self.refresh_grades(cx),
+        }
+    }
+
+    fn refresh_grades(&mut self, cx: &mut Context<Self>) {
+        self.show(Toast::text(Slot::Action, Kind::Info, t("fetchingGpa")), cx);
+        cx.notify();
+        let refresh = self.grades.update(cx, Grades::refresh);
+        cx.spawn(
+            async move |workspace: WeakEntity<Self>, cx: &mut AsyncApp| {
+                let result = refresh.await;
+                let _ = workspace.update(cx, |workspace, cx| {
+                    workspace.is_refreshing = false;
+                    let toast = match result {
+                        Ok(()) => Toast::text(Slot::Action, Kind::Success, t("gpaRefreshSuccess"))
+                            .lasting(SHORT),
+                        Err(error) => {
+                            let text = format!("{} {error}", t("gpaRefreshError"));
+                            Toast::text(Slot::Action, Kind::Error, text).lasting(NORMAL)
+                        }
+                    };
+                    workspace.show(toast, cx);
+                    cx.notify();
+                });
+            },
+        )
+        .detach();
+    }
+
+    fn refresh_schedule(&mut self, cx: &mut Context<Self>) {
         self.show(Toast::text(Slot::Action, Kind::Info, t("fetchingWeek")), cx);
         cx.notify();
         let backend = self.backend.clone();
@@ -253,6 +300,7 @@ impl Workspace {
 
     pub fn on_logged_out(&mut self, is_complete: bool, cx: &mut Context<Self>) {
         self.view = View::Schedule;
+        self.grades.update(cx, Grades::reset);
         self.hide(Slot::LoginRequired, cx);
         if !is_complete {
             self.show(

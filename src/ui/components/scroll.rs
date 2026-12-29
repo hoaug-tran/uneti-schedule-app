@@ -5,7 +5,7 @@ use gpui::{
     Pixels, Point, RenderOnce, ScrollDelta, ScrollEvent, ScrollHandle, Stateful, Styled, Window,
     div, prelude::StatefulInteractiveElement, px,
 };
-use gpui_base::Scrollbar;
+use gpui_base::{Scrollbar, ScrollbarMode};
 
 use super::child_id;
 use crate::ui::theme::ActiveTheme;
@@ -78,23 +78,24 @@ impl RenderOnce for ScrollArea {
         let palette = cx.palette();
         let bar = self.scrollbar_width.map(|width| {
             let handle = self.handle.clone();
-            div()
-                .absolute()
-                .inset_0()
-                .child(Scrollbar::vertical(&handle).styles(move |styles| {
-                    styles
-                        .track(|track| track.width(width))
-                        .thumb(|thumb| {
-                            thumb
-                                .width(width)
-                                .inset(px(0.0))
-                                .radius(width / 2.0)
-                                .bg(gpui::Hsla::from(palette.tint(THUMB_ALPHA)))
-                        })
-                        .thumb_hover(|thumb| {
-                            thumb.bg(gpui::Hsla::from(palette.tint(THUMB_HOVER_ALPHA)))
-                        })
-                }))
+            div().absolute().inset_0().child(
+                Scrollbar::vertical(&handle)
+                    .mode(ScrollbarMode::Always)
+                    .styles(move |styles| {
+                        styles
+                            .track(|track| track.width(width))
+                            .thumb(|thumb| {
+                                thumb
+                                    .width(width)
+                                    .inset(px(0.0))
+                                    .radius(width / 2.0)
+                                    .bg(gpui::Hsla::from(palette.tint(THUMB_ALPHA)))
+                            })
+                            .thumb_hover(|thumb| {
+                                thumb.bg(gpui::Hsla::from(palette.tint(THUMB_HOVER_ALPHA)))
+                            })
+                    }),
+            )
         });
         let content = self
             .base

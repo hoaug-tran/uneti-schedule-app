@@ -1,4 +1,4 @@
-use std::{collections::HashMap, future::Future};
+use std::collections::HashMap;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use minisign_verify::{PublicKey, Signature};
@@ -79,29 +79,27 @@ pub async fn find(
 }
 
 impl Release {
-    pub fn download<'a>(
-        &'a self,
-        client: &'a Client,
-        mut on_progress: impl FnMut(u64, u64) + 'a,
-    ) -> impl Future<Output = Result<Vec<u8>, Failure>> + 'a {
-        async move {
-            let mut response = client
-                .get(&self.download.url)
-                .send()
-                .await?
-                .error_for_status()?;
-            let total = response.content_length().unwrap_or_default();
-            let mut installer = Vec::new();
-            while let Some(chunk) = response.chunk().await? {
-                installer.extend_from_slice(&chunk);
-                let received = installer.len() as u64;
-                if received > MAX_INSTALLER_BYTES {
-                    return Err(Failure::Broken("The installer is too large".into()));
-                }
-                on_progress(received, total);
+    pub async fn download(
+        &self,
+        client: &Client,
+        mut on_progress: impl FnMut(u64, u64),
+    ) -> Result<Vec<u8>, Failure> {
+        let mut response = client
+            .get(&self.download.url)
+            .send()
+            .await?
+            .error_for_status()?;
+        let total = response.content_length().unwrap_or_default();
+        let mut installer = Vec::new();
+        while let Some(chunk) = response.chunk().await? {
+            installer.extend_from_slice(&chunk);
+            let received = installer.len() as u64;
+            if received > MAX_INSTALLER_BYTES {
+                return Err(Failure::Broken("The installer is too large".into()));
             }
-            Ok(installer)
+            on_progress(received, total);
         }
+        Ok(installer)
     }
 
     pub fn verify(&self, installer: &[u8], public_key: &str) -> Result<(), Failure> {

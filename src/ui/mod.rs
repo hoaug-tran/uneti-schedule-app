@@ -1,6 +1,7 @@
 mod assets;
 mod components;
 mod format;
+mod grades;
 mod schedule;
 #[cfg(feature = "ui-test")]
 mod screenshot;

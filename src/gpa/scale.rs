@@ -35,6 +35,12 @@ pub struct Grade {
     pub letter: &'static str,
 }
 
+impl Grade {
+    pub fn is_passed(&self) -> bool {
+        self.score >= PASS_SCORE
+    }
+}
+
 const fn band(score: f64, point: f64, letter: &'static str) -> Grade {
     Grade {
         score,

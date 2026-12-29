@@ -46,10 +46,35 @@ fn component_scores(items: &Value) -> impl Iterator<Item = f64> + '_ {
         .filter_map(|item| valid_score(&item["value"]))
 }
 
+pub fn practice_scores(details: &Value) -> Vec<f64> {
+    valid_score(&details["attendance"]["practice"])
+        .into_iter()
+        .chain(component_scores(&details["practice"]))
+        .collect()
+}
+
+pub fn practice_average(scores: &[f64], next: Option<f64>) -> Option<Grade> {
+    let scores = || scores.iter().copied().chain(next);
+    let count = scores().count();
+    if count == 0 {
+        return None;
+    }
+    grade_of_score(js::round_to(
+        scores().sum::<f64>() / count as f64,
+        SCORE_DIGITS,
+    ))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ProcessScore {
     pub value: Option<f64>,
     pub source: &'static str,
+}
+
+impl ProcessScore {
+    pub fn is_estimated(&self) -> bool {
+        self.source == "estimated"
+    }
 }
 
 pub fn estimate_process_score(details: &Value) -> ProcessScore {
@@ -86,10 +111,7 @@ pub fn estimate_process_score(details: &Value) -> ProcessScore {
     if let Some(score) = valid_score(&details["avgPractice"]) {
         return official(score);
     }
-    let practice: Vec<f64> = valid_score(&attendance["practice"])
-        .into_iter()
-        .chain(component_scores(&details["practice"]))
-        .collect();
+    let practice = practice_scores(details);
     if !practice.is_empty() {
         return estimated(practice.iter().sum(), practice.len() as f64);
     }
@@ -113,8 +135,16 @@ pub fn course_final_score(process: f64, exam: f64) -> Option<Grade> {
     ))
 }
 
-pub fn required_exam_score(process: f64, target: f64) -> Option<f64> {
+fn lowest_score(target: f64, grade: impl Fn(f64) -> Option<Grade>) -> Option<f64> {
     (0..=EXAM_STEPS)
         .map(|step| f64::from(step) / EXAM_STEPS_PER_POINT)
-        .find(|exam| course_final_score(process, *exam).is_some_and(|grade| grade.score >= target))
+        .find(|score| grade(*score).is_some_and(|grade| grade.score >= target))
+}
+
+pub fn required_exam_score(process: f64, target: f64) -> Option<f64> {
+    lowest_score(target, |exam| course_final_score(process, exam))
+}
+
+pub fn required_practice_score(scores: &[f64], target: f64) -> Option<f64> {
+    lowest_score(target, |next| practice_average(scores, Some(next)))
 }

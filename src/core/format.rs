@@ -6,23 +6,24 @@ use super::js;
 pub struct Rank {
     pub min: f64,
     pub name: &'static str,
+    pub english: &'static str,
 }
 
-const fn rank(min: f64, name: &'static str) -> Rank {
-    Rank { min, name }
+const fn rank(min: f64, name: &'static str, english: &'static str) -> Rank {
+    Rank { min, name, english }
 }
 
 const LOWEST_NAMED_RANK: usize = 5;
 const GPA_DIGITS: i32 = 2;
 
 pub const RANKS: [Rank; 7] = [
-    rank(3.6, "Xuất sắc"),
-    rank(3.2, "Giỏi"),
-    rank(2.5, "Khá"),
-    rank(2.2, "Trung bình khá"),
-    rank(2.0, "Trung bình"),
-    rank(1.0, "Yếu"),
-    rank(0.0, "Kém"),
+    rank(3.6, "Xuất sắc", "Excellent"),
+    rank(3.2, "Giỏi", "Good"),
+    rank(2.5, "Khá", "Fair"),
+    rank(2.2, "Trung bình khá", "Above average"),
+    rank(2.0, "Trung bình", "Average"),
+    rank(1.0, "Yếu", "Poor"),
+    rank(0.0, "Kém", "Very poor"),
 ];
 
 pub fn number_of(value: &Value) -> Option<f64> {
@@ -56,6 +57,10 @@ pub fn rank_for(gpa: f64) -> &'static Rank {
 
 pub fn rank_of(gpa: Option<f64>) -> &'static str {
     gpa.map_or("", |gpa| rank_for(gpa).name)
+}
+
+pub fn rank_named(name: &str) -> Option<&'static Rank> {
+    RANKS.iter().find(|rank| rank.name == name.trim())
 }
 
 pub fn strip_marks(text: &str) -> String {

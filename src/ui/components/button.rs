@@ -71,7 +71,7 @@ impl Look {
     }
 }
 
-pub fn focus_ring(palette: &Palette) -> impl FnOnce(StyleRefinement) -> StyleRefinement + use<> {
+pub fn focus_shadow(palette: &Palette) -> Vec<BoxShadow> {
     let ring = |color: Rgba, spread: f32| BoxShadow {
         color: color.into(),
         offset: point(px(0.0), px(0.0)),
@@ -79,11 +79,15 @@ pub fn focus_ring(palette: &Palette) -> impl FnOnce(StyleRefinement) -> StyleRef
         spread_radius: px(spread),
         inset: false,
     };
-    let shadows = vec![
+    vec![
         ring(palette.text, FOCUS_GAP + FOCUS_WIDTH),
         ring(palette.background, FOCUS_GAP),
-    ];
-    move |style| style.shadow(shadows)
+    ]
+}
+
+pub fn focus_ring(palette: &Palette) -> impl FnOnce(StyleRefinement) -> StyleRefinement + use<> {
+    let shadow = focus_shadow(palette);
+    move |style| style.shadow(shadow)
 }
 
 #[derive(IntoElement)]

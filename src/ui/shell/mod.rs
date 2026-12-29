@@ -9,6 +9,7 @@ use gpui::{
 use super::{
     assets::Icon,
     components::{ActionButton, Look, empty_state},
+    grades::{Grades, GradesView},
     schedule::ScheduleView,
     theme::{ActiveTheme, TEXT_FONT},
     window,
@@ -31,6 +32,7 @@ pub fn init(cx: &mut App) {
 pub struct Shell {
     workspace: Entity<Workspace>,
     schedule: Entity<ScheduleView>,
+    grades: Entity<GradesView>,
     focus: FocusHandle,
 }
 
@@ -42,8 +44,10 @@ impl Shell {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let schedule = workspace.read(cx).schedule.clone();
+        let grades = workspace.read(cx).grades.clone();
         Self {
             schedule: cx.new(|cx| ScheduleView::new(schedule, cx)),
+            grades: cx.new(|cx| GradesView::new(grades, window, cx)),
             workspace,
             focus,
         }
@@ -53,7 +57,48 @@ impl Shell {
         let workspace = self.workspace.read(cx);
         match workspace.view() {
             View::Schedule => self.schedule_body(workspace, cx),
-            View::Grades => div().into_any_element(),
+            View::Grades => self.grades_body(workspace, cx),
+        }
+    }
+
+    fn grades_body(&self, workspace: &Workspace, cx: &App) -> AnyElement {
+        let grades = workspace.grades.read(cx);
+        if grades.has_transcript() || grades.is_loading() {
+            return self.grades.clone().into_any_element();
+        }
+        let handle = self.workspace.clone();
+        let palette = cx.palette();
+        let is_signed_in = workspace.access(cx) == Access::SignedIn;
+        let (title, description, action) = if is_signed_in {
+            let refresh = ActionButton::text("grades-refresh", t("refresh"))
+                .look(Look::Primary)
+                .disabled(workspace.is_refreshing())
+                .on_click(move |_, _, cx| handle.update(cx, Workspace::refresh));
+            ("gpaNoDataTitle", "gpaNoDataDesc", refresh)
+        } else {
+            let sign_in = ActionButton::text("grades-login", t("login"))
+                .look(Look::Primary)
+                .disabled(workspace.is_signing_in())
+                .on_click(move |_, _, cx| handle.update(cx, Workspace::sign_in));
+            ("gpaNotLoggedInTitle", "gpaNotLoggedInDesc", sign_in)
+        };
+        empty_state(
+            palette,
+            Icon::GraduationCap,
+            t(title),
+            t(description),
+            action,
+        )
+        .into_any_element()
+    }
+
+    fn dismiss(&mut self, cx: &mut Context<Self>) {
+        let workspace = self.workspace.read(cx);
+        let grades = workspace.grades.clone();
+        if workspace.view() == View::Grades && grades.read(cx).is_reading_course() {
+            grades.update(cx, Grades::close_course);
+        } else {
+            window::hide(cx);
         }
     }
 
@@ -107,7 +152,7 @@ impl Render for Shell {
         div()
             .key_context(CONTEXT)
             .track_focus(&self.focus)
-            .on_action(|_: &Dismiss, _, cx| window::hide(cx))
+            .on_action(cx.listener(|shell, _: &Dismiss, _, cx| shell.dismiss(cx)))
             .on_action(|_: &HideWindow, _, cx| window::hide(cx))
             .relative()
             .size_full()

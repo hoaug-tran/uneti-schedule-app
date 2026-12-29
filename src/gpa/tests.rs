@@ -4,7 +4,7 @@ use super::{records::CourseStats, *};
 use crate::{
     core::{
         format::number_of,
-        js::{num, opt_num},
+        js::{self, num, opt_num},
     },
     golden,
 };
@@ -13,6 +13,19 @@ fn grade_json(grade: Option<Grade>) -> Value {
     grade.map_or(Value::Null, |grade| {
         json!({ "score": num(grade.score), "point": num(grade.point), "letter": grade.letter })
     })
+}
+
+fn final_score_json(grade: Grade) -> Value {
+    json!({
+        "finalScore": num(grade.score),
+        "point": num(grade.point),
+        "letter": grade.letter,
+        "passed": grade.is_passed(),
+    })
+}
+
+fn scores_of(value: &Value) -> Vec<f64> {
+    js::items(value).iter().filter_map(number_of).collect()
 }
 
 fn stats_json(stats: &CourseStats) -> Value {
@@ -66,19 +79,31 @@ fn matches_the_javascript_results() {
             "computeCourseFinalScore" => number_of(&args[0])
                 .zip(number_of(&args[1]))
                 .and_then(|(process, exam)| course_final_score(process, exam))
-                .map_or(Value::Null, |grade| {
-                    json!({
-                        "finalScore": num(grade.score),
-                        "point": num(grade.point),
-                        "letter": grade.letter,
-                        "passed": grade.score >= 4.0,
-                    })
-                }),
+                .map_or(Value::Null, final_score_json),
             "requiredExamScoreForTarget" => {
                 let score = number_of(&args[0])
                     .zip(number_of(&args[1]))
                     .and_then(|(process, target)| required_exam_score(process, target));
                 json!({ "examScore": opt_num(score), "achievable": score.is_some() })
+            }
+            "extractPracticeComponents" => practice_scores(&args[0])
+                .into_iter()
+                .map(num)
+                .collect::<Vec<_>>()
+                .into(),
+            "computePracticeAverage" => {
+                let scores = scores_of(&args[0]);
+                let count = scores.len() + usize::from(!args[1].is_null());
+                practice_average(&scores, number_of(&args[1])).map_or(Value::Null, |grade| {
+                    let mut result = final_score_json(grade);
+                    result["count"] = count.into();
+                    result
+                })
+            }
+            "requiredPracticeScoreForTarget" => {
+                let score = number_of(&args[1])
+                    .and_then(|target| required_practice_score(&scores_of(&args[0]), target));
+                json!({ "score": opt_num(score), "achievable": score.is_some() })
             }
             _ => return Err(golden::unsupported(name)),
         })
