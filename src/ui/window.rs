@@ -122,6 +122,7 @@ fn build_root(window: &mut Window, cx: &mut App) -> Entity<Root> {
     let main = cx.global::<Main>();
     let workspace = main.workspace.clone();
     main.backend.window.set(native_handle(window));
+    window.set_window_title(&t("title"));
     window.on_window_should_close(cx, |_, cx| {
         hide(cx);
         false

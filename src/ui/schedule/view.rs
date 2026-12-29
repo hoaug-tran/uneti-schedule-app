@@ -1,8 +1,8 @@
 use std::{array, time::Duration};
 
 use gpui::{
-    AnyElement, App, BoxShadow, Context, Div, ElementId, Entity, FontWeight, InteractiveElement,
-    IntoElement, ParentElement, Render, Rgba, ScrollHandle, SharedString,
+    AnyElement, App, BoxShadow, Context, Div, ElementId, Entity, FontWeight, IntoElement,
+    ParentElement, Render, Rgba, Role, ScrollHandle, SharedString, Stateful,
     StatefulInteractiveElement, Styled, Window, div, linear_color_stop, linear_gradient, point,
     prelude::FluentBuilder, px, relative,
 };
@@ -15,7 +15,7 @@ use super::{
 use crate::{
     core::{date::vietnam_now, i18n::t},
     ui::{
-        components::{ScrollArea, Skeleton, child_id, hover, soft_landing},
+        components::{ScrollArea, Skeleton, Spoken, child_id, hover, label, soft_landing},
         format,
         theme::{ActiveTheme, BLACK, Palette, TRANSPARENT, WHITE, accents, fade, mix},
     },
@@ -102,8 +102,10 @@ impl ScheduleView {
                 }))
                 .into_any_element()
         };
+        let name = format::week_day(date);
         column(index, is_today, palette)
-            .child(day_header(is_today, palette).child(format::week_day(date)))
+            .described(("week-day", index), Role::List, name.clone())
+            .child(day_header(is_today, palette).child(name))
             .child(body)
             .into_any_element()
     }
@@ -192,8 +194,8 @@ fn day_header(is_today: bool, palette: &Palette) -> Div {
     }
 }
 
-fn no_class(palette: &Palette) -> Div {
-    div()
+fn no_class(palette: &Palette) -> Stateful<Div> {
+    label("no-class", t("noClass"))
         .flex_1()
         .flex()
         .items_center()
@@ -203,7 +205,6 @@ fn no_class(palette: &Palette) -> Div {
         .italic()
         .opacity(0.7)
         .text_color(palette.muted)
-        .child(t("noClass"))
 }
 
 fn loading_day(index: usize, palette: &Palette) -> AnyElement {
@@ -251,12 +252,32 @@ fn tag(lesson: &Lesson) -> Div {
         .child(label)
 }
 
-fn period_line(lesson: &Lesson, palette: &Palette) -> Div {
-    let parts: [SharedString; 3] = [
-        format!("{} {}", t("period"), lesson.periods).into(),
+fn period(lesson: &Lesson) -> SharedString {
+    format!("{} {}", t("period"), lesson.periods).into()
+}
+
+fn teacher(lesson: &Lesson) -> SharedString {
+    format!("{} {}", t("instructor"), lesson.teacher).into()
+}
+
+fn summary(lesson: &Lesson) -> String {
+    let mut parts = vec![
+        lesson.subject.clone(),
+        lesson.label.clone(),
+        period(lesson),
         lesson.time.clone(),
         lesson.session.clone(),
+        lesson.room.clone(),
     ];
+    if !lesson.teacher.is_empty() {
+        parts.push(teacher(lesson));
+    }
+    parts.retain(|part| !part.is_empty());
+    parts.join(", ")
+}
+
+fn period_line(lesson: &Lesson, palette: &Palette) -> Div {
+    let parts = [period(lesson), lesson.time.clone(), lesson.session.clone()];
     let line = div()
         .flex()
         .flex_wrap()
@@ -313,7 +334,7 @@ fn card(
     };
 
     div()
-        .id(id)
+        .described(id, Role::ListItem, summary(lesson))
         .relative()
         .top(px(-LIFT * raised))
         .flex_none()
@@ -364,8 +385,31 @@ fn card(
                     .text_size(px(11.5))
                     .line_height(relative(1.4))
                     .text_color(palette.muted)
-                    .child(format!("{} {}", t("instructor"), lesson.teacher)),
+                    .child(teacher(lesson)),
             )
         })
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_a_lesson_without_its_missing_parts() {
+        let lesson = Lesson {
+            subject: "Mạng máy tính".into(),
+            periods: "4 - 6".into(),
+            time: "09:30 - 11:55".into(),
+            session: "Sáng".into(),
+            kind: LessonKind::Lecture,
+            label: "LT".into(),
+            room: "".into(),
+            teacher: "".into(),
+        };
+        assert_eq!(
+            summary(&lesson),
+            "Mạng máy tính, LT, Tiết 4 - 6, 09:30 - 11:55, Sáng"
+        );
+    }
 }

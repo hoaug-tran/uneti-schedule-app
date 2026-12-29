@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use gpui::{
     Animation, AnimationExt, App, AppContext, AsyncApp, Context, Div, Entity, Focusable,
-    FontWeight, InteractiveElement, IntoElement, ParentElement, Render, ScrollHandle, SharedString,
-    StatefulInteractiveElement, Styled, Subscription, Task, WeakEntity, Window, div,
+    FontWeight, InteractiveElement, IntoElement, ParentElement, Render, Role, ScrollHandle,
+    SharedString, StatefulInteractiveElement, Styled, Subscription, Task, WeakEntity, Window, div,
     prelude::FluentBuilder, px, relative,
 };
 use gpui_base::{
@@ -28,8 +28,8 @@ use crate::{
     ui::{
         assets::Icon,
         components::{
-            Disclosure, Dropdown, MenuItem, MenuSize, ScrollArea, focus_ring, hover, icon, named,
-            soft_landing, text_button, text_field, tooltip,
+            Announced, Disclosure, Dropdown, MenuItem, MenuSize, ScrollArea, Spoken, focus_ring,
+            hover, icon, label, named, soft_landing, text_button, text_field, tooltip,
         },
         theme::{ActiveTheme, Palette, WHITE, fade, mix},
     },
@@ -418,9 +418,8 @@ impl SettingsForm {
             Status::Failed(error) => (error.clone(), palette.red.text),
         };
         div()
-            .id("chat-settings-status")
-            .role(gpui::Role::Status)
-            .aria_label(text.clone())
+            .described("chat-settings-status", Role::Status, text.clone())
+            .announced()
             .flex_1()
             .min_w_0()
             .flex()
@@ -487,7 +486,7 @@ impl Render for SettingsForm {
                                     .flex_col()
                                     .items_start()
                                     .line_height(relative(1.6))
-                                    .child(div().my(px(8.0)).child(t("aiPrivacy")))
+                                    .child(label("privacy", t("aiPrivacy")).my(px(8.0)))
                                     .children(sources),
                             ),
                     ),
@@ -563,9 +562,7 @@ fn server_note(palette: &Palette) -> impl IntoElement {
         t("aiServerWarningBody")
     );
     div()
-        .id("chat-server-note")
-        .role(gpui::Role::Note)
-        .aria_label(text.clone())
+        .described("chat-server-note", Role::Note, text.clone())
         .opacity(0.72)
         .hover(|style| style.opacity(1.0))
         .tooltip(tooltip(text))
@@ -584,7 +581,7 @@ fn note(text: String, palette: &Palette) -> Div {
         .line_height(relative(1.45))
         .text_color(palette.muted)
         .child(icon(Icon::CircleAlert, 14.0).text_color(palette.muted))
-        .child(div().flex_1().min_w_0().child(text))
+        .child(label("settings-note", text).flex_1().min_w_0())
 }
 
 fn consent(
@@ -663,11 +660,10 @@ fn consent(
                         .child(name),
                 )
                 .child(
-                    div()
+                    label("chat-consent-details", t("aiConsentSub"))
                         .text_size(px(10.0))
                         .line_height(relative(1.45))
-                        .text_color(palette.muted)
-                        .child(t("aiConsentSub")),
+                        .text_color(palette.muted),
                 ),
         )
         .child(switch)

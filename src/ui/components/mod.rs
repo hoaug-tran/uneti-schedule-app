@@ -6,6 +6,7 @@ mod hover;
 mod icon;
 mod scroll;
 mod skeleton;
+mod spoken;
 mod tag;
 mod text_button;
 mod text_field;
@@ -20,6 +21,7 @@ pub use self::{
     icon::icon,
     scroll::ScrollArea,
     skeleton::Skeleton,
+    spoken::{Announced, Spoken, heading, label},
     tag::tag,
     text_button::text_button,
     text_field::{clean_score, named, parse_score, text_field},

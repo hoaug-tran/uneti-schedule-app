@@ -1,6 +1,6 @@
 use gpui::{
     App, Div, ElementId, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, div,
+    ScrollHandle, SharedString, Stateful, StatefulInteractiveElement, Styled, Window, div,
     prelude::FluentBuilder, px, relative,
 };
 use gpui_base::Button;
@@ -11,7 +11,9 @@ use crate::{
     core::i18n::{t, t_with},
     ui::{
         assets::Icon,
-        components::{ScrollArea, child_id, focus_ring, hover, icon, text_button, tooltip},
+        components::{
+            ScrollArea, child_id, focus_ring, heading, hover, icon, label, text_button, tooltip,
+        },
         format::short_time,
         theme::{ActiveTheme, Palette, accents, fade, mix},
     },
@@ -81,10 +83,9 @@ fn head(chat: &Entity<Chat>, can_clear: bool, is_armed: bool, palette: &Palette)
         .justify_between()
         .px(px(4.0))
         .child(
-            div()
+            heading("history-title", t("aiHistory"))
                 .text_size(px(12.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(t("aiHistory")),
+                .font_weight(FontWeight::SEMIBOLD),
         )
         .when(can_clear, |head| {
             head.child(
@@ -95,15 +96,14 @@ fn head(chat: &Entity<Chat>, can_clear: bool, is_armed: bool, palette: &Palette)
         })
 }
 
-fn empty(palette: &Palette) -> Div {
-    div()
+fn empty(palette: &Palette) -> Stateful<Div> {
+    label("history-empty", t("aiHistoryEmpty"))
         .flex_1()
         .px(px(8.0))
         .py(px(24.0))
         .text_center()
         .text_size(px(11.0))
         .text_color(palette.muted)
-        .child(t("aiHistoryEmpty"))
 }
 
 fn foot(palette: &Palette) -> Div {
@@ -119,7 +119,11 @@ fn foot(palette: &Palette) -> Div {
         .text_size(px(10.0))
         .text_color(palette.muted)
         .child(icon(Icon::ShieldCheck, 12.0).text_color(accents::ONLINE))
-        .child(div().flex_1().min_w_0().child(t("aiHistoryEncrypted")))
+        .child(
+            label("history-encrypted", t("aiHistoryEncrypted"))
+                .flex_1()
+                .min_w_0(),
+        )
 }
 
 fn row(
@@ -147,7 +151,7 @@ fn row(
         .child(
             Button::new(id.clone())
                 .accessibility_id(thread.id.clone())
-                .accessibility_label(title.clone())
+                .accessibility_label(format!("{title}, {details}"))
                 .w_full()
                 .justify_start()
                 .py(px(7.0))

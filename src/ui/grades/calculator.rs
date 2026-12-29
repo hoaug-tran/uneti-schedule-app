@@ -1,7 +1,7 @@
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Subscription, Window,
-    div, px, relative,
+    ParentElement, Render, SharedString, Stateful, StatefulInteractiveElement, Styled,
+    Subscription, Window, div, px, relative,
 };
 use gpui_base::{
     Button,
@@ -21,7 +21,9 @@ use crate::{
     },
     ui::{
         assets::Icon,
-        components::{clean_score, focus_ring, icon, named, parse_score, text_field},
+        components::{
+            Spoken, clean_score, focus_ring, heading, icon, label, named, parse_score, text_field,
+        },
         theme::{ActiveTheme, Palette},
     },
 };
@@ -174,10 +176,15 @@ impl Calculator {
             .text_color(letter_tone(letter, palette).map_or(palette.text, |tone| tone.text))
             .child(letter);
         let Some(required) = required else {
+            let reason = t("gpaDetailCalcImpossible");
             return chip_shape(div(), palette)
+                .spoken(
+                    SharedString::from(format!("milestone-{letter}")),
+                    format!("{letter} {reason}"),
+                )
                 .opacity(UNREACHABLE_OPACITY)
                 .child(grade)
-                .child(t("gpaDetailCalcImpossible"))
+                .child(reason)
                 .into_any_element();
         };
         let score = one_digit(required);
@@ -263,8 +270,31 @@ fn box_shape(shape: Div) -> Div {
         .text_size(px(13.0))
 }
 
-fn result(grade: Option<Grade>, palette: &Palette) -> Div {
+fn result_summary(grade: Option<&Grade>) -> String {
+    let value = match grade {
+        Some(grade) => format!(
+            "{} / {} {} {}",
+            one_digit(grade.score),
+            one_digit(grade.point),
+            grade.letter,
+            t(verdict(grade)),
+        ),
+        None => t("gpaDetailCalcEmpty"),
+    };
+    format!("{}: {value}", t("gpaDetailCalcResultLabel"))
+}
+
+fn verdict(grade: &Grade) -> &'static str {
+    if grade.is_passed() {
+        "gpaDetailCalcPass"
+    } else {
+        "gpaDetailCalcFail"
+    }
+}
+
+fn result(grade: Option<Grade>, palette: &Palette) -> Stateful<Div> {
     let shape = box_shape(div())
+        .spoken("calculator-result", result_summary(grade.as_ref()))
         .flex()
         .items_center()
         .gap(px(6.0))
@@ -280,10 +310,10 @@ fn result(grade: Option<Grade>, palette: &Palette) -> Div {
     };
     let bold = |text: String| div().font_weight(FontWeight::BOLD).child(text);
     let letter = letter_tone(grade.letter, palette).map_or(palette.text, |tone| tone.text);
-    let (verdict, tone) = if grade.is_passed() {
-        ("gpaDetailCalcPass", palette.green)
+    let tone = if grade.is_passed() {
+        palette.green
     } else {
-        ("gpaDetailCalcFail", palette.red)
+        palette.red
     };
     shape
         .child(bold(one_digit(grade.score)))
@@ -296,7 +326,7 @@ fn result(grade: Option<Grade>, palette: &Palette) -> Div {
                 .text_size(px(11.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(tone.text)
-                .child(t(verdict)),
+                .child(t(verdict(&grade))),
         )
 }
 
@@ -343,14 +373,16 @@ impl Render for Calculator {
                             .line_height(relative(1.2))
                             .font_weight(FontWeight::BOLD)
                             .child(icon(Icon::Calculator, TITLE_ICON).text_color(palette.text))
-                            .child(t("gpaDetailCalcTitle").to_uppercase()),
+                            .child(heading(
+                                "calculator-title",
+                                t("gpaDetailCalcTitle").to_uppercase(),
+                            )),
                     )
                     .child(
-                        div()
+                        label("calculator-formula", t(formula))
                             .text_size(px(11.0))
                             .font_weight(FontWeight::MEDIUM)
-                            .text_color(palette.muted)
-                            .child(t(formula)),
+                            .text_color(palette.muted),
                     ),
             )
             .child(
@@ -375,10 +407,9 @@ impl Render for Calculator {
                     .gap_x(px(8.0))
                     .gap_y(px(6.0))
                     .child(
-                        div()
+                        label("calculator-targets", format!("{}:", t(targets)))
                             .text_size(px(11.0))
-                            .text_color(palette.muted)
-                            .child(format!("{}:", t(targets))),
+                            .text_color(palette.muted),
                     )
                     .child(self.chips(&scores, palette, cx)),
             )

@@ -8,7 +8,7 @@ use crate::{
     core::i18n::{self, t},
     ui::{
         assets::{Icon, LOGO},
-        components::{ActionButton, Look},
+        components::{ActionButton, Look, heading, label},
         theme::{ActiveTheme, Palette, ThemeMode},
         window,
         workspace::{Access, View, Workspace},
@@ -42,14 +42,13 @@ fn title(palette: &Palette) -> impl IntoElement {
         .text_size(px(16.0))
         .font_weight(FontWeight::SEMIBOLD)
         .child(img(LOGO).size(px(LOGO_SIZE)))
-        .child(t("title"))
+        .child(heading("app-title", t("title")))
         .child(
-            div()
+            label("app-version", format!("v{APP_VERSION}"))
                 .mt(px(3.0))
                 .text_size(px(11.0))
                 .font_weight(FontWeight::NORMAL)
-                .text_color(palette.muted)
-                .child(format!("v{APP_VERSION}")),
+                .text_color(palette.muted),
         )
 }
 
@@ -90,7 +89,7 @@ fn actions(workspace: &Entity<Workspace>, cx: &App) -> Div {
                 .on_click(move |_, _, cx| updates.update(cx, |updates, cx| updates.check(cx))),
         )
         .child(
-            ActionButton::text("login", t(access.action()))
+            ActionButton::text("account", t(access.action()))
                 .disabled(state.is_signing_in())
                 .on_click(run(Workspace::sign_in_or_out)),
         )

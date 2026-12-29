@@ -2,9 +2,9 @@ use std::time::Duration;
 
 use gpui::{
     Animation, AnimationExt, AnyElement, App, ClipboardItem, Div, ElementId, Entity, FontStyle,
-    FontWeight, HighlightStyle, InteractiveElement, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, Window, div, ease_in_out, prelude::FluentBuilder, px,
-    relative,
+    FontWeight, HighlightStyle, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
+    Stateful, StatefulInteractiveElement, Styled, Window, div, ease_in_out, prelude::FluentBuilder,
+    px, relative,
 };
 use gpui_base::{Button, SelectableText};
 
@@ -17,7 +17,9 @@ use crate::{
     core::{i18n::t, logger, shell},
     ui::{
         assets::Icon,
-        components::{Disclosure, child_id, focus_ring, icon, text_button, tooltip},
+        components::{
+            Announced, Disclosure, Spoken, child_id, focus_ring, icon, label, text_button, tooltip,
+        },
         theme::{ActiveTheme, Palette, fade},
     },
 };
@@ -44,11 +46,14 @@ pub fn render(entry: &Entry, chat: &Entity<Chat>, window: &mut Window, cx: &mut 
         Content::Question(text) => question(id, text, palette).into_any_element(),
         Content::Answer(answer) => written(id, answer, chat, window, cx),
         Content::Stopped => reply()
+            .id(id)
             .child(note(t("aiStopped"), palette))
             .into_any_element(),
         Content::Failed { question, error } => reply()
+            .id(id.clone())
             .child(
                 div()
+                    .spoken("error", error.clone())
                     .mb(px(6.0))
                     .text_size(px(11.0))
                     .text_color(palette.red.text)
@@ -76,6 +81,7 @@ fn reply() -> Div {
 fn question(id: ElementId, text: &SharedString, palette: &Palette) -> Div {
     message().flex().justify_end().child(
         div()
+            .spoken(id.clone(), text.clone())
             .max_w(relative(0.85))
             .px(px(12.0))
             .py(px(8.0))
@@ -89,12 +95,11 @@ fn question(id: ElementId, text: &SharedString, palette: &Palette) -> Div {
     )
 }
 
-fn note(text: impl Into<SharedString>, palette: &Palette) -> Div {
-    div()
+fn note(text: impl Into<SharedString>, palette: &Palette) -> Stateful<Div> {
+    label("note", text)
         .mt(px(4.0))
         .text_size(px(11.0))
         .text_color(palette.amber.text)
-        .child(text.into())
 }
 
 fn retry(
@@ -113,24 +118,25 @@ fn retry(
 fn waiting(id: ElementId, pending: &Pending, palette: &'static Palette, cx: &App) -> Div {
     let is_still = cx.reduce_motion();
     let label = t(pending.label);
-    div()
-        .w_full()
-        .children((!pending.draft.is_empty()).then(|| body(&id, &pending.draft, palette)))
-        .child(
-            div()
-                .id(child_id(&id, "thinking"))
-                .role(gpui::Role::Status)
-                .aria_label(label.clone())
-                .flex()
-                .items_center()
-                .gap(px(6.0))
-                .py(px(6.0))
-                .text_size(px(12.0))
-                .line_height(relative(1.4))
-                .text_color(palette.muted)
-                .child(dots(child_id(&id, "dots"), is_still, palette))
-                .child(label),
-        )
+    let draft = (!pending.draft.is_empty()).then(|| {
+        div()
+            .described(child_id(&id, "draft"), Role::Group, label.clone())
+            .unannounced()
+            .child(body(&id, &pending.draft, palette))
+    });
+    div().w_full().children(draft).child(
+        div()
+            .described(child_id(&id, "thinking"), Role::Status, label.clone())
+            .flex()
+            .items_center()
+            .gap(px(6.0))
+            .py(px(6.0))
+            .text_size(px(12.0))
+            .line_height(relative(1.4))
+            .text_color(palette.muted)
+            .child(dots(child_id(&id, "dots"), is_still, palette))
+            .child(label),
+    )
 }
 
 fn dots(id: ElementId, is_still: bool, palette: &'static Palette) -> AnyElement {
@@ -184,12 +190,14 @@ fn written(
             .tooltip(tooltip(again.reason.clone()))
     });
     reply()
+        .id(id.clone())
         .group(group)
         .children(
             answer
                 .facts
                 .iter()
-                .map(|fact| div().mb(px(8.0)).child(fact.clone())),
+                .enumerate()
+                .map(|(index, fact)| label(("fact", index), fact.clone()).mb(px(8.0))),
         )
         .children(has_text.then(|| body(&id, &answer.blocks, palette)))
         .children(copy)
@@ -252,7 +260,7 @@ fn marker(number: Option<&SharedString>, palette: &Palette) -> Div {
     }
 }
 
-fn rich(id: ElementId, content: &Rich, palette: &Palette) -> SelectableText {
+fn rich(id: ElementId, content: &Rich, palette: &Palette) -> Stateful<Div> {
     let marks = content.marks.iter().map(|(range, mark)| {
         let style = match mark {
             Mark::Strong => HighlightStyle {
@@ -270,9 +278,10 @@ fn rich(id: ElementId, content: &Rich, palette: &Palette) -> SelectableText {
         };
         (range.clone(), style)
     });
-    SelectableText::new(id, content.text.clone())
+    let text = SelectableText::new(child_id(&id, "text"), content.text.clone())
         .highlights(marks)
-        .in_paint_order()
+        .in_paint_order();
+    div().spoken(id, content.text.clone()).child(text)
 }
 
 fn copy_button(
@@ -339,10 +348,9 @@ fn sources(id: &ElementId, sources: &[Source], palette: &Palette) -> Div {
                 .items_start()
                 .child(source_link((id.to_string(), index), source, palette).mt(px(8.0)))
                 .child(
-                    div()
+                    label(("source-place", index), source.place())
                         .my(px(5.0))
-                        .line_height(relative(1.55))
-                        .child(source.place()),
+                        .line_height(relative(1.55)),
                 )
         }));
     div().mt(px(6.0)).child(list)

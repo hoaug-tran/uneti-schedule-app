@@ -48,6 +48,8 @@ impl Shell {
         .detach();
         cx.observe_window_appearance(window, |_, _, cx| super::theme::follow_system(cx))
             .detach();
+        cx.on_focus_lost(window, |shell, window, cx| window.focus(&shell.focus, cx))
+            .detach();
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let schedule = workspace.read(cx).schedule.clone();

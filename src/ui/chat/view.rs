@@ -1,6 +1,6 @@
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, Focusable, FontWeight, InteractiveElement,
-    IntoElement, KeyBinding, MouseButton, ParentElement, Render, ScrollHandle, SharedString,
+    IntoElement, KeyBinding, MouseButton, ParentElement, Render, Role, ScrollHandle, SharedString,
     StatefulInteractiveElement, Styled, Subscription, Window, actions, div, prelude::FluentBuilder,
     px, relative,
 };
@@ -18,7 +18,10 @@ use crate::{
     },
     ui::{
         assets::Icon,
-        components::{ActionButton, Look, ScrollArea, focus_ring, hover, icon, named, tooltip},
+        components::{
+            ActionButton, Announced, Look, ScrollArea, Spoken, focus_ring, heading, hover, icon,
+            label, named, tooltip,
+        },
         theme::{ActiveTheme, Palette, WHITE, fade, mix},
     },
 };
@@ -190,12 +193,11 @@ impl ChatView {
                             .on_click(run(Chat::leave_page)),
                     )
                     .child(
-                        div()
+                        heading("chat-title", t("aiHeading"))
                             .mr(px(2.0))
                             .text_size(px(14.0))
                             .line_height(relative(1.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(t("aiHeading")),
+                            .font_weight(FontWeight::SEMIBOLD),
                     )
                     .child(link::pill(&self.chat, &link, window, cx)),
             )
@@ -244,6 +246,8 @@ impl ChatView {
                 .py(px(14.0))
                 .child(
                     div()
+                        .described("chat-log", Role::Log, t("aiTitle"))
+                        .announced()
                         .flex_none()
                         .w_full()
                         .max_w(px(MAX_WIDTH))
@@ -264,7 +268,7 @@ impl ChatView {
                     .text_center()
                     .text_size(px(10.0))
                     .text_color(palette.muted)
-                    .child(t("aiDisclaimer")),
+                    .child(label("chat-disclaimer", t("aiDisclaimer"))),
             )
             .child(self.compose(palette, window, cx))
     }
@@ -295,12 +299,11 @@ impl ChatView {
             .p(px(16.0))
             .child(icon(Icon::MessageCircle, 26.0).text_color(palette.accent_light))
             .child(
-                div()
+                heading("chat-welcome", t("aiWelcome"))
                     .mt(px(12.0))
                     .mb(px(18.0))
                     .text_size(px(16.0))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(t("aiWelcome")),
+                    .font_weight(FontWeight::MEDIUM),
             )
             .child(
                 div()

@@ -2,14 +2,14 @@ use std::{rc::Rc, time::Duration};
 
 use gpui::{
     AnyElement, App, AsyncApp, BoxShadow, Context, CursorStyle, FontWeight, InteractiveElement,
-    IntoElement, ParentElement, Render, Rgba, SharedString, StatefulInteractiveElement, Styled,
-    Task, WeakEntity, Window, div, point, prelude::FluentBuilder, px, relative,
+    IntoElement, ParentElement, Render, Rgba, Role, SharedString, StatefulInteractiveElement,
+    Styled, Task, WeakEntity, Window, div, point, prelude::FluentBuilder, px, relative,
 };
 use gpui_base::{Presence, transition};
 
 use super::{
     assets::Icon,
-    components::{icon, soft_landing},
+    components::{Announced, Spoken, icon, soft_landing},
     theme::{ActiveTheme, BLACK, Palette, WHITE, accents, fade},
 };
 use crate::{app::backend::Progress, core::i18n::t};
@@ -69,6 +69,15 @@ pub enum Content {
     Download(Progress),
 }
 
+impl Content {
+    fn summary(&self) -> SharedString {
+        match self {
+            Self::Text(text) | Self::Strong(text) => text.clone(),
+            Self::Download(_) => t("updateDownloading").into(),
+        }
+    }
+}
+
 type Action = Rc<dyn Fn(&mut App)>;
 
 #[derive(Clone)]
@@ -103,6 +112,14 @@ impl Toast {
     pub fn on_click(mut self, action: impl Fn(&mut App) + 'static) -> Self {
         self.action = Some(Rc::new(action));
         self
+    }
+
+    fn role(&self) -> Role {
+        if self.action.is_some() {
+            Role::Button
+        } else {
+            Role::Alert
+        }
     }
 
     fn is_clickable(&self) -> bool {
@@ -191,7 +208,9 @@ impl Toasts {
             inset: false,
         };
         div()
-            .id(slot.name())
+            .described(slot.name(), toast.role(), toast.content.summary())
+            .accessibility_id(slot.name())
+            .announced()
             .relative()
             .left(px((1.0 - presence.progress) * SLIDE))
             .opacity(presence.progress)
@@ -306,6 +325,12 @@ fn render_download(
         )
         .child(
             div()
+                .described(
+                    "download-progress",
+                    Role::ProgressIndicator,
+                    t("updateDownloading"),
+                )
+                .aria_numeric_value(f64::from(ratio * 100.0).round())
                 .h(px(5.0))
                 .rounded(px(4.0))
                 .overflow_hidden()

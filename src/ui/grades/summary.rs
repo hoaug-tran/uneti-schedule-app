@@ -1,6 +1,6 @@
 use gpui::{
     App, Context, Div, ElementId, Entity, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div,
+    ParentElement, RenderOnce, Role, Stateful, StatefulInteractiveElement, Styled, Window, div,
     prelude::FluentBuilder, px, relative,
 };
 use gpui_base::Button;
@@ -19,12 +19,15 @@ use crate::{
     },
     ui::{
         assets::Icon,
-        components::{Dropdown, MenuItem, MenuSize, focus_ring, hover, icon, tooltip},
+        components::{
+            Dropdown, MenuItem, MenuSize, Spoken, focus_ring, hover, icon, label, tooltip,
+        },
         theme::{ActiveTheme, BLACK, Palette, Tone, fade, mix},
     },
 };
 
 const COLUMNS: f32 = 4.0;
+const COLUMN_NAMES: [&str; 3] = ["gpaSummaryActual", "gpaSummaryProjected", "gpaSummaryDelta"];
 const RETAKE_LIMIT_PERCENT: f64 = 5.0;
 const PERCENT: f64 = 100.0;
 const SMALL_ICON: f32 = 13.0;
@@ -65,7 +68,6 @@ fn cell() -> Div {
 }
 
 fn header(palette: &Palette) -> Div {
-    let labels = ["gpaSummaryActual", "gpaSummaryProjected", "gpaSummaryDelta"];
     div()
         .flex()
         .h(px(35.0))
@@ -77,11 +79,22 @@ fn header(palette: &Palette) -> Div {
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(palette.muted)
         .child(cell())
-        .children(labels.map(|key| cell().child(t(key).to_uppercase())))
+        .children(COLUMN_NAMES.map(|key| cell().child(t(key).to_uppercase())))
 }
 
-fn row(label: impl Into<SharedString>, palette: &Palette) -> Div {
+fn row(
+    id: &'static str,
+    label: &str,
+    values: [Option<String>; 3],
+    palette: &Palette,
+) -> Stateful<Div> {
+    let values: Vec<String> = COLUMN_NAMES
+        .iter()
+        .zip(values)
+        .filter_map(|(name, value)| Some(format!("{} {}", t(name), value?)))
+        .collect();
     div()
+        .described(id, Role::Row, format!("{label}: {}", values.join(", ")))
         .flex()
         .h(px(38.0))
         .text_size(px(13.0))
@@ -92,12 +105,12 @@ fn row(label: impl Into<SharedString>, palette: &Palette) -> Div {
                 .justify_start()
                 .text_size(px(12.0))
                 .text_color(palette.muted)
-                .child(label.into()),
+                .child(label.to_owned()),
         )
 }
 
-fn strong(text: impl Into<SharedString>) -> Div {
-    div().font_weight(FontWeight::BOLD).child(text.into())
+fn strong(text: String) -> Div {
+    div().font_weight(FontWeight::BOLD).child(text)
 }
 
 fn delta(change: Change, icons: Option<(Icon, Icon)>, text: String, palette: &Palette) -> Div {
@@ -118,39 +131,61 @@ fn delta(change: Change, icons: Option<(Icon, Icon)>, text: String, palette: &Pa
         .child(text)
 }
 
+fn change_text(change: Change) -> Option<String> {
+    match change {
+        Change::None => None,
+        Change::Up(by) => Some(format!("+{}", two_digits(by))),
+        Change::Down(by) => Some(two_digits(by)),
+    }
+}
+
 fn numeric(change: Change, palette: &Palette) -> Div {
-    let text = match change {
-        Change::None => String::new(),
-        Change::Up(by) => format!("+{}", two_digits(by)),
-        Change::Down(by) => two_digits(by),
-    };
+    let text = change_text(change).unwrap_or_default();
     delta(change, None, text, palette)
 }
 
-fn figures(transcript: &Transcript, projection: &Projection, palette: &Palette) -> Vec<Div> {
+fn figures(
+    transcript: &Transcript,
+    projection: &Projection,
+    palette: &Palette,
+) -> Vec<Stateful<Div>> {
     let official = &transcript.official;
+    let current_text = match official.gpa {
+        Some(gpa) => two_digits(gpa),
+        None => format!("{}*", two_digits(projection.local_gpa)),
+    };
+    let values = [
+        Some(current_text.clone()),
+        Some(two_digits(projection.gpa)),
+        change_text(projection.gpa_change),
+    ];
     let current = match official.gpa {
-        Some(gpa) => strong(two_digits(gpa)).into_any_element(),
+        Some(_) => strong(current_text).into_any_element(),
         None => div()
             .id("local-gpa")
             .text_color(palette.muted)
             .tooltip(tooltip(t("gpaSignInUpdate")))
-            .child(format!("{}*", two_digits(projection.local_gpa)))
+            .child(current_text)
             .into_any_element(),
     };
     let mut rows = vec![
-        row("GPA / 4.0", palette)
+        row("gpa-4", "GPA / 4.0", values, palette)
             .child(cell().child(current))
             .child(cell().child(strong(two_digits(projection.gpa))))
             .child(cell().child(numeric(projection.gpa_change, palette))),
     ];
     if let Some(gpa10) = official.gpa10 {
+        let values = [
+            Some(two_digits(gpa10)),
+            projection.gpa10.map(two_digits),
+            change_text(projection.gpa10_change),
+        ];
         let projected = match projection.gpa10 {
             Some(gpa10) => div().child(two_digits(gpa10)),
             None => numeric(Change::None, palette),
         };
         rows.push(
-            row("GPA / 10", palette)
+            row("gpa-10", "GPA / 10", values, palette)
                 .child(cell().child(two_digits(gpa10)))
                 .child(cell().child(projected))
                 .child(cell().child(numeric(projection.gpa10_change, palette))),
@@ -163,14 +198,24 @@ fn figures(transcript: &Transcript, projection: &Projection, palette: &Palette) 
     } else {
         (Change::None, String::new())
     };
+    let values = [
+        Some(js::number_text(projection.credits)),
+        Some(js::number_text(projection.credits + added)),
+        (added > 0.0).then(|| added_text.clone()),
+    ];
     rows.push(
-        row(t("gpaSummaryCredits"), palette)
+        row("credits", &t("gpaSummaryCredits"), values, palette)
             .child(cell().child(js::number_text(projection.credits)))
             .child(cell().child(strong(js::number_text(projection.credits + added))))
             .child(cell().child(delta(added_change, None, added_text, palette))),
     );
+    let values = [
+        Some(projection.rank.clone()),
+        Some(projection.projected_rank.clone()),
+        None,
+    ];
     rows.push(
-        row(t("gpaSummaryRank"), palette)
+        row("rank", &t("gpaSummaryRank"), values, palette)
             .child(cell().child(projection.rank.clone()))
             .child(cell().child(strong(projection.projected_rank.clone())))
             .child(cell().child(delta(
@@ -188,7 +233,7 @@ fn health(transcript: &Transcript, palette: &Palette) -> Option<Div> {
     let mut pills = Vec::new();
     if stats.failed_credits > 0.0 {
         let label = t_with("gpaHealthDebt", &[("credits", &num(stats.failed_credits))]);
-        pills.push(health_pill(label, Some(palette.amber), palette));
+        pills.push((label, Some(palette.amber)));
     }
     if stats.retake_credits > 0.0 {
         let credits = num(stats.retake_credits);
@@ -204,17 +249,17 @@ fn health(transcript: &Transcript, palette: &Palette) -> Option<Div> {
                     ],
                 );
                 let tone = (percent > RETAKE_LIMIT_PERCENT).then_some(palette.amber);
-                health_pill(label, tone, palette)
+                (label, tone)
             }
             None => {
                 let label = t_with("gpaHealthRetake", &[("credits", &credits)]);
-                health_pill(label, None, palette)
+                (label, None)
             }
         });
     }
     if stats.improved > 0 {
         let label = t_with("gpaHealthImproved", &[("count", &stats.improved.into())]);
-        pills.push(health_pill(label, Some(palette.green), palette));
+        pills.push((label, Some(palette.green)));
     }
     (!pills.is_empty()).then(|| {
         div()
@@ -225,7 +270,9 @@ fn health(transcript: &Transcript, palette: &Palette) -> Option<Div> {
             .px(px(14.0))
             .py(px(8.0))
             .bg(fade(BLACK, palette.pick(0.06, 0.03)))
-            .children(pills)
+            .children(pills.into_iter().enumerate().map(|(index, (label, tone))| {
+                health_pill(label.clone(), tone, palette).spoken(("health", index), label)
+            }))
     })
 }
 
@@ -236,21 +283,23 @@ fn footer(
     palette: &'static Palette,
 ) -> Div {
     let outlook = projection.outlook;
-    let message = div()
-        .flex_1()
-        .min_w_0()
-        .truncate()
-        .text_size(px(12.0))
-        .map(|message| {
-            if outlook.is_positive() {
-                message
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(palette.green.text)
-            } else {
-                message.text_color(palette.red.text)
-            }
-        })
-        .child(outlook.describe(choices.target, choices.planned()));
+    let message = label(
+        "grades-outlook",
+        outlook.describe(choices.target, choices.planned()),
+    )
+    .flex_1()
+    .min_w_0()
+    .truncate()
+    .text_size(px(12.0))
+    .map(|message| {
+        if outlook.is_positive() {
+            message
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(palette.green.text)
+        } else {
+            message.text_color(palette.red.text)
+        }
+    });
     let action = if !choices.is_empty() {
         Some(PlanButton {
             id: "grades-reset",

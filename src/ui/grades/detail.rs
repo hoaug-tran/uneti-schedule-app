@@ -1,7 +1,7 @@
 use gpui::{
     AnyElement, App, Context, Div, ElementId, Entity, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
-    relative,
+    ParentElement, Role, Stateful, StatefulInteractiveElement, Styled, Window, div,
+    prelude::FluentBuilder, px, relative,
 };
 use gpui_base::Button;
 use serde_json::Value;
@@ -21,7 +21,7 @@ use crate::{
     },
     ui::{
         assets::Icon,
-        components::{expander, focus_ring, hover, icon},
+        components::{Spoken, expander, focus_ring, heading, hover, icon, label},
         theme::{ActiveTheme, Palette, mix},
     },
 };
@@ -66,8 +66,14 @@ pub fn render(
         )
 }
 
-fn separated(parts: Vec<String>, mark: &'static str, palette: &Palette) -> Div {
+fn separated(
+    id: &'static str,
+    parts: Vec<String>,
+    mark: &'static str,
+    palette: &Palette,
+) -> Stateful<Div> {
     let line = div()
+        .spoken(id, parts.join(", "))
         .flex()
         .flex_wrap()
         .items_center()
@@ -107,6 +113,7 @@ fn top_bar(grades: &Entity<Grades>, details: &Value, window: &mut Window, cx: &m
         .gap(px(12.0))
         .child(back_button(grades, window, cx))
         .child(separated(
+            "course-context",
             facts.into_iter().flatten().collect(),
             "/",
             palette,
@@ -182,15 +189,18 @@ fn head(course: &Course, palette: &Palette) -> Div {
                         .items_center()
                         .gap(px(8.0))
                         .child(
-                            div()
+                            heading("course-name", course.name.clone())
                                 .text_size(px(17.0))
                                 .line_height(relative(1.3))
-                                .font_weight(FontWeight::BOLD)
-                                .child(course.name.clone()),
+                                .font_weight(FontWeight::BOLD),
                         )
-                        .child(detail_badge(course.resolution, palette)),
+                        .child(
+                            detail_badge(course.resolution, palette)
+                                .spoken("course-state", course.resolution.label()),
+                        ),
                 )
                 .child(separated(
+                    "course-facts",
                     facts.into_iter().flatten().collect(),
                     "|",
                     palette,
@@ -208,7 +218,14 @@ fn final_score(course: &Course, palette: &Palette) -> AnyElement {
         return score_sheet::empty(palette);
     };
     let letter = field(details, "letter");
+    let point = number_of(&details["gradePoint"]).map(one_digit);
+    let parts = [Some(one_digit(score)), point.clone(), Some(letter.clone())];
+    let parts: Vec<String> = parts.into_iter().flatten().collect();
     div()
+        .spoken(
+            "final-score",
+            format!("{}: {}", t("gpaDetailFinalOfficial"), parts.join(", ")),
+        )
         .flex()
         .items_center()
         .gap(px(8.0))
@@ -219,12 +236,12 @@ fn final_score(course: &Course, palette: &Palette) -> AnyElement {
                 .font_weight(FontWeight::BOLD)
                 .child(one_digit(score)),
         )
-        .children(number_of(&details["gradePoint"]).map(|point| {
+        .children(point.map(|point| {
             div()
                 .text_size(px(13.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(palette.muted)
-                .child(one_digit(point))
+                .child(point)
         }))
         .when(!letter.is_empty(), |score| {
             score.child(detail_grade(&letter, palette))
@@ -246,7 +263,11 @@ fn pending_banner(palette: &Palette) -> Div {
         .text_size(px(12.0))
         .text_color(palette.highlight)
         .child(icon(Icon::Clock, ICON).text_color(palette.highlight))
-        .child(div().flex_1().min_w_0().child(t("gpaDetailPendingNotice")))
+        .child(
+            label("pending-notice", t("gpaDetailPendingNotice"))
+                .flex_1()
+                .min_w_0(),
+        )
 }
 
 fn breakdown(details: &Value, palette: &Palette) -> Div {
@@ -255,11 +276,13 @@ fn breakdown(details: &Value, palette: &Palette) -> Div {
         .flex_col()
         .gap(px(6.0))
         .child(
-            div()
-                .text_size(px(11.0))
-                .font_weight(FontWeight::BOLD)
-                .text_color(palette.muted)
-                .child(t("gpaDetailSectionBreakdown").to_uppercase()),
+            heading(
+                "breakdown-title",
+                t("gpaDetailSectionBreakdown").to_uppercase(),
+            )
+            .text_size(px(11.0))
+            .font_weight(FontWeight::BOLD)
+            .text_color(palette.muted),
         )
         .child(score_sheet::render(details, palette))
 }
@@ -309,22 +332,29 @@ fn history(
         })
 }
 
-fn past_attempt(attempt: &Attempt, palette: &Palette) -> Div {
+fn past_attempt(attempt: &Attempt, palette: &Palette) -> Stateful<Div> {
     let details = &attempt.details;
     let number = t_with(
         "gpaDetailHistoryAttempt",
         &[("num", &attempt.number.into())],
     );
     let semester = semester_title(&field(details, "semester"));
-    let state = if attempt.is_effective {
-        detail_tag(t("gpaDetailHistoryEffective"), Some(palette.green), palette)
+    let (state, tone) = if attempt.is_effective {
+        ("gpaDetailHistoryEffective", Some(palette.green))
     } else if attempt.is_failed {
-        detail_tag(t("gpaBadgeFailed"), Some(palette.red), palette)
+        ("gpaBadgeFailed", Some(palette.red))
     } else {
-        detail_tag(t("gpaDetailHistorySuperseded"), None, palette)
+        ("gpaDetailHistorySuperseded", None)
     };
+    let state = t(state);
+    let title = format!("{number} - {semester}");
     let class = field(details, "classSectionId");
     div()
+        .described(
+            ("attempt", attempt.number),
+            Role::Group,
+            format!("{title}, {state}"),
+        )
         .flex()
         .flex_col()
         .gap(px(6.0))
@@ -342,12 +372,8 @@ fn past_attempt(attempt: &Attempt, palette: &Palette) -> Div {
                         .flex_wrap()
                         .items_center()
                         .gap(px(8.0))
-                        .child(
-                            div()
-                                .font_weight(FontWeight::BOLD)
-                                .child(format!("{number} - {semester}")),
-                        )
-                        .child(state),
+                        .child(div().font_weight(FontWeight::BOLD).child(title))
+                        .child(detail_tag(state, tone, palette)),
                 )
                 .child(
                     div()
@@ -368,19 +394,21 @@ fn past_attempt(attempt: &Attempt, palette: &Palette) -> Div {
         .child(score_sheet::render(details, palette))
 }
 
-fn past_score(details: &Value, palette: &Palette) -> Option<Div> {
+fn past_score(details: &Value, palette: &Palette) -> Option<Stateful<Div>> {
     let score = number_of(&details["finalScore"])?;
     let letter = field(details, "letter");
+    let point = number_of(&details["gradePoint"]).map(|point| format!("/ {}", one_digit(point)));
+    let parts = [Some(one_digit(score)), point.clone(), Some(letter.clone())];
+    let parts: Vec<String> = parts.into_iter().flatten().collect();
     let color = letter_tone(&letter, palette).map_or(palette.text, |tone| tone.text);
     let bold = || div().font_weight(FontWeight::BOLD);
     Some(
         div()
+            .spoken("attempt-score", parts.join(" "))
             .flex()
             .gap(px(4.0))
             .child(bold().child(one_digit(score)))
-            .children(
-                number_of(&details["gradePoint"]).map(|point| format!("/ {}", one_digit(point))),
-            )
+            .children(point)
             .child(bold().text_color(color).child(letter)),
     )
 }

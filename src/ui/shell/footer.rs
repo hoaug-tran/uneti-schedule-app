@@ -1,10 +1,10 @@
-use gpui::{App, Div, Entity, FontWeight, ParentElement, Styled, div, px, relative};
+use gpui::{App, Div, Entity, FontWeight, ParentElement, Stateful, Styled, div, px, relative};
 
 use crate::{
     core::i18n::t,
     ui::{
         assets::Icon,
-        components::{ActionButton, icon},
+        components::{ActionButton, Spoken, icon, label},
         format,
         schedule::{Direction, Schedule, Week},
         theme::{ActiveTheme, Palette},
@@ -21,7 +21,7 @@ pub fn render(workspace: &Entity<Workspace>, cx: &App) -> Div {
         .text_color(palette.muted);
     let details = match schedule.read(cx).week() {
         Some(week) => details.children(week_details(week, palette)),
-        None => details.child(t("noData")),
+        None => details.child(label("no-data", t("noData"))),
     };
     div()
         .flex_none()
@@ -33,26 +33,26 @@ pub fn render(workspace: &Entity<Workspace>, cx: &App) -> Div {
         .child(navigation(schedule, cx))
 }
 
-fn week_details(week: &Week, palette: &Palette) -> Vec<Div> {
-    let updated = div().child(format!(
-        "{}: {}",
-        t("updated"),
-        format::date_time(week.updated_at)
-    ));
-    let stale = week.is_stale.then(|| {
-        div()
-            .text_color(palette.amber.text)
-            .child(t("cachedDataWarning"))
-    });
+fn week_details(week: &Week, palette: &Palette) -> Vec<Stateful<Div>> {
+    let updated = label(
+        "updated-at",
+        format!("{}: {}", t("updated"), format::date_time(week.updated_at)),
+    );
+    let stale = week
+        .is_stale
+        .then(|| label("saved-data", t("cachedDataWarning")).text_color(palette.amber.text));
+    let monday = format!("{}: {}", t("week"), format::date(week.monday));
+    let sunday = format::date(week.sunday());
     let range = div()
+        .spoken("week-range", format!("{monday} - {sunday}"))
         .flex()
         .items_center()
         .gap(px(4.0))
         .font_weight(FontWeight::BOLD)
         .text_color(palette.text)
-        .child(format!("{}: {}", t("week"), format::date(week.monday)))
+        .child(monday)
         .child(icon(Icon::ArrowRight, 13.0).text_color(palette.text))
-        .child(format::date(week.sunday()));
+        .child(sunday);
     [Some(updated), stale, Some(range)]
         .into_iter()
         .flatten()

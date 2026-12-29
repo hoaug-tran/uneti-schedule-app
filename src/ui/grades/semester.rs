@@ -1,6 +1,6 @@
 use gpui::{
-    AnyElement, App, Div, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, TextAlign, Window, div,
+    AnyElement, App, Div, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
+    SharedString, Stateful, StatefulInteractiveElement, Styled, TextAlign, Window, div,
     prelude::FluentBuilder, px, relative,
 };
 use gpui_base::{Button, input::InputState};
@@ -19,7 +19,10 @@ use crate::{
     },
     ui::{
         assets::Icon,
-        components::{Dropdown, MenuItem, MenuSize, focus_ring, icon, text_field, tooltip},
+        components::{
+            Dropdown, MenuItem, MenuSize, Spoken, focus_ring, heading, icon, label, text_field,
+            tooltip,
+        },
         theme::{ActiveTheme, Palette},
     },
 };
@@ -36,9 +39,11 @@ pub fn render(
     inputs: &impl Fn(&str) -> Option<Entity<InputState>>,
     window: &mut Window,
     cx: &mut App,
-) -> Div {
+) -> Stateful<Div> {
     let palette = cx.palette();
+    let title = SharedString::from(semester.title());
     div()
+        .described(title.clone(), Role::Table, title)
         .flex_none()
         .flex()
         .flex_col()
@@ -88,10 +93,10 @@ fn head(semester: &Semester, palette: &Palette) -> Div {
                 .gap(px(8.0))
                 .font_weight(FontWeight::BOLD)
                 .text_color(palette.accent_light)
-                .child(semester.title())
+                .child(heading("semester-title", semester.title()))
                 .children(semester.is_current.then(|| current_badge(palette))),
         )
-        .child(div().text_color(palette.muted).child(summary))
+        .child(label("semester-summary", summary).text_color(palette.muted))
 }
 
 fn cell(column: usize) -> Div {
@@ -143,6 +148,25 @@ fn dash(palette: &Palette) -> AnyElement {
         .into_any_element()
 }
 
+fn summary(course: &Course, credits: &str) -> String {
+    let mut parts = vec![
+        course.name.to_string(),
+        format!("{} {credits}", t("gpaColCredits")),
+    ];
+    if course.is_pending {
+        parts.push(t("gpaTagPendingLetter"));
+    } else if !course.letter.is_empty() {
+        parts.push(format!("{} {}", t("gpaColLetter"), course.letter));
+    }
+    if course.resolution.is_remarkable() {
+        parts.push(course.resolution.label());
+    }
+    if !course.is_counted {
+        parts.push(t("gpaTagNoGpa"));
+    }
+    parts.join(", ")
+}
+
 fn row(
     grades: &Entity<Grades>,
     course: &Course,
@@ -150,7 +174,7 @@ fn row(
     input: Option<Entity<InputState>>,
     window: &mut Window,
     cx: &mut App,
-) -> Div {
+) -> Stateful<Div> {
     let palette = cx.palette();
     let letter = if course.is_pending {
         row_pending(palette).into_any_element()
@@ -169,7 +193,9 @@ fn row(
     let credits = course
         .credits
         .map_or_else(|| "-".to_owned(), js::number_text);
+    let row_id = SharedString::from(format!("row-{}", course.key));
     div()
+        .described(row_id, Role::Row, summary(course, &credits))
         .flex()
         .min_h(px(ROW_HEIGHT))
         .border_b_1()

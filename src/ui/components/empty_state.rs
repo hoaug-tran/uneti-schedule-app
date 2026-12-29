@@ -1,6 +1,6 @@
 use gpui::{Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, px, relative};
 
-use super::icon;
+use super::{heading, icon, label};
 use crate::ui::{
     assets::Icon,
     theme::{Palette, fade},
@@ -28,18 +28,16 @@ pub fn empty_state(
         .text_center()
         .child(icon(symbol, ICON_SIZE).text_color(fade(palette.muted, ICON_ALPHA)))
         .child(
-            div()
+            heading("empty-title", title)
                 .text_size(px(16.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(title.into()),
+                .font_weight(FontWeight::SEMIBOLD),
         )
         .child(
-            div()
+            label("empty-description", description)
                 .max_w(px(320.0))
                 .text_size(px(13.0))
                 .line_height(relative(1.5))
-                .text_color(palette.muted)
-                .child(description.into()),
+                .text_color(palette.muted),
         )
         .child(div().mt(px(10.0)).child(action))
 }

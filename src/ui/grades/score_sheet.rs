@@ -11,10 +11,11 @@ use crate::{
         js::{self, to_fixed},
     },
     gpa::{estimate_process_score, is_practice_course},
-    ui::theme::Palette,
+    ui::{components::Spoken, theme::Palette},
 };
 
 const SCORE_DIGITS: usize = 1;
+const NO_SCORE: &str = "-";
 const PROCESS_KEY: &str = "gpaDetailProcessAvg";
 
 pub fn one_digit(score: f64) -> String {
@@ -53,6 +54,15 @@ impl Item {
         }
     }
 
+    fn summary(&self) -> String {
+        let parts = [
+            self.label.as_deref(),
+            Some(&self.score),
+            self.note.as_deref(),
+        ];
+        parts.into_iter().flatten().collect::<Vec<_>>().join(" ")
+    }
+
     fn weighing(self, weight: Weight) -> Self {
         Self { weight, ..self }
     }
@@ -72,6 +82,14 @@ impl Line {
             items,
             is_subtotal: key == PROCESS_KEY,
         }
+    }
+
+    fn summary(&self) -> String {
+        if self.items.is_empty() {
+            return format!("{}: {NO_SCORE}", self.title);
+        }
+        let items: Vec<String> = self.items.iter().map(Item::summary).collect();
+        format!("{}: {}", self.title, items.join(", "))
     }
 }
 
@@ -243,16 +261,23 @@ pub fn render(details: &Value, palette: &Palette) -> Div {
         .border_color(palette.tint(0.07))
         .children(lines.into_iter().enumerate().map(|(index, line)| {
             let is_subtotal = line.is_subtotal;
+            let summary = line.summary();
             let scores = if line.items.is_empty() {
                 empty(palette)
             } else {
                 scores(line.items, palette)
             };
-            row(line.title, is_subtotal, index < last, palette).child(scores)
+            row(line.title, is_subtotal, index < last, palette)
+                .spoken(("score-line", index), summary)
+                .child(scores)
         }))
         .when(!remarks.is_empty(), |sheet| {
+            let texts: Vec<&str> = remarks.iter().map(|remark| remark.text.as_str()).collect();
+            let title = t("gpaDetailNotes");
+            let summary = format!("{title}: {}", texts.join(", "));
             sheet.child(
-                row(t("gpaDetailNotes"), false, false, palette)
+                row(title, false, false, palette)
+                    .spoken("score-remarks", summary)
                     .child(remark_text(remarks, palette)),
             )
         })
@@ -288,7 +313,7 @@ fn row(title: String, is_subtotal: bool, has_border: bool, palette: &Palette) ->
 pub fn empty(palette: &Palette) -> AnyElement {
     div()
         .text_color(palette.muted)
-        .child("-")
+        .child(NO_SCORE)
         .into_any_element()
 }
 
@@ -376,6 +401,8 @@ mod tests {
         let lines = lines(&details);
         assert!(lines[2].is_subtotal && lines[2].items[0].note.is_some());
         assert!(lines[3].items.is_empty());
+        assert_eq!(lines[1].summary(), "Hệ số 1: HS1.1 9.0");
+        assert_eq!(lines[3].summary(), "Điểm thi (60%): -");
     }
 
     #[test]
