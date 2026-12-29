@@ -4,6 +4,7 @@ mod background;
 mod commands;
 mod events;
 mod external;
+mod leftovers;
 mod login;
 mod notifications;
 mod paths;
@@ -83,6 +84,7 @@ fn start(app: &AppHandle) -> tauri::Result<()> {
     window::create_main(app)?;
     background::start(app);
     updater::start_schedule(app);
+    leftovers::remove_later(app);
     Ok(())
 }
 

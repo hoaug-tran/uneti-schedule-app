@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{
     core::{error::Result, logger},
-    electron::{self, Destination, OldApp, Profile, remove_update_cache},
+    electron::{self, Destination, OldApp, Profile},
     storage::settings::LAST_APP_VERSION,
 };
 
@@ -41,10 +41,7 @@ fn remove_old_app(app: &AppHandle, profile: &Profile) -> Result<()> {
         profile.erase()?;
     }
     state.settings.set(LAST_APP_VERSION, version)?;
-    if let Some(old_app) = old_app {
-        old_app.uninstall(&state.settings)?;
-    }
-    remove_update_cache()
+    old_app.map_or(Ok(()), |old_app| old_app.uninstall(&state.settings))
 }
 
 fn is_updated(state: &AppState, version: &str) -> bool {
