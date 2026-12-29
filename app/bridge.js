@@ -104,6 +104,10 @@ window.addEventListener("unhandledrejection", (e) =>
   window.loggerAPI.error(`Unhandled rejection: ${e.reason?.message ?? e.reason}`)
 );
 
+window.addEventListener("keydown", (e) => {
+  if (e.ctrlKey && e.key.toLowerCase() === "w") window.widgetAPI.hide();
+});
+
 const reportReadyOnceListening = () =>
   Promise.all(listeners).then(() => send("ui_ready"));
 window.addEventListener("load", reportReadyOnceListening);
