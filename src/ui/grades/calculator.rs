@@ -33,6 +33,7 @@ use crate::{
 
 const FIELD_HEIGHT: f32 = 32.0;
 const CHIP_HEIGHT: f32 = 24.0;
+const CHIP_WIDTH: f32 = 84.0;
 const TITLE_ICON: f32 = 14.0;
 const RESULT_SHARE: f32 = 1.35;
 const UNREACHABLE_OPACITY: f32 = 0.48;
@@ -226,8 +227,10 @@ impl Calculator {
 fn chip_shape<E: Styled>(chip: E, palette: &Palette) -> E {
     chip.flex_none()
         .h(px(CHIP_HEIGHT))
+        .min_w(px(CHIP_WIDTH))
         .flex()
         .items_center()
+        .justify_center()
         .gap(px(5.0))
         .px(px(9.0))
         .rounded(px(5.0))

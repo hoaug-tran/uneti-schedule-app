@@ -10,6 +10,12 @@ use crate::{
 };
 
 const DETAIL_HEIGHT: f32 = 22.0;
+const ROW_GRADE_WIDTH: f32 = 68.0;
+const ROW_BADGE_WIDTH: f32 = 86.0;
+const DETAIL_GRADE_WIDTH: f32 = 72.0;
+const DETAIL_BADGE_WIDTH: f32 = 108.0;
+const ATTEMPT_WIDTH: f32 = 138.0;
+const HEALTH_WIDTH: f32 = 178.0;
 const BADGE_LINE_HEIGHT: f32 = 1.5;
 
 impl Resolution {
@@ -46,7 +52,8 @@ fn detail_size(tag: Div) -> Div {
 }
 
 fn badge_size(tag: Div) -> Div {
-    tag.px(px(6.0))
+    tag.min_w(px(ROW_BADGE_WIDTH))
+        .px(px(6.0))
         .py(px(1.0))
         .rounded(px(4.0))
         .text_size(px(10.0))
@@ -60,16 +67,20 @@ pub fn row_badge(key: &SharedString, resolution: Resolution, palette: &Palette) 
 }
 
 pub fn detail_badge(resolution: Resolution, palette: &Palette) -> Div {
-    detail_tag(resolution.label(), resolution.tone(palette), palette)
+    detail_tag(resolution.label(), resolution.tone(palette), palette).min_w(px(DETAIL_BADGE_WIDTH))
 }
 
-pub fn detail_tag(label: impl Into<SharedString>, tone: Option<Tone>, palette: &Palette) -> Div {
+pub fn attempt_tag(label: String, tone: Option<Tone>, palette: &Palette) -> Div {
+    detail_tag(label, tone, palette).min_w(px(ATTEMPT_WIDTH))
+}
+
+fn detail_tag(label: impl Into<SharedString>, tone: Option<Tone>, palette: &Palette) -> Div {
     detail_size(tag(label, tone, palette))
 }
 
 pub fn row_grade(letter: &SharedString, palette: &Palette) -> Div {
     tag(letter.clone(), letter_tone(letter, palette), palette)
-        .min_w(px(28.0))
+        .min_w(px(ROW_GRADE_WIDTH))
         .px(px(8.0))
         .py(px(2.0))
         .rounded(px(4.0))
@@ -78,15 +89,16 @@ pub fn row_grade(letter: &SharedString, palette: &Palette) -> Div {
 }
 
 pub fn detail_grade(letter: &str, palette: &Palette) -> Div {
-    detail_tag(letter.to_owned(), letter_tone(letter, palette), palette).min_w(px(26.0))
+    detail_tag(letter.to_owned(), letter_tone(letter, palette), palette)
+        .min_w(px(DETAIL_GRADE_WIDTH))
 }
 
 pub fn row_pending(palette: &Palette) -> Div {
-    small_tag(t("gpaTagPendingLetter"), Some(palette.blue), palette)
+    small_tag(t("gpaTagPendingLetter"), Some(palette.blue), palette).min_w(px(ROW_GRADE_WIDTH))
 }
 
 pub fn detail_pending(palette: &Palette) -> Div {
-    detail_tag(t("gpaTagPendingLetter"), Some(palette.blue), palette)
+    detail_tag(t("gpaTagPendingLetter"), Some(palette.blue), palette).min_w(px(DETAIL_GRADE_WIDTH))
 }
 
 pub fn not_counted(palette: &Palette) -> Div {
@@ -104,6 +116,7 @@ fn small_tag(label: String, tone: Option<Tone>, palette: &Palette) -> Div {
 
 pub fn health_pill(label: String, tone: Option<Tone>, palette: &Palette) -> Div {
     small_tag(label, tone, palette)
+        .min_w(px(HEALTH_WIDTH))
         .px(px(8.0))
         .rounded(px(DETAIL_HEIGHT / 2.0))
 }

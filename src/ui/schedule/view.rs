@@ -29,6 +29,7 @@ const FADE_SHARE: f32 = 0.15;
 const LIFT: f32 = 2.0;
 const LIFT_TIME: Duration = Duration::from_millis(180);
 const TAG_FILL: f32 = 0.2;
+const TAG_WIDTH: f32 = 48.0;
 
 pub struct ScheduleView {
     schedule: Entity<Schedule>,
@@ -242,8 +243,10 @@ fn tag(lesson: &Lesson) -> Div {
         _ => lesson.label.clone(),
     };
     div()
+        .min_w(px(TAG_WIDTH))
         .px(px(6.0))
         .py(px(1.5))
+        .text_center()
         .rounded(px(4.0))
         .text_size(px(10.5))
         .line_height(relative(1.2))
