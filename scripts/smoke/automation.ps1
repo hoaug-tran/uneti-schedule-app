@@ -54,6 +54,10 @@ function Invoke-Request($Request) {
     switch ($Request.action) {
         'isVisible' { [bool](Find-Window) }
         'exists' { try { [bool](Find-Element $Request.id) } catch { $false } }
+        'box' {
+            $box = (Find-Element $Request.id).Current.BoundingRectangle
+            @{ left = $box.Left; right = $box.Right }
+        }
         'press' { Invoke-Element $Request.id }
         'focus' { (Find-Element $Request.id).SetFocus() }
         'value' { (Get-Pattern (Find-Element $Request.id) ([System.Windows.Automation.ValuePattern])).Current.Value }

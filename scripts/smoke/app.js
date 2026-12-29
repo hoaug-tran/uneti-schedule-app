@@ -72,6 +72,7 @@ export function startApp(env) {
     waitFor,
     isRunning,
     isVisible: () => request("isVisible"),
+    box: (id) => use("box", id),
     press: (id) => use("press", id),
     value: (id) => use("value", id),
     fill: (id, text) => use("fill", id, { text }),

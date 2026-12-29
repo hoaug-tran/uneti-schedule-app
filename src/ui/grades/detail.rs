@@ -190,6 +190,7 @@ fn head(course: &Course, palette: &Palette) -> Div {
                         .gap(px(8.0))
                         .child(
                             heading("course-name", course.name.clone())
+                                .max_w_full()
                                 .text_size(px(17.0))
                                 .line_height(relative(1.3))
                                 .font_weight(FontWeight::BOLD),

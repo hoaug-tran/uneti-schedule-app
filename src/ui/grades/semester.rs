@@ -214,6 +214,7 @@ fn name(grades: &Entity<Grades>, course: &Course, palette: &'static Palette) -> 
         .accessibility_id(format!("course-{key}"))
         .accessibility_label(course.name.clone())
         .justify_start()
+        .max_w_full()
         .rounded(px(3.0))
         .text_left()
         .line_height(relative(1.4))
@@ -225,7 +226,7 @@ fn name(grades: &Entity<Grades>, course: &Course, palette: &'static Palette) -> 
         .on_click(move |_, _, cx| {
             grades.update(cx, |grades, cx| grades.open_course(key.clone(), cx));
         })
-        .child(course.name.clone());
+        .child(div().min_w_0().child(course.name.clone()));
     let badge = course.resolution.is_remarkable().then(|| {
         row_badge(&course.key, course.resolution, palette)
             .when_some(course.improvement.clone(), |badge, improvement| {

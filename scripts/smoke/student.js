@@ -234,7 +234,7 @@ export const SCHEDULE_ROWS = [
   ...weekly("2025-11-08", 3, (date) =>
     lesson(date, "Tiếng Anh chuyên ngành", "001303", 13, 15, "HA10.102", "Tối", { TenPhong: null })
   ),
-  lesson("2025-11-22", "Tiết lỗi", "001999", 5, 2, "HA1", "Sáng", { TenDot: TERMS[5] }),
+  lesson("2025-11-22", "Thực hành phân tích thiết kế hệ thống thông tin quản lý doanh nghiệp vừa và nhỏ (học phần tự chọn chuyên ngành)", "001999", 5, 2, "HA1", "Sáng", { TenDot: TERMS[5] }),
   lesson("", "Không có ngày", "001998", 1, 2, "HA1", "Sáng", { NgayBatDau: "" }),
 ];
 

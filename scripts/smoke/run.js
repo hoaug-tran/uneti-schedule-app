@@ -82,6 +82,8 @@ try {
   await step("shows results and simulates a score", async () => {
     await app.press("grades");
     await app.waitFor("grades-target");
+    const [name, score] = [await app.box("course-001999"), await app.box("score-001203")];
+    assert.ok(name.right <= score.left, "A long course name covers the other columns");
     await app.fill("score-001203", "9,2");
     await app.type("score-001203", "");
     await app.key(KEYS.ENTER);
