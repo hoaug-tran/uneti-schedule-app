@@ -5,13 +5,14 @@ dung của phiên bản tương ứng trong file này.
 
 ## [2.0.0] - 2026-12-29
 
-Phiên bản này viết lại ứng dụng bằng Rust và Tauri thay cho Electron. Giao diện và các tính năng giữ nguyên, bộ cài và dung lượng trên máy nhỏ hơn nhiều.
+Phiên bản này viết lại toàn bộ ứng dụng bằng Rust, giao diện vẽ trực tiếp bằng GPU thay cho trình duyệt nhúng của Electron. Bố cục và các tính năng giữ nguyên.
 
 ### Hiệu năng
 
-- Bộ cài giảm từ 117 MB còn 3,4 MB, dung lượng sau khi cài từ 376 MB còn 12 MB.
-- RAM giảm khoảng 20%, kể cả khi ẩn xuống khay.
-- Mở nhanh hơn khoảng 0,2 giây.
+- Bộ cài giảm từ 117 MB còn 5,6 MB, dung lượng sau khi cài từ 376 MB còn 19 MB.
+- RAM khi mở giảm từ khoảng 270 MB còn khoảng 90 MB. Khi ẩn xuống khay, ứng dụng giải phóng cửa sổ và còn khoảng 20 đến 50 MB.
+- Mở nhanh gấp khoảng hai lần: từ 0,9 giây còn 0,4 giây.
+- Chạy bằng một tiến trình thay vì bốn.
 
 ### Nâng cấp từ bản 1.9
 
@@ -24,13 +25,16 @@ Phiên bản này viết lại ứng dụng bằng Rust và Tauri thay cho Elect
 ### Cài đặt và cập nhật
 
 - Cài cho từng người dùng, không cần quyền quản trị.
-- Ứng dụng dùng Microsoft Edge WebView2. Bộ cài tự tải nếu máy chưa có.
+- WebView2 chỉ còn dùng cho trang đăng nhập UNETI. Nếu máy chưa có, ứng dụng báo và mở trang tải của Microsoft.
 - Bản cập nhật phải có chữ ký đúng khóa của ứng dụng mới được cài.
 - Bộ cài đã tải được dọn sau khi cập nhật xong.
 - Gỡ ứng dụng sẽ xóa luôn mục khởi động cùng Windows. Nếu chọn xóa dữ liệu, dữ liệu còn lại của bản 1.9 cũng được xóa.
 
 ### Giao diện
 
+- Các nhãn cùng loại, như điểm chữ và loại buổi học, có cùng chiều rộng.
+- Sinh viên chưa có điểm thấy dấu gạch thay cho GPA 0.00 và xếp loại Kém.
+- Ứng dụng mở sẵn qua thứ Hai tự chuyển sang tuần mới.
 - Bấm F11 không còn làm cửa sổ nhảy lên góc màn hình.
 - Bấm Ctrl và dấu trừ không còn thu nhỏ giao diện.
 
