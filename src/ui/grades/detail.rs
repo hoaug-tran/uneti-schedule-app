@@ -21,7 +21,7 @@ use crate::{
     },
     ui::{
         assets::Icon,
-        components::{focus_ring, hover, icon},
+        components::{expander, focus_ring, hover, icon},
         theme::{ActiveTheme, Palette, mix},
     },
 };
@@ -274,10 +274,9 @@ fn history(
         "gpaDetailHistoryToggle",
         &[("count", &attempts.len().into())],
     );
-    let toggle = Button::new("course-history")
-        .accessibility_id("course-history")
-        .accessibility_label(label.clone())
-        .aria_expanded(is_open)
+    let view = cx.entity();
+    let toggle = move |cx: &mut App| view.update(cx, GradesView::toggle_history);
+    let toggle = expander("course-history", label.clone(), is_open, toggle)
         .self_start()
         .gap(px(6.0))
         .px(px(2.0))
@@ -289,7 +288,6 @@ fn history(
         .text_color(palette.accent_light)
         .cursor_pointer()
         .focus_visible(focus_ring(palette))
-        .on_click(cx.listener(|view, _, _, cx| view.toggle_history(cx)))
         .child(icon(Icon::History, ICON).text_color(palette.accent_light))
         .child(label)
         .child(super::chevron(is_open, 12.0, palette.accent_light));

@@ -181,7 +181,6 @@ async fn hold(case: &Value, records: Arc<Records>, now: Moment) -> Option<String
     let listener = |update: Update| match update {
         Update::Phase(phase) => phases.lock().unwrap().push(json!(phase)),
         Update::Text(text) => texts.lock().unwrap().push(text),
-        Update::Evidence(_) => {}
     };
     let (history, previous) = (history_of(case), previous_of(case));
     let inquiry = Inquiry {

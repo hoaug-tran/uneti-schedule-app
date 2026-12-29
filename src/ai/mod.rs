@@ -13,9 +13,12 @@ mod text;
 mod tools;
 mod verifier;
 
-pub use assistant::{Assistant, Question, Reply, Thread, ThreadSummary};
+pub use agent::{Answer, Intent, View};
+pub use assistant::{Assistant, ChatMessage, Question, Reply, Role, Thread, ThreadSummary};
 pub use client::Health;
-pub use progress::Update;
+pub use knowledge::library;
+pub use limits::QUESTION_CHARS;
+pub use progress::{Phase, Update};
 
 #[cfg(test)]
 mod tests;

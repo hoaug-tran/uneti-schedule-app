@@ -1,6 +1,9 @@
 use chrono::{DateTime, Datelike, Local, NaiveDate, Timelike, Weekday};
 
-use crate::core::i18n::{Lang, lang};
+use crate::core::{
+    date::vietnam_at,
+    i18n::{Lang, lang},
+};
 
 const NOON: u32 = 12;
 
@@ -31,6 +34,18 @@ fn date_time_in(lang: Lang, time: chrono::NaiveDateTime) -> String {
             format!("{day}, {hour}:{} {half}", time.format("%M:%S"))
         }
     }
+}
+
+pub fn short_time(ms: i64) -> String {
+    short_time_in(lang(), vietnam_at(ms))
+}
+
+fn short_time_in(lang: Lang, time: chrono::NaiveDateTime) -> String {
+    let pattern = match lang {
+        Lang::Vi => "%H:%M %d-%m",
+        Lang::En => "%m/%d, %I:%M %p",
+    };
+    time.format(pattern).to_string()
 }
 
 pub fn week_day(day: NaiveDate) -> String {
@@ -77,6 +92,8 @@ mod tests {
         assert_eq!(date_time_in(Lang::Vi, at(15)), "15:04:05 9/12/2026");
         assert_eq!(date_time_in(Lang::En, at(15)), "12/9/2026, 3:04:05 PM");
         assert_eq!(date_time_in(Lang::En, at(0)), "12/9/2026, 12:04:05 AM");
+        assert_eq!(short_time_in(Lang::Vi, at(15)), "15:04 09-12");
+        assert_eq!(short_time_in(Lang::En, at(15)), "12/09, 03:04 PM");
         assert_eq!(week_day_in(Lang::Vi, at(0).date()), "Thứ Tư, 09/12");
         assert_eq!(week_day_in(Lang::En, at(0).date()), "Wednesday, 12/09");
     }

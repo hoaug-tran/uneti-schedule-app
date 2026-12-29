@@ -16,6 +16,8 @@ use crate::ui::{
 const HEIGHT: f32 = 28.0;
 const PRIMARY_HEIGHT: f32 = 30.0;
 const SQUARE_WIDTH: f32 = 32.0;
+const GHOST_EDGE: f32 = 0.3;
+const ENGAGED_FILL: f32 = 0.12;
 const PRESSED_OPACITY: f32 = 0.9;
 const DISABLED_BORDER_ALPHA: f32 = 0.3;
 const FOCUS_GAP: f32 = 2.0;
@@ -28,6 +30,10 @@ pub enum Look {
     #[default]
     Standard,
     Active,
+    Engaged,
+    Ghost {
+        is_active: bool,
+    },
     Primary,
 }
 
@@ -66,6 +72,27 @@ impl Look {
                 },
                 hovered,
             ),
+            Self::Engaged => (
+                Colors {
+                    background: mix(palette.card, palette.accent, ENGAGED_FILL),
+                    border: palette.accent,
+                    text: palette.accent_light,
+                },
+                hovered,
+            ),
+            Self::Ghost { is_active } => {
+                let raised = || Colors {
+                    background: palette.card,
+                    border: fade(palette.muted, GHOST_EDGE),
+                    text: palette.text,
+                };
+                let flat = Colors {
+                    background: fade(palette.card, 0.0),
+                    border: fade(palette.muted, 0.0),
+                    text: palette.text,
+                };
+                (if is_active { raised() } else { flat }, raised())
+            }
             Self::Primary => (filled(palette.accent), filled(palette.accent_light)),
         }
     }
@@ -132,6 +159,15 @@ impl ActionButton {
         button
     }
 
+    pub fn ghost(id: impl Into<ElementId>, icon: Icon, hint: impl Into<SharedString>) -> Self {
+        let mut button = Self::new(id)
+            .leading(icon)
+            .hint(hint)
+            .look(Look::Ghost { is_active: false });
+        button.icon_size = px(16.0);
+        button
+    }
+
     pub fn hint(mut self, hint: impl Into<SharedString>) -> Self {
         self.hint = Some(hint.into());
         self
@@ -188,6 +224,10 @@ impl RenderOnce for ActionButton {
             )
         };
         let is_primary = self.look == Look::Primary;
+        let square_width = match self.look {
+            Look::Ghost { .. } => HEIGHT,
+            _ => SQUARE_WIDTH,
+        };
         let icon_color = if self.is_emphasized {
             blend(palette.muted, hovered.text)
         } else {
@@ -203,7 +243,7 @@ impl RenderOnce for ActionButton {
             .flex_none()
             .h(px(if is_primary { PRIMARY_HEIGHT } else { HEIGHT }))
             .map(|button| match (&self.label, is_primary) {
-                (None, _) => button.w(px(SQUARE_WIDTH)),
+                (None, _) => button.w(px(square_width)),
                 (Some(_), true) => button.px(px(16.0)),
                 (Some(_), false) => button.px(px(10.0)),
             })

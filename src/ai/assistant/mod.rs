@@ -8,19 +8,18 @@ use std::{
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
-use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 use tokio::task::spawn_blocking;
 
 use self::{chats::ChatStore, connections::Connections, conversation::Conversation};
 pub use self::{
-    chats::{Thread, ThreadSummary},
+    chats::{ChatMessage, Role, Thread, ThreadSummary},
     question::Question,
 };
 use super::{
     agent::{self, Answer, Inquiry, Intent},
     client::{Client, Connection, Format, Health, Message, Request},
-    knowledge::{library, search},
+    knowledge::search,
     limits::SOURCES,
     progress::Listener,
     tools::{Moment, Records},
@@ -35,16 +34,18 @@ use crate::{
     uneti::{Uneti, session::Snapshot},
 };
 
-const SLOW_REPLY_MS: u64 = 3500;
 const PROBE: &str = "Reply with OK only.";
 const PROBE_TOKENS: u32 = 128;
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct Reply {
-    #[serde(flatten)]
-    answer: Answer,
-    thread_id: Option<String>,
+    pub answer: Answer,
+    pub thread: Option<String>,
+}
+
+pub struct Setup {
+    pub is_custom: bool,
+    pub custom: Value,
+    pub has_api_key: bool,
 }
 
 pub struct Assistant {
@@ -123,20 +124,18 @@ impl Assistant {
         }
     }
 
-    pub fn settings(&self) -> Value {
-        json!({
-            "mode": self.connections.mode(),
-            "custom": self.connections.custom(),
-            "hasApiKey": self.connections.has_api_key(),
-            "historyProtected": true,
-            "sources": library().sources,
-        })
+    pub fn setup(&self) -> Setup {
+        Setup {
+            is_custom: self.connections.is_custom(),
+            custom: self.connections.custom(),
+            has_api_key: self.connections.has_api_key(),
+        }
     }
 
-    pub fn configure(&self, configuration: &Value) -> Result<Value> {
+    pub fn configure(&self, configuration: &Value) -> Result<()> {
         self.connections.save(configuration)?;
         self.conversation().reset();
-        Ok(self.settings())
+        Ok(())
     }
 
     pub async fn check(&self, draft: &Value) -> Result<Health> {
@@ -155,18 +154,12 @@ impl Assistant {
         Ok(health)
     }
 
-    pub async fn ping(&self) -> Result<Value> {
+    pub async fn ping(&self) -> Result<Option<Health>> {
         if !self.connections.is_configured() {
-            return Ok(json!({ "state": "idle", "model": "" }));
+            return Ok(None);
         }
         let client = self.client_for(self.connections.current()?);
-        let health = client.health().await?;
-        let is_degraded = !health.listed || health.latency_ms > SLOW_REPLY_MS;
-        Ok(json!({
-            "state": if is_degraded { "degraded" } else { "ready" },
-            "model": health.model,
-            "latencyMs": health.latency_ms,
-        }))
+        client.health().await.map(Some)
     }
 
     pub async fn ask(&self, question: &Question, listener: Listener<'_>) -> Result<Reply> {
@@ -222,7 +215,7 @@ impl Assistant {
     fn reply(&self, answer: Answer) -> Reply {
         Reply {
             answer,
-            thread_id: self.conversation().thread.clone(),
+            thread: self.conversation().thread.clone(),
         }
     }
 

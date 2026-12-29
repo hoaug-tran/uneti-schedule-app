@@ -61,6 +61,7 @@ icons! {
     SquarePen => "square-pen",
     Sun => "sun",
     Trash => "trash-2",
+    Triangle => "triangle",
     TrendingDown => "trending-down",
     TrendingUp => "trending-up",
 }

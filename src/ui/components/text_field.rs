@@ -2,20 +2,24 @@ use gpui::{
     App, Div, Entity, Focusable, InteractiveElement, MouseButton, ParentElement, Role,
     SharedString, Styled, Window, div,
 };
-use gpui_base::input::{Input, InputAccessibility, InputState};
+use gpui_base::input::{Input, InputAccessibility, InputBaseState, InputModeKind, InputState};
 
 use crate::{gpa::MAX_SCORE, ui::theme::ActiveTheme};
 
 const DECIMAL_POINT: char = '.';
 
-pub fn named(
-    state: InputState,
+pub fn named<M: InputModeKind>(
+    mut state: InputBaseState<M>,
     id: impl Into<SharedString>,
     name: impl Into<SharedString>,
-) -> InputState {
-    let mut state = state;
+) -> InputBaseState<M> {
+    let role = if M::MULTI_LINE {
+        Role::MultilineTextInput
+    } else {
+        Role::TextInput
+    };
     state.set_accessibility(
-        InputAccessibility::new(Some(Role::TextInput))
+        InputAccessibility::new(Some(role))
             .with_label(Some(name.into()))
             .with_accessibility_id(Some(id.into())),
     );

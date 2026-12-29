@@ -71,8 +71,7 @@ pub struct Thread {
     pub previous: Previous,
 }
 
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone)]
 pub struct ThreadSummary {
     pub id: String,
     pub title: String,

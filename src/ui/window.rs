@@ -176,12 +176,18 @@ pub fn hide(cx: &mut App) {
         if let Some(window) = backend.window.get() {
             native::hide(window);
         }
-        cx.background_executor().timer(SLEEP_DELAY).await;
+        cx.background_executor().timer(sleep_delay()).await;
         sleep(cx).await;
     });
     let main = cx.global_mut::<Main>();
     main.blurred_away_at = None;
     main.hiding = Some(task);
+}
+
+fn sleep_delay() -> Duration {
+    debug_env::var("UNETI_SLEEP_DELAY_MS")
+        .and_then(|delay| delay.parse().ok())
+        .map_or(SLEEP_DELAY, Duration::from_millis)
 }
 
 async fn sleep(cx: &mut AsyncApp) {

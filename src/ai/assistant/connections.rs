@@ -26,12 +26,8 @@ impl Connections {
         Self { settings }
     }
 
-    pub fn mode(&self) -> &'static str {
-        if self.settings.get(CONNECTION)["mode"] == CUSTOM {
-            CUSTOM
-        } else {
-            SERVER
-        }
+    pub fn is_custom(&self) -> bool {
+        self.settings.get(CONNECTION)["mode"] == CUSTOM
     }
 
     pub fn custom(&self) -> Value {
@@ -43,7 +39,7 @@ impl Connections {
 
     pub fn is_configured(&self) -> bool {
         let custom = self.custom();
-        self.mode() == SERVER
+        !self.is_custom()
             || ["endpoint", "model"]
                 .iter()
                 .all(|key| js::truthy(&custom[*key]))
@@ -55,7 +51,7 @@ impl Connections {
     }
 
     pub fn current(&self) -> Result<Connection> {
-        if self.mode() == SERVER {
+        if !self.is_custom() {
             return Ok(Connection::server());
         }
         self.with_saved_key(Connection::parse(&self.custom())?)

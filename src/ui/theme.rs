@@ -168,6 +168,9 @@ pub mod accents {
     pub const EXAM: Rgba = rgb(0xdc2626);
     pub const EXAM_EDGE: Rgba = rgb(0x16a34a);
     pub const EXAM_ROOM: Rgba = rgb(0xc2410c);
+    pub const ONLINE: Rgba = rgb(0x22c55e);
+    pub const UNSTABLE: Rgba = rgb(0xeab308);
+    pub const UNKNOWN: Rgba = rgb(0x71717a);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

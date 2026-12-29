@@ -3,8 +3,8 @@ use std::{rc::Rc, time::Duration};
 use gpui::{
     Anchor, Animation, AnimationExt, AnyElement, App, BoxShadow, Div, ElementId, Entity,
     FocusHandle, FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    RenderOnce, Rgba, Role, ScrollEvent, SharedString, StatefulInteractiveElement, Styled, Window,
-    canvas, div, point, prelude::FluentBuilder, px,
+    RenderOnce, Rgba, Role, ScrollEvent, ScrollHandle, SharedString, StatefulInteractiveElement,
+    Styled, Window, canvas, div, point, prelude::FluentBuilder, px,
 };
 use gpui_base::{
     Popup, Select,
@@ -15,6 +15,7 @@ use super::{child_id, focus_shadow};
 use crate::ui::theme::{ActiveTheme, BLACK, Palette, fade};
 
 const GAP: f32 = 4.0;
+const MAX_HEIGHT: f32 = 232.0;
 const APPEAR: Duration = Duration::from_millis(120);
 const APPEAR_SHIFT: f32 = 6.0;
 
@@ -44,10 +45,11 @@ impl MenuItem {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum MenuSize {
     Wide,
     Compact,
+    Field(f32),
 }
 
 struct Menu {
@@ -55,6 +57,7 @@ struct Menu {
     highlighted: usize,
     trigger: FocusHandle,
     list: FocusHandle,
+    scroll: ScrollHandle,
 }
 
 impl Menu {
@@ -64,6 +67,7 @@ impl Menu {
             highlighted: 0,
             trigger: cx.focus_handle(),
             list: cx.focus_handle(),
+            scroll: ScrollHandle::new(),
         }
     }
 }
@@ -120,6 +124,7 @@ fn set_open(menu: &Entity<Menu>, is_open: bool, start: usize, window: &mut Windo
         }
         menu.is_open = is_open;
         menu.highlighted = start;
+        menu.scroll.scroll_to_item(start);
         let focus = if is_open { &menu.list } else { &menu.trigger };
         window.focus(focus, cx);
         cx.notify();
@@ -129,6 +134,7 @@ fn set_open(menu: &Entity<Menu>, is_open: bool, start: usize, window: &mut Windo
 fn step(menu: &Entity<Menu>, by: isize, count: usize, cx: &mut App) {
     menu.update(cx, |menu, cx| {
         menu.highlighted = wrapped(menu.highlighted, by, count);
+        menu.scroll.scroll_to_item(menu.highlighted);
         cx.notify();
     });
 }
@@ -243,7 +249,7 @@ struct MenuList {
 impl MenuList {
     fn render(self, palette: &'static Palette, cx: &App) -> AnyElement {
         let count = self.items.len();
-        let is_wide = self.size == MenuSize::Wide;
+        let scroll = self.menu.read(cx).scroll.clone();
         let (up, down, outside) = (self.menu.clone(), self.menu.clone(), self.menu.clone());
         let list = div()
             .id(self.id.clone())
@@ -253,8 +259,6 @@ impl MenuList {
             .on_action(move |_: &SelectUp, _, cx| step(&up, -1, count, cx))
             .on_action(move |_: &SelectDown, _, cx| step(&down, 1, count, cx))
             .on_mouse_down_out(move |_, window, cx| set_open(&outside, false, 0, window, cx))
-            .flex()
-            .flex_col()
             .border_1()
             .border_color(palette.tint(0.14))
             .bg(palette.card)
@@ -266,19 +270,27 @@ impl MenuList {
                 spread_radius: px(0.0),
                 inset: false,
             }])
-            .map(|list| {
-                if is_wide {
-                    list.min_w(px(180.0)).p(px(4.0)).rounded(px(8.0))
-                } else {
-                    list.w(px(68.0)).p(px(3.0)).gap(px(2.0)).rounded(px(6.0))
-                }
+            .map(|list| match self.size {
+                MenuSize::Wide => list.min_w(px(180.0)).p(px(4.0)).rounded(px(8.0)),
+                MenuSize::Compact => list.w(px(68.0)).p(px(3.0)).rounded(px(6.0)),
+                MenuSize::Field(width) => list.w(px(width)).p(px(4.0)).rounded(px(8.0)),
             })
             .child(self.close_on_scroll())
-            .children(
-                self.items
-                    .iter()
-                    .enumerate()
-                    .map(|(index, item)| self.item(index, item, palette)),
+            .child(
+                div()
+                    .id(child_id(&self.id, "items"))
+                    .max_h(px(MAX_HEIGHT))
+                    .overflow_y_scroll()
+                    .track_scroll(&scroll)
+                    .flex()
+                    .flex_col()
+                    .when(self.size == MenuSize::Compact, |items| items.gap(px(2.0)))
+                    .children(
+                        self.items
+                            .iter()
+                            .enumerate()
+                            .map(|(index, item)| self.item(index, item, palette)),
+                    ),
             );
         if cx.reduce_motion() {
             return list.into_any_element();
@@ -298,16 +310,16 @@ impl MenuList {
         let menu = self.menu.clone();
         canvas(
             |_, _, _| {},
-            move |_, _, window, _| {
-                window.on_mouse_event(move |_: &ScrollEvent, phase, window, cx| {
-                    if phase.capture() {
+            move |bounds, _, window, _| {
+                window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+                    if phase.capture() && !bounds.contains(&event.position) {
                         set_open(&menu, false, 0, window, cx);
                     }
                 });
             },
         )
         .absolute()
-        .size_0()
+        .inset_0()
     }
 
     fn item(&self, index: usize, item: &MenuItem, palette: &'static Palette) -> impl IntoElement {
@@ -338,7 +350,8 @@ impl MenuList {
             .text_color(text)
             .when_some(fill, |option, fill| option.bg(fill))
             .map(|option| match self.size {
-                MenuSize::Wide => option
+                MenuSize::Wide | MenuSize::Field(_) => option
+                    .flex_none()
                     .px(px(12.0))
                     .py(px(7.0))
                     .text_size(px(12.0))

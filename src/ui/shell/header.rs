@@ -65,6 +65,7 @@ fn actions(workspace: &Entity<Workspace>, cx: &App) -> Div {
     let state = workspace.read(cx);
     let access = state.access(cx);
     let is_grades = state.view() == View::Grades;
+    let is_chat = state.chat.read(cx).is_open();
     let run = |action: fn(&mut Workspace, &mut gpui::Context<Workspace>)| {
         let workspace = workspace.clone();
         move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| workspace.update(cx, action)
@@ -116,11 +117,15 @@ fn actions(workspace: &Entity<Workspace>, cx: &App) -> Div {
             })
             .on_click(run(Workspace::toggle_view)),
         )
-        .child(ActionButton::square(
-            "assistant",
-            Icon::MessageCircle,
-            t("aiTitle"),
-        ))
+        .child(
+            ActionButton::square("assistant", Icon::MessageCircle, t("aiTitle"))
+                .look(if is_chat {
+                    Look::Engaged
+                } else {
+                    Look::Standard
+                })
+                .on_click(run(Workspace::toggle_chat)),
+        )
         .child(
             ActionButton::square("theme", theme_icon(cx.theme_mode()), t("toggleTheme"))
                 .on_click(run(Workspace::cycle_theme)),

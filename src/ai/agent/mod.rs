@@ -522,13 +522,6 @@ impl<'a> Agent<'a> {
 
     async fn compose(self, route: Option<&Route>, draft: String) -> Answer {
         let answer = self.with_evidence(route.and_then(|route| route.source));
-        (self.listener)(Update::Evidence(json!({
-            "facts": answer.facts,
-            "sources": answer.sources,
-            "updatedAt": answer.updated_at,
-            "notice": answer.notice,
-            "intent": answer.intent,
-        })));
         let mut topic = answer.topic.clone();
         topic.intent.get_or_insert(answer.intent);
         let answer = Answer { topic, ..answer };

@@ -1,4 +1,5 @@
 import http from "node:http";
+import { setTimeout as delay } from "node:timers/promises";
 
 export const API_KEY = "smoke-test-key";
 export const ANSWER = "Bạn còn môn cần học lại, hãy ưu tiên đăng ký sớm.";
@@ -14,10 +15,12 @@ function replyWith(res, content) {
   res.end(JSON.stringify({ choices: [{ message: { content } }] }));
 }
 
-function stream(res, content) {
+async function stream(res, content, wordDelay) {
   res.setHeader("Content-Type", "text/event-stream");
-  for (const word of content.split(/(?<= )/))
+  for (const word of content.split(/(?<= )/)) {
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: word } }] })}\n\n`);
+    if (wordDelay) await delay(wordDelay);
+  }
   res.end("data: [DONE]\n\n");
 }
 
@@ -28,7 +31,14 @@ async function readJson(req) {
 }
 
 export async function startAiServer() {
-  const server = { isSilent: false, waiting: 0, chats: 0 };
+  const server = {
+    isSilent: false,
+    plan: PLAN,
+    streamed: INVENTED_ANSWER,
+    wordDelay: 0,
+    waiting: 0,
+    chats: 0,
+  };
   const listener = http.createServer(async (req, res) => {
     if (req.headers.authorization !== `Bearer ${API_KEY}`) return res.writeHead(401).end();
     if (req.url === "/v1/models")
@@ -36,8 +46,8 @@ export async function startAiServer() {
     server.chats++;
     const request = await readJson(req);
     if (server.isSilent) return void server.waiting++;
-    if (request.stream) return stream(res, INVENTED_ANSWER);
-    replyWith(res, request.response_format ? PLAN : ANSWER);
+    if (request.stream) return stream(res, server.streamed, server.wordDelay);
+    replyWith(res, request.response_format ? server.plan : ANSWER);
   });
   await new Promise((resolve) => listener.listen(0, "127.0.0.1", resolve));
   server.connection = {

@@ -1,4 +1,5 @@
 mod assets;
+mod chat;
 mod components;
 mod format;
 mod grades;

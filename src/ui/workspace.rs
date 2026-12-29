@@ -3,6 +3,7 @@ use std::time::Duration;
 use gpui::{App, AppContext, AsyncApp, Context, Entity, Task, WeakEntity};
 
 use super::{
+    chat::{Chat, ChatEvent},
     grades::Grades,
     schedule::{LoadFailure, Schedule},
     theme,
@@ -10,6 +11,7 @@ use super::{
     updates::Updates,
 };
 use crate::{
+    ai,
     app::{
         account,
         backend::{Backend, Event},
@@ -53,6 +55,7 @@ pub struct Workspace {
     pub backend: Backend,
     pub schedule: Entity<Schedule>,
     pub grades: Entity<Grades>,
+    pub chat: Entity<Chat>,
     pub toasts: Entity<Toasts>,
     pub updates: Entity<Updates>,
     view: View,
@@ -68,10 +71,21 @@ impl Workspace {
         let toasts = cx.new(|_| Toasts::default());
         let schedule = Schedule::new(backend.clone(), cx);
         let grades = Grades::new(backend.clone(), cx);
+        let chat = Chat::new(backend.clone(), cx);
         let updates = cx.new(|_| Updates::new(backend.clone(), toasts.clone()));
         cx.new(|cx| {
             cx.observe(&schedule, |_, _, cx| cx.notify()).detach();
             cx.observe(&grades, |_, _, cx| cx.notify()).detach();
+            cx.observe(&chat, |_, _, cx| cx.notify()).detach();
+            cx.subscribe(&chat, |workspace: &mut Self, _, event, cx| {
+                if let ChatEvent::Failed(reason) = event {
+                    workspace.show(
+                        Toast::text(Slot::Action, Kind::Error, reason.clone()).lasting(NORMAL),
+                        cx,
+                    );
+                }
+            })
+            .detach();
             cx.subscribe(&schedule, |workspace: &mut Self, _, failure, cx| {
                 workspace.explain_failure(failure, cx);
             })
@@ -82,6 +96,7 @@ impl Workspace {
                 backend,
                 schedule,
                 grades,
+                chat,
                 toasts,
                 updates,
                 view: View::Schedule,
@@ -123,7 +138,22 @@ impl Workspace {
         self.toasts.update(cx, |toasts, cx| toasts.hide(slot, cx));
     }
 
+    pub fn toggle_chat(&mut self, cx: &mut Context<Self>) {
+        let subject = match self.view {
+            View::Schedule => ai::View::Schedule,
+            View::Grades => ai::View::Academic,
+        };
+        self.chat.update(cx, |chat, cx| {
+            if chat.is_open() {
+                chat.close(cx);
+            } else {
+                chat.open(subject, cx);
+            }
+        });
+    }
+
     pub fn toggle_view(&mut self, cx: &mut Context<Self>) {
+        self.chat.update(cx, Chat::close);
         self.view = match self.view {
             View::Schedule => View::Grades,
             View::Grades => View::Schedule,
@@ -286,6 +316,7 @@ impl Workspace {
 
     pub fn on_login_required(&mut self, cx: &mut Context<Self>) {
         self.view = View::Schedule;
+        self.chat.update(cx, Chat::start_over);
         let workspace = cx.weak_entity();
         self.show(
             Toast::text(Slot::LoginRequired, Kind::Error, t("sessionExpired")).on_click(
@@ -301,6 +332,7 @@ impl Workspace {
     pub fn on_logged_out(&mut self, is_complete: bool, cx: &mut Context<Self>) {
         self.view = View::Schedule;
         self.grades.update(cx, Grades::reset);
+        self.chat.update(cx, Chat::start_over);
         self.hide(Slot::LoginRequired, cx);
         if !is_complete {
             self.show(
@@ -312,6 +344,7 @@ impl Workspace {
     }
 
     pub fn on_login_success(&mut self, cx: &mut Context<Self>) {
+        self.chat.update(cx, Chat::start_over);
         self.hide(Slot::LoginRequired, cx);
         self.show(
             Toast::text(Slot::Action, Kind::Success, t("loginSuccess")).lasting(SHORT),

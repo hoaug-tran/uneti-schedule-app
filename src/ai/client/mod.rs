@@ -11,7 +11,6 @@ use std::{
 };
 
 use reqwest::{RequestBuilder, Response, StatusCode, header::CONTENT_TYPE, redirect::Policy};
-use serde::Serialize;
 use serde_json::Value;
 
 pub use self::{
@@ -36,6 +35,7 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(90);
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(12);
 const MAX_RESPONSE_BYTES: usize = 1024 * 1024;
 const TRANSPORT_ATTEMPTS: u32 = 2;
+const SLOW_REPLY_MS: u64 = 3500;
 const EXPLAINED_STATUSES: [u16; 8] = [400, 401, 403, 404, 429, 502, 503, 504];
 
 enum Failure {
@@ -62,13 +62,18 @@ enum Reply {
     Whole(Value),
 }
 
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug)]
 pub struct Health {
     pub model: String,
     pub models: Vec<String>,
-    pub listed: bool,
+    pub is_listed: bool,
     pub latency_ms: u64,
+}
+
+impl Health {
+    pub fn is_degraded(&self) -> bool {
+        !self.is_listed || self.latency_ms > SLOW_REPLY_MS
+    }
 }
 
 pub struct Client {
@@ -113,7 +118,7 @@ impl Client {
             .filter_map(|row| row[name].as_str().map(str::to_owned))
             .collect();
         Ok(Health {
-            listed: models.contains(&self.connection.model),
+            is_listed: models.contains(&self.connection.model),
             model: self.connection.model.clone(),
             models,
             latency_ms: started.elapsed().as_millis() as u64,
