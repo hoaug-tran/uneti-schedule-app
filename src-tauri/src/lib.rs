@@ -1,6 +1,14 @@
+mod core;
 mod debug_env;
+mod gpa;
 mod spike;
+mod storage;
 mod window;
+
+#[cfg(test)]
+mod golden;
+#[cfg(test)]
+mod testing;
 
 use tauri::{App, AppHandle, RunEvent, generate_context, generate_handler};
 
