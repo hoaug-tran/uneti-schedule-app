@@ -1,0 +1,302 @@
+[
+  {
+    "name": "get_schedule",
+    "description": "Read the student's class or exam schedule for a date range or relative day (today, tomorrow, day_after_tomorrow, yesterday, this_week, next_week, last_week), optionally filtered by course name or type.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "relativeDay": {
+          "type": "string",
+          "enum": [
+            "today",
+            "tomorrow",
+            "day_after_tomorrow",
+            "yesterday",
+            "this_week",
+            "next_week",
+            "last_week"
+          ],
+          "description": "Relative date shortcut based on current Vietnam date."
+        },
+        "from": {
+          "type": "string",
+          "description": "Start date YYYY-MM-DD (optional if relativeDay is set)."
+        },
+        "to": {
+          "type": "string",
+          "description": "End date YYYY-MM-DD (defaults to from)."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "all",
+            "class",
+            "exam"
+          ],
+          "description": "Filter by class, exam, or all."
+        },
+        "courseQuery": {
+          "type": "string",
+          "description": "Optional course name, room or teacher filter."
+        }
+      }
+    }
+  },
+  {
+    "name": "search_exams",
+    "description": "Search upcoming and past exam dates, times, and rooms across the whole downloaded schedule, for one course or all courses.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "courseQuery": {
+          "type": "string",
+          "description": "Course name or keyword to filter exams."
+        },
+        "semester": {
+          "type": "string",
+          "description": "Optional semester label."
+        }
+      }
+    }
+  },
+  {
+    "name": "get_academic_summary",
+    "description": "Get the student's overall GPA (official and local), academic rank, accumulated credits, debt credits, pending/failed course counts, and current semester.",
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "find_courses",
+    "description": "Find, filter, sort and count courses in the student's transcript. Returns statistics (letter counts, highest, lowest, GPA of the selection) with the list.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Course name or code."
+        },
+        "semester": {
+          "type": "string",
+          "description": "Semester as the student said it, e.g. \"kỳ này\", \"kỳ trước\", \"kỳ 2 năm 3\", \"1 (2025-2026)\"."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "all",
+            "passed",
+            "failed",
+            "pending",
+            "excluded",
+            "improved",
+            "retaken"
+          ],
+          "description": "Course status filter."
+        },
+        "letterGrade": {
+          "type": "string",
+          "description": "One or more letter grades, e.g. \"D,D+\"."
+        },
+        "minScore": {
+          "type": "number",
+          "description": "Lowest 10-point score."
+        },
+        "maxScore": {
+          "type": "number",
+          "description": "Highest 10-point score."
+        },
+        "sortBy": {
+          "type": "string",
+          "enum": [
+            "score_desc",
+            "score_asc",
+            "credits_desc"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "get_failed_or_pending_courses",
+    "description": "List all failed courses (F or F+) and all pending courses (currently enrolled without final grades).",
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "simulate_gpa",
+    "description": "Hypothetically simulate cumulative GPA if one course, MULTIPLE courses together (courses array), or all GPA courses in the current semester receive a 10-point score (0-10) or letter grade (A, B+, B, C+, C, D+, D, F+, F). Also computes the exam score needed for each letter grade from a process score, and the effect of a semester GPA. Official grades never change.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "courses": {
+          "type": "array",
+          "description": "Use this when simulating 2 or more courses TOGETHER to get their combined GPA impact.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "courseQuery": {
+                "type": "string"
+              },
+              "score": {
+                "type": "number"
+              },
+              "letterGrade": {
+                "type": "string",
+                "enum": [
+                  "A",
+                  "B+",
+                  "B",
+                  "C+",
+                  "C",
+                  "D+",
+                  "D",
+                  "F+",
+                  "F"
+                ]
+              }
+            }
+          }
+        },
+        "courseQuery": {
+          "type": "string",
+          "description": "Course name or code when simulating a single course."
+        },
+        "score": {
+          "type": "number",
+          "description": "Hypothetical 10-point score (0 to 10)."
+        },
+        "letterGrade": {
+          "type": "string",
+          "enum": [
+            "A",
+            "B+",
+            "B",
+            "C+",
+            "C",
+            "D+",
+            "D",
+            "F+",
+            "F"
+          ],
+          "description": "Optional hypothetical letter grade instead of numeric score."
+        },
+        "processScore": {
+          "type": "number",
+          "description": "Process score (điểm quá trình, 10-point) when asking which exam score is needed."
+        },
+        "examScore": {
+          "type": "number",
+          "description": "Hypothetical final exam score (10-point)."
+        },
+        "targetGrade": {
+          "type": "string",
+          "enum": [
+            "A",
+            "B+",
+            "B",
+            "C+",
+            "C",
+            "D+",
+            "D"
+          ],
+          "description": "Letter grade wanted for the course."
+        },
+        "semesterGpa": {
+          "type": "number",
+          "description": "Hypothetical GPA (0 to 4) of the current semester, or of extraCredits."
+        },
+        "extraCredits": {
+          "type": "number",
+          "description": "Hypothetical number of new credits not yet in the transcript."
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "course",
+            "multi_course",
+            "currentSemester",
+            "exam"
+          ],
+          "description": "Whether to simulate a single course, multiple courses combined, or the entire current semester."
+        }
+      }
+    }
+  },
+  {
+    "name": "plan_gpa",
+    "description": "Compute an exact mathematical plan to reach a target 4.0 cumulative GPA (e.g., 2.5 Khá, 3.2 Giỏi, 3.6 Xuất sắc), including required semester GPA and A-grade counts for current pending courses, past courses to improve, AND the average needed over all remaining program credits to graduate with that GPA.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "number",
+          "description": "Target cumulative GPA on the 4.0 scale (0.0 to 4.0)."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "current_semester",
+            "improve_past"
+          ],
+          "description": "Plan using current pending courses, past retakes/improvements, or both (auto)."
+        }
+      },
+      "required": [
+        "target"
+      ]
+    }
+  },
+  {
+    "name": "get_curriculum_progress",
+    "description": "Compare accumulated credits against the student's normalized curriculum (major, cohort, required credits).",
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "get_learning_trend",
+    "description": "Analyze GPA progression across completed semesters to determine whether performance is improving, stable, or declining.",
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "get_attendance",
+    "description": "Read the student's recorded absences per course: sessions with and without permission, periods missed, absence rate, attendance score and exam ban status.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "courseQuery": {
+          "type": "string",
+          "description": "Course name."
+        },
+        "semester": {
+          "type": "string",
+          "description": "Semester as the student said it. Defaults to the current one."
+        }
+      }
+    }
+  },
+  {
+    "name": "search_regulations",
+    "description": "Retrieve official UNETI training regulations and student-affairs documents for rules on retakes, grade improvement, graduation, academic warning, expulsion, leave of absence, exams, scholarships, training points, discipline, tuition exemption, online learning, second degree, library, credits, course withdrawal, and where to submit administrative requests.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Regulation topic or question to search."
+        }
+      },
+      "required": [
+        "query"
+      ]
+    }
+  }
+]

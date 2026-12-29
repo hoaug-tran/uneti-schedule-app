@@ -20,7 +20,7 @@ indexmap = { version = "2", features = ["serde"] }
 regress = "0.12"
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "stream", "system-proxy", "http2", "charset"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 tauri = { version = "2.13", features = ["tray-icon"] }
 tauri-plugin-single-instance = "2.5"
 tauri-plugin-updater = { version = "2.14", default-features = false, features = ["native-tls", "system-proxy"] }
@@ -47,3 +47,6 @@ codegen-units = 1
 lto = true
 opt-level = "s"
 strip = true
+
+[profile.dev.package.regress]
+opt-level = 3

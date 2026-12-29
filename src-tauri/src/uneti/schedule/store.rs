@@ -42,12 +42,7 @@ impl ScheduleStore {
     }
 
     pub fn all_weeks(&self) -> Result<Weeks> {
-        let now = date::now_ms();
-        Ok(self
-            .saved_weeks()?
-            .into_iter()
-            .filter_map(|(key, entry)| Some((key, with_age(entry, now)?)))
-            .collect())
+        Ok(usable_weeks(self.saved_weeks()?, date::now_ms()))
     }
 
     fn saved_weeks(&self) -> Result<Weeks> {
@@ -79,6 +74,13 @@ impl ScheduleStore {
     }
 }
 
+pub fn usable_weeks(weeks: Weeks, now: i64) -> Weeks {
+    weeks
+        .into_iter()
+        .filter_map(|(key, entry)| Some((key, with_age(entry, now)?)))
+        .collect()
+}
+
 fn with_age(mut entry: Value, now: i64) -> Option<Value> {
     let age = now - entry["updated_at"].as_f64()? as i64;
     if !entry["data"].is_array() || !(0..=MAX_AGE_MS).contains(&age) {
@@ -88,7 +90,7 @@ fn with_age(mut entry: Value, now: i64) -> Option<Value> {
     Some(entry)
 }
 
-fn free_week_between(weeks: &Weeks, key: &str) -> Option<Value> {
+pub fn free_week_between(weeks: &Weeks, key: &str) -> Option<Value> {
     let monday = date::parse_ymd(key)?;
     let is_busy = |entry: &Value| {
         entry["data"]
@@ -103,6 +105,7 @@ fn free_week_between(weeks: &Weeks, key: &str) -> Option<Value> {
             "week_start": date::local_midnight_iso(monday),
             "data": [],
             "updated_at": newest["updated_at"],
+            "stale": newest["stale"],
         })
     })
 }

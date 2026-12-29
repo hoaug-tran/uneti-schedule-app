@@ -90,6 +90,18 @@ pub fn text_or_empty(value: &Value) -> String {
     }
 }
 
+pub fn text_or(value: &Value, fallback: &str) -> String {
+    if value.is_null() {
+        fallback.to_owned()
+    } else {
+        text(value)
+    }
+}
+
+pub fn items(value: &Value) -> &[Value] {
+    value.as_array().map_or(&[], Vec::as_slice)
+}
+
 pub fn first_set<'a>(row: &'a Value, keys: &[&str]) -> &'a Value {
     keys.iter()
         .map(|key| &row[*key])

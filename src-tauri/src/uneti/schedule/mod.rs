@@ -9,7 +9,7 @@ use tokio::sync::Mutex;
 
 pub use self::{
     mapping::{TYPE_EXAM, TYPE_LECTURE, TYPE_ONLINE, TYPE_PRACTICE, Weeks},
-    store::ScheduleStore,
+    store::{ScheduleStore, free_week_between, usable_weeks},
 };
 use super::{
     account::AccountStore,
