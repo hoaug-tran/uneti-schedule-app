@@ -47,7 +47,7 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml') }}
 
       - name: Install NSIS
         run: choco install nsis --version ${{ env.NSIS_VERSION }} --yes --no-progress
