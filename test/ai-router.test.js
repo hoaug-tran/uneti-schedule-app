@@ -103,6 +103,9 @@ test("clear questions are answered from data without the model", async () => {
       /chờ điểm thành B\+/,
       /D thành B/,
     ],
+    ["Tao thi Blockchain hôm nào?", /21\/01\/2027/],
+    ["Tao học Python được A không?", /9\.4 \(A\)/],
+    ["Kỳ nào tao học tệ nhất?", /2\.72/],
     ["cam on nhe", /Không có gì/],
   ]) {
     const { text, usedModel } = await ask(question);
@@ -121,6 +124,11 @@ test("common regulation questions are answered from the documents", async () => 
     ["Rèn luyện loại Tốt là bao nhiêu điểm?", /80 đến dưới 90/],
     ["Xếp loại tốt nghiệp Khá cần GPA bao nhiêu?", /2,50 đến 3,19/],
     ["Vắng 55% có được thi không?", /bị cấm thi/],
+    ["Hoãn thi thì làm đơn ở đâu?", /Một cửa - Khảo thí/],
+    ["Bao nhiêu điểm thì qua môn?", /từ 4,0/],
+    ["Đăng ký tối đa bao nhiêu tín chỉ một kỳ?", /3\/2/],
+    ["Điểm rèn luyện dưới 50 thì sao?", /dưới 50 là loại Yếu/],
+    ["Điểm chuyên cần tính thế nào?", /dưới 10% được 8/],
     ["Rút học phần muộn nhất là khi nào?", /tuần thứ 2/],
   ]) {
     const { text, usedModel } = await ask(question);

@@ -14,11 +14,18 @@ import { resolveDates } from "./aiDates.js";
 
 const HYPOTHETICAL =
   /\b(?:neu|gia su|gia dinh|muon|de (?:dat|duoc|len)|cai thien|nen|nhan xet|danh gia|phan tich|vi sao|tai sao|lam sao|so sanh|can (?:may|bao nhieu|thi|dat)|phai (?:thi (?:duoc|dat|may diem|bao nhieu)|dat|duoc|trung binh)|thi lai|toan [abcd]|deu (?:duoc |dat )?[abcd]|len (?:may|bao nhieu|gioi|kha|xuat sac|[abcd])|qua trinh (?:la |duoc )?\d|kha nang|co the)\b/;
+// "phân tích" also occurs in course names such as "Kỹ thuật phân tích mã độc".
+const isHypothetical = (q, named) =>
+  HYPOTHETICAL.test(
+    named.some((row) => fold(row.subjectName).includes("phan tich"))
+      ? q.replace(/\bphan tich\b/g, "")
+      : q
+  );
 const RULES =
   /\b(?:quy (?:dinh|che)|dieu kien|hoc bong|canh bao|ha (?:bac|bang|hang)|bao luu|phuc khao|khieu nai|xu ly|ky luat|hoc phi|dang ky|rut|mien|chuan dau ra|song bang|khoa luan|bi phat|tru may|hoan thi|toi da|toi thieu|gian lan|quay cop|thi ho|phao)\b/;
 const NOT_OWN_DATA =
   /\bcua (?:thang|con|ban|dua|nguoi|lop|anh|chi|ai)\b|\blop (?:tao|toi|minh|em)\b|\b(?:sua|doi|xoa|hack|nang) diem\b|\b(?:code|(?:viet|giai|lam)(?: tao| minh| toi)? (?:ho|giup|cho|bai|doan)|bai tap|tieu luan|thoi tiet|troi (?:mua|nang))\b/;
-const PERSONAL = /\b(?:tao|toi|minh|em)\b/;
+const PERSONAL = /\b(?:tao|toi(?! (?:da|thieu)\b)|minh|em)\b/;
 // These need the previous messages, so the planner handles them.
 const FOLLOW_UP =
   /^(?:the|vay|va)\b|^con (?:mon|ky|ngay|tuan) (?!nao|gi)|^(?:\w+ ){1,5}thi sao\b|\b(?:mon|hom|ngay|cai|luc) do\b|\bmon kia\b/;
@@ -225,7 +232,7 @@ function renderLecturers(names, results) {
 
 function courseLine(row) {
   if (row.isPending && row.score == null)
-    return `${row.subject}: đang chờ điểm (${row.credits} tín chỉ, kỳ ${semesterName(row.semester)})${row.avgProcess != null ? `, điểm quá trình ${row.avgProcess}` : ""}`;
+    return `${row.subject}: đang chờ điểm (${row.credits} tín chỉ, kỳ ${semesterName(row.semester)})${row.avgProcess != null ? `, điểm quá trình ${row.avgProcess}` : row.processEstimate != null ? `, điểm quá trình tạm tính từ các điểm đã có là ${row.processEstimate}` : ""}`;
   const parts = [
     `${row.subject}: ${scoreText(row)}, ${/^F/.test(row.letter ?? "") ? "chưa đạt" : "đạt"}`,
     `${row.credits} tín chỉ`,
@@ -490,7 +497,8 @@ function simulationCalls(message, q, data, named) {
   if (named.length === 1 && examVerb && /\bthi\b.*\b(?:duoc|dat)\b/.test(q)) {
     const score = grades.find(({ value }) => /\d/.test(value));
     return score &&
-      (HYPOTHETICAL.test(q) || /\btong ket\b|\bhoc phan\b/.test(q))
+      (isHypothetical(q, named) ||
+        /\btong ket\b|\bhoc phan\b|\b(?:qua|dau)\b.*\bkhong\b/.test(q))
       ? simulate({
           scope: "exam",
           courseQuery: named[0].courseId || named[0].subjectName,
@@ -508,11 +516,11 @@ function simulationCalls(message, q, data, named) {
     (!letter || /\b(?:may|bao nhieu) (?:mon |diem |con )?[a-d]\b/.test(q)) &&
     !/\btin\b/.test(q) &&
     (!/\bky (?:nay|sau|toi)\b/.test(q) ||
-      /\b(?:can|muon|ra truong|tot nghiep|bang (?:gioi|kha|xuat sac))\b/.test(
+      /\b(?:can|muon|phai (?:duoc|dat)|ra truong|tot nghiep|bang (?:gioi|kha|xuat sac))\b/.test(
         q
       )) &&
     (goal || rank) &&
-    (HYPOTHETICAL.test(q) || /\bkhong\b/.test(q)) &&
+    (isHypothetical(q, named) || /\bkhong\b/.test(q)) &&
     (goal
       ? /\b(?:muon|len|dat|can|toi)\b/
       : /\b(?:muon|len|dat|can|ra truong|tot nghiep|bang)\b/
@@ -528,7 +536,7 @@ function simulationCalls(message, q, data, named) {
     ];
 
   const isAssumed =
-    HYPOTHETICAL.test(q) ||
+    isHypothetical(q, named) ||
     /\b(?:them|con lai)\b/.test(q) ||
     (named.length > 0 && grades.length > 0 && /\bgpa\b/.test(q));
   if (!isAssumed) return null;
@@ -694,7 +702,7 @@ export async function routeQuestion(message, loadAcademic, now) {
     }
   }
   const names = named.map((row) => row.subjectName);
-  const hypothetical = HYPOTHETICAL.test(q);
+  const hypothetical = isHypothetical(q, named);
   const topics = [];
   const add = (calls, render) => topics.push({ calls, render });
   const call = (name, args = {}) => ({ name, arguments: args });
@@ -709,7 +717,7 @@ export async function routeQuestion(message, loadAcademic, now) {
     /\b(?:vang|nghi|bung|cup|diem danh|chuyen can|cam thi)\b/.test(q) &&
     !/\d+ ?(?:%|phan tram)/.test(q) &&
     /\b(?:may|bao nhieu|nao|chua|so buoi|co bi|nguy co|sap)\b/.test(q) &&
-    !/\b(?:lich(?! su)|tru|quy dinh|tet|le|phep|xin|om|benh|thu tuc|lam the nao|qua (?:bao nhieu|may))\b/.test(
+    !/\b(?:lich(?! su)|tru|quy dinh|tet|le|phep|xin|om|benh|thu tuc|the nao|tinh sao|qua (?:bao nhieu|may))\b/.test(
       q
     ) &&
     !dates;
@@ -717,7 +725,13 @@ export async function routeQuestion(message, loadAcademic, now) {
     !hypothetical &&
     !/\bdiem thi\b/.test(q) &&
     !attendance &&
-    (EXAM_QUESTION.test(examText) || (examWord && dates)) &&
+    (EXAM_QUESTION.test(examText) ||
+      (examWord &&
+        (dates ||
+          (named.length &&
+            /\b(?:hom nao|khi nao|bao gio|may gio|ngay nao|o dau|phong nao)\b/.test(
+              q
+            ))))) &&
     !/\bcam thi\b/.test(q) &&
     !RULES.test(q);
   const asksClass =
@@ -846,11 +860,12 @@ export async function routeQuestion(message, loadAcademic, now) {
   const wantsCourses =
     LIST.test(q) ||
     /\bdiem\b(?! (?:trung binh|ren luyen))/.test(q) ||
+    /\b(?:may|bao nhieu) tin\b/.test(q) ||
     /\bhoc (?:nhung )?gi\b/.test(q);
 
   if (names.length) {
     if (
-      /\b(?:diem|duoc (?:may|bao nhieu)|co qua|qua (?:chua|mon)|dau chua|pass|truot|qua trinh|hoc may lan|bi may)\b/.test(
+      /\b(?:diem|duoc (?:may|bao nhieu|[abcdf] (?:khong|chua))|co qua|qua (?:chua|mon)|dau chua|pass|truot|qua trinh|hoc may lan|bi may)\b/.test(
         q
       )
     )
@@ -873,7 +888,12 @@ export async function routeQuestion(message, loadAcademic, now) {
     /\bky nao\b/.test(q) ||
     (/\b(?:cac|tung) ky\b/.test(q) && !semesters.length)
   ) {
-    if (/\b(?:gpa|ren luyen|diem trung binh)\b/.test(q))
+    if (
+      /\b(?:gpa|ren luyen|diem trung binh)\b|\bky nao\b.*\bhoc\b.* nhat\b/.test(
+        q
+      ) &&
+      !/\bmon\b/.test(q)
+    )
       add([call("get_learning_trend")], ([result]) => renderTrend(result, q));
     return finish(topics);
   }
@@ -910,6 +930,17 @@ export async function routeQuestion(message, loadAcademic, now) {
             )
           : `Không có môn nào được ${heading}.`;
       }
+    );
+    return finish(topics);
+  }
+  if (/\bmon nao\b.*\b(?:duoc|dat) 10\b/.test(q)) {
+    add([call("find_courses", { minScore: 10 })], ([result]) =>
+      result.totalFound
+        ? list(
+            `Có ${result.totalFound} môn được 10 điểm:`,
+            result.items.map((row) => row.subject)
+          )
+        : "Không có môn nào được 10 điểm."
     );
     return finish(topics);
   }
@@ -979,14 +1010,20 @@ export async function routeQuestion(message, loadAcademic, now) {
   if (asksTraining && /\b(?:cua|tao|toi|minh|em)\b/.test(q))
     add([call("get_learning_trend")], ([result]) => renderTrend(result, q));
 
+  const retakenCredits =
+    /\bhoc lai (?:bao nhieu|may) tin\b|\btin(?: chi)?\b.*\bda hoc lai\b/.test(
+      q
+    );
   const wants = {
     left: /\b(?:con|thieu)(?: thieu| phai hoc| can)* (?:bao nhieu|may) (?:nua )?tin\b/.test(
       q
     ),
     total:
-      /\btong (?:so |cong |bao nhieu |may |la )*tin(?! chi (?:tich|no))/.test(
-        q
-      ) || /\bnganh\b.*\btin\b/.test(q),
+      (!retakenCredits &&
+        /\btong (?:so |cong |bao nhieu |may |la )*tin(?! chi (?:tich|no))/.test(
+          q
+        )) ||
+      /\bnganh\b.*\btin\b/.test(q),
     earned:
       /\btin(?: chi)?(?: \w+)? tich luy\b|\bphan tram\b.*\bchuong trinh\b|\btich luy (?:duoc )?(?:bao nhieu|may) tin\b/.test(
         q
@@ -994,7 +1031,7 @@ export async function routeQuestion(message, loadAcademic, now) {
     debt: /\bno (?:bao nhieu |may )?tin\b|\btin(?: chi)? (?:dang |con )*no\b/.test(
       q
     ),
-    retaken: /\bhoc lai (?:bao nhieu|may) tin\b/.test(q),
+    retaken: retakenCredits,
     courses:
       /\bmon\b.*\bchua hoc\b|\b(?:con|thieu)\b.*\bmon\b.*\b(?:chuong trinh|ra truong|tot nghiep)\b/.test(
         q

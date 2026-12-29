@@ -854,6 +854,9 @@ export function createToolRegistry({
                 ...(r.laterResult ? { laterResult: r.laterResult } : {}),
                 attemptCount: r.attemptCount,
                 avgProcess: d.avgProcess,
+                ...(r.isPending && numberOf(d.avgProcess) === null
+                  ? { processEstimate: estimateProcessScore(d).value }
+                  : {}),
                 exam1: d.exam1,
                 exam2: d.exam2,
                 final1: d.final1,

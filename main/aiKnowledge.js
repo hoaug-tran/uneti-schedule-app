@@ -313,6 +313,7 @@ export function trainingScoreFor(question) {
     /\b(?:ren luyen|drl)\D{0,20}?(\d{1,3}(?:[.,]\d+)?)|(\d{1,3}(?:[.,]\d+)?)\s*(?:diem )?(?:ren luyen|drl)\b/
   );
   if (!match) return null;
+  if (/\b(?:duoi|tren|hon) (?:\d|diem)/.test(match[0])) return null;
   const score = Number((match[1] ?? match[2]).replace(",", "."));
   return trainingRankOf(score) ? score : null;
 }

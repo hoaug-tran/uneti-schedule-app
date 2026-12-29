@@ -77,6 +77,94 @@ const ANSWERS = [
     "Bị cảnh báo học tập khi không đăng ký đủ tín chỉ tối thiểu, hoặc vi phạm hai trong ba điều sau:\n- Tín chỉ không đạt trong kỳ vượt 50% tín chỉ đăng ký, hoặc F/F+ tồn đọng vượt 24 tín chỉ\n- GPA học kỳ dưới 0,80 ở kỳ đầu, dưới 1,00 ở các kỳ sau\n- GPA tích lũy dưới 1,20 năm thứ nhất, 1,40 năm thứ hai, 1,60 năm thứ ba, 1,80 các năm tiếp theo",
   ],
   [
+    [/\bchuyen can\b/, /\btinh\b|\bthe nao\b/],
+    "attendance",
+    "Điểm chuyên cần theo tỷ lệ vắng: đi đủ được 10; vắng dưới 10% được 8; từ 10% đến dưới 20% được 6; từ 20% đến dưới 35% được 4; từ 35% đến dưới 50% được 2; từ 50% trở lên được 0.",
+  ],
+  [
+    [
+      /\bdiem (?:hoc phan|tong ket|mon)\b/,
+      /\btinh (?:sao|the nao|nhu the nao|kieu gi)\b/,
+    ],
+    "course-score",
+    "Môn lý thuyết: 40% điểm quá trình + 60% điểm thi kết thúc, làm tròn một chữ số. Môn thực hành, thực tập: trung bình các điểm đánh giá bộ phận.",
+  ],
+  [
+    [/\bkhoa luan\b/, /\b(?:may|bao nhieu) (?:tin|tuan)\b/],
+    "thesis",
+    "Khóa luận tốt nghiệp có 9 tín chỉ, thực hiện trong 9 đến 12 tuần.",
+  ],
+  [
+    [/\bhoc toi da\b/, /\bnam\b/],
+    "study-time",
+    "Tối đa 2 lần thời gian theo kế hoạch học tập chuẩn của khóa học.",
+  ],
+  [
+    [
+      /\bdia chi\b|\bso dien thoai\b/,
+      /\b(?:truong|co so|linh nam|minh khai|nam dinh)\b/,
+    ],
+    "contact",
+    "Hà Nội: 454-456 Minh Khai, phường Vĩnh Tuy và 218 Lĩnh Nam, phường Hoàng Mai; điện thoại 024.38621504, 024.38623938. Ninh Bình: 353 Trần Hưng Đạo, phường Nam Định và khu xưởng Thực hành, phường Thành Nam; điện thoại 0228.3848706, 0228.3845747.",
+  ],
+  [
+    [/\btrung lich thi\b/],
+    "exam-procedures",
+    `Gửi yêu cầu tại ${PORTAL}, Một cửa - Khảo thí, mục Lịch thi.`,
+  ],
+  [
+    [/\bmat khau\b/, /\b(?:lms|sinh vien|email|mail|truong)\b/],
+    "account-support",
+    `LMS dùng chung tài khoản với sinhvien.uneti.edu.vn: quên mật khẩu này thì liên hệ Phòng CT&CTSV để đặt lại. Quên mật khẩu email trường thì gửi yêu cầu tại ${PORTAL}, Một cửa - Đào tạo, Xử lý vấn đề Email / LMS.`,
+  ],
+  [
+    [/\bthi lai\b/, /\b(?:tien|phi)\b/],
+    "exam-procedures",
+    "Thi lại có lệ phí, nộp cùng học phí kỳ sau. Tài liệu trong app không ghi mức tiền.",
+  ],
+  [
+    [/\b(?:nhan|cap|lay) bang\b/, /\b(?:khi nao|bao gio|bao lau|may thang)\b/],
+    "degree-issue",
+    "Bằng tốt nghiệp được cấp trong 3 tháng kể từ khi bạn đáp ứng đủ điều kiện tốt nghiệp.",
+  ],
+  [
+    [
+      /\bren luyen\b/,
+      /\bduoi (?:50|35)\b|\b(?:yeu|kem)\b/,
+      /\bsao\b|\bbi gi\b|\bhau qua\b/,
+    ],
+    "training-limits",
+    "Từ 35 đến dưới 50 là loại Yếu, dưới 35 là loại Kém. Yếu hoặc Kém hai học kỳ liên tiếp phải tạm ngừng học ít nhất một học kỳ; hai học kỳ liên tiếp lần thứ hai thì bị buộc thôi học.",
+  ],
+  [
+    [/\bhoan thi\b/],
+    "exam-procedures",
+    `Gửi đơn hoãn thi theo mẫu, kèm minh chứng như giấy viện hoặc nhiệm vụ Trường giao, tại ${PORTAL}, mục Một cửa - Khảo thí. Vắng thi có lý do chính đáng và được phép thì thi ở kỳ sau, vẫn tính là lần đầu; tự vắng thì nhận điểm 0.`,
+  ],
+  [
+    [/\bchuyen truong\b/],
+    "change-program",
+    "Được xét, nhưng có điều kiện riêng và không áp dụng khi đang bị kỷ luật từ cảnh cáo trở lên. Đơn nộp trực tiếp tại Bộ phận Một cửa của Phòng CT&CTSV; điều kiện cụ thể bạn hỏi tại đó vì tài liệu trong app không ghi đủ.",
+  ],
+  [
+    [/^(?:bao nhieu|may) diem (?:thi )?(?:la )?(?:duoc )?qua mon\b/],
+    "course-score",
+    "Điểm học phần từ 4,0 (điểm D) trở lên là qua môn. Dưới 4,0 (F, F+) là không đạt.",
+  ],
+  [
+    [/\b(?:hoc he|ky he|ky phu)\b/, /\bbat buoc\b/],
+    "semesters",
+    "Không. Học kỳ phụ (học kỳ hè) do sinh viên tự nguyện đăng ký.",
+  ],
+  [
+    [
+      /\bdi (?:hoc )?muon\b|\btron tiet\b/,
+      /\b(?:ky luat|xu ly|may lan|bi gi)\b/,
+    ],
+    "class-discipline",
+    "Đi muộn quá 15 phút hoặc trốn tiết: lần 1-2 nhắc nhở, lần 3 không được vào lớp và viết kiểm điểm, lần 4-6 khiển trách, lần 7-9 cảnh cáo, trên 9 lần đình chỉ 1 năm. Mỗi lần còn bị trừ 1 điểm rèn luyện.",
+  ],
+  [
     [/\bchuyen (?:nganh|co so)\b/],
     "change-program",
     "Được xét chuyển ngành hoặc chuyển cơ sở khi không học năm thứ nhất hoặc năm cuối, không thuộc diện bị xem xét buộc thôi học, còn đủ thời gian học, đạt điều kiện trúng tuyển của nơi đến trong cùng khóa tuyển sinh và được các bên đồng ý.",
@@ -235,7 +323,10 @@ const ANSWERS = [
     "Nộp đơn kèm bản sao công chứng chứng chỉ trực tiếp tại Bộ phận Một cửa, chỉ nhận trong khoảng 2 tuần trước và 1 tuần sau khi học kỳ bắt đầu. Tài liệu trong app không ghi mức điểm IELTS hay TOEIC cần đạt.",
   ],
   [
-    [/\b(?:giay )?xac nhan\b/, /\bsinh vien\b|\bdang hoc\b|\bvay von\b/],
+    [
+      /\bgiay (?:xac nhan|vay von)\b|\bxac nhan\b/,
+      /\bsinh vien\b|\bdang hoc\b|\bvay von\b/,
+    ],
     "documents-procedure",
     `Gửi yêu cầu trực tuyến tại ${PORTAL}, mục Một cửa - CT&CTSV.`,
   ],
@@ -273,10 +364,10 @@ const ANSWERS = [
 ];
 
 const ALL_IDS = knowledge.map((source) => source.id);
-const PERSONAL = /\b(?:tao|toi|minh|em)\b/;
+const PERSONAL = /\b(?:tao|toi(?! (?:da|thieu)\b)|minh|em)\b/;
 // Real figures of the student belong to the data tools.
 const OWN_FIGURES =
-  /\b(?:(?<!dang )ky (?:nay|truoc|vua|toi|sau)|cua (?:tao|toi|minh|em)|con (?:may|bao nhieu)|(?:tao|toi|minh|em) (?:co (?:bi|duoc|dang)|da|dang|truot|duoc|bi|con|can|nghi (?:roi|may|bao nhieu)))\b/;
+  /\b(?:(?<!dang )ky (?:nay|truoc|vua|toi|sau)|cua (?:tao|toi|minh|em)|con (?:may|bao nhieu)|(?:tao|toi(?! (?:da|thieu)\b)|minh|em) (?:co (?:bi|duoc|dang)|da|dang|truot|duoc|bi|con|can|nghi (?:roi|may|bao nhieu)))\b/;
 
 // A second question about schedules or grades needs the other tools too.
 const MIXED =
