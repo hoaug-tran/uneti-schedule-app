@@ -3,7 +3,7 @@ use std::{collections::HashSet, ops::ControlFlow};
 use serde_json::{Value, json};
 
 use super::{
-    Call, Topic,
+    Topic,
     question::{Question, course_ref, has_accents},
 };
 use crate::{
@@ -11,7 +11,7 @@ use crate::{
         answers::simulation::simulation,
         rules::rank_asked,
         text::{single_spaced, words_of},
-        tools::Tool,
+        tools::{Call, Tool},
     },
     core::{
         format::{parse_decimal, strip_marks},

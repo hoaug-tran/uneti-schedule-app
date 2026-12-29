@@ -65,18 +65,6 @@ pub struct CourseStats {
     pub pending: usize,
 }
 
-impl CourseStats {
-    pub fn to_json(&self) -> Value {
-        json!({
-            "retakeCredits": num(self.retake_credits),
-            "failedCredits": num(self.failed_credits),
-            "improvedCount": self.improved,
-            "retakenPassedCount": self.retaken_passed,
-            "pendingCount": self.pending,
-        })
-    }
-}
-
 pub struct CourseRecords {
     pub courses: Vec<Value>,
     pub stats: CourseStats,

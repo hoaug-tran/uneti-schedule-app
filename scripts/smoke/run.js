@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { ANSWER, API_KEY, startAiServer } from "./ai-server.js";
 import { connect, poll } from "./page.js";
 import { startUnetiServer } from "./uneti-server.js";
 
@@ -14,6 +15,7 @@ const screenshotDir = process.argv[2];
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "uneti-smoke-"));
 const server = await startUnetiServer(dir);
+const aiServer = await startAiServer();
 const app = spawn(APP, {
   env: {
     ...process.env,
@@ -48,6 +50,13 @@ async function step(name, run) {
   console.log(`ok   ${name}`);
 }
 
+const askInChat = (question) =>
+  page.evaluate(`(() => {
+    const form = document.querySelector(".ai-compose");
+    form.querySelector("textarea").value = ${JSON.stringify(question)};
+    form.requestSubmit();
+  })()`);
+
 try {
   page = await Promise.race([connect(DEBUG_PORT, /tauri\.localhost/), exited]);
 
@@ -73,6 +82,8 @@ try {
       "widgetAPI.fetchWeek(9999)",
       `scheduleAPI.load("not a date")`,
       "widgetAPI.resizeHeight(0)",
+      `aiAPI.loadThread("../config").then(({ ok }) => ok || Promise.reject())`,
+      `aiAPI.ask({ message: "x", admin: true }).then(({ ok }) => ok || Promise.reject())`,
       `academicAPI.plan("best")`,
       `appAPI.openExternal("file:///C:/Windows")`,
     ])
@@ -88,6 +99,48 @@ try {
     assert.equal(simulated.ok, true);
   });
 
+  await step("connects to a custom model", async () => {
+    const configured = await page.evaluate(`aiAPI.configure(${JSON.stringify(aiServer.connection)})`);
+    assert.equal(configured.data.hasApiKey, true);
+    const health = await page.evaluate(`aiAPI.health(${JSON.stringify(aiServer.connection)})`);
+    assert.equal(health.ok, true, health.error);
+    assert.equal(await page.evaluate("aiAPI.ping().then(({ data }) => data.state)"), "ready");
+    assert.ok(!fs.readFileSync(path.join(dir, "config.json"), "utf8").includes(API_KEY));
+  });
+
+  await step("answers from saved data without a model", async () => {
+    aiServer.chats = 0;
+    await page.click("#btn-ai");
+    await askInChat("Ngày mai tao học gì?");
+    await page.waitFor(`document.querySelector(".ai-answer") && !document.querySelector(".ai-thinking")`);
+    assert.equal(aiServer.chats, 0);
+    assert.equal(await page.evaluate("aiAPI.listThreads().then(({ data }) => data.length)"), 1);
+  });
+
+  await step("corrects a model that invents numbers", async () => {
+    await askInChat("Nhận xét kết quả học tập của tao");
+    await page.waitFor(`document.getElementById("ai-chat").textContent.includes(${JSON.stringify(ANSWER)})`);
+    assert.ok(!fs.readFileSync(stored("ai-chats.json"), "utf8").includes("Bạn"));
+  });
+
+  await step("stops an answer", async () => {
+    aiServer.isSilent = true;
+    const answer = page.evaluate(
+      `aiAPI.ask({ message: "Nhận xét kết quả học tập của tao", shareData: true })`
+    );
+    await poll("the model to be asked", () => aiServer.waiting);
+    await page.evaluate("aiAPI.abort()");
+    assert.equal((await answer).ok, false);
+    aiServer.isSilent = false;
+  });
+
+  await step("reopens a chat", async () => {
+    const [{ id }] = await page.evaluate("aiAPI.listThreads().then(({ data }) => data)");
+    const { data } = await page.evaluate(`aiAPI.loadThread("${id}")`);
+    assert.deepEqual(data.messages.map(({ role }) => role), ["user", "assistant", "user", "assistant"]);
+    assert.equal(data.messages.at(-1).content, ANSWER);
+  });
+
   await step("keeps saved data when the session expires", async () => {
     server.isSessionExpired = true;
     const refreshed = await page.evaluate("widgetAPI.refresh()");
@@ -100,6 +153,7 @@ try {
   await step("erases everything on sign out", async () => {
     await page.evaluate("widgetAPI.logout()");
     assert.deepEqual(fs.readdirSync(path.join(dir, "store")), []);
+    assert.equal(await page.evaluate("aiAPI.settings().then(({ data }) => data.hasApiKey)"), false);
     assert.equal(await page.evaluate("scheduleAPI.cookiesExists()"), false);
   });
 
@@ -115,6 +169,7 @@ try {
 } finally {
   page?.close();
   server.close();
+  aiServer.close();
   if (app.exitCode === null) app.kill();
   await poll("the profile to be released", () => {
     fs.rmSync(dir, { recursive: true, force: true });

@@ -13,25 +13,13 @@ use self::question::{Question, Reading};
 use super::{
     knowledge::title_of,
     text::fold,
-    tools::{Records, Tool},
+    tools::{Call, Records, Tool},
 };
 use crate::core::js::{RegexExt, regex};
 
 const MAX_THANKS_WORDS: usize = 6;
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct Call {
-    pub tool: Tool,
-    pub args: Value,
-}
-
-impl Call {
-    pub fn new(tool: Tool, args: Value) -> Self {
-        Self { tool, args }
-    }
-}
-
-type Render = Box<dyn Fn(&[Value]) -> Option<String>>;
+type Render = Box<dyn Fn(&[Value]) -> Option<String> + Send + Sync>;
 
 struct Topic {
     calls: Vec<Call>,
@@ -39,14 +27,21 @@ struct Topic {
 }
 
 impl Topic {
-    fn new(calls: Vec<Call>, render: impl Fn(&[Value]) -> Option<String> + 'static) -> Self {
+    fn new(
+        calls: Vec<Call>,
+        render: impl Fn(&[Value]) -> Option<String> + Send + Sync + 'static,
+    ) -> Self {
         Self {
             calls,
             render: Box::new(render),
         }
     }
 
-    fn about(tool: Tool, args: Value, render: impl Fn(&Value) -> Option<String> + 'static) -> Self {
+    fn about(
+        tool: Tool,
+        args: Value,
+        render: impl Fn(&Value) -> Option<String> + Send + Sync + 'static,
+    ) -> Self {
         Self::new(vec![Call::new(tool, args)], move |results| {
             render(&results[0])
         })

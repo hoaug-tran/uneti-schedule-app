@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{Call, Topic, question::Question};
+use super::{Topic, question::Question};
 use crate::{
     ai::{
         answers::{
@@ -8,7 +8,7 @@ use crate::{
             schedule::{DayPart, exams, sessions},
         },
         dates::shift,
-        tools::Tool,
+        tools::{Call, Tool},
     },
     core::{
         date::ymd,

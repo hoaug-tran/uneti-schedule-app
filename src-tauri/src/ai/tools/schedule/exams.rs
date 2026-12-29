@@ -48,7 +48,7 @@ pub fn exam_dates(weeks: &Weeks, courses: &[&Value], now: Moment) -> Vec<Value> 
             };
             own()
                 .find(|row| day_of(row) >= today.as_str())
-                .or_else(|| own().last())
+                .or_else(|| own().next_back())
                 .map_or(
                     Value::Null,
                     |row| json!({ "day": row["day"], "done": day_of(row) < today.as_str() }),

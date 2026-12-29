@@ -1,18 +1,21 @@
+mod agent;
+
 use chrono::NaiveDateTime;
 use serde_json::{Value, json};
 
 use super::{
-    answers::direct::{ToolRun, direct_answer},
+    agent::{clean_text, language_of},
+    answers::direct::direct_answer,
     courses::{courses_named_in, match_courses, resolve_semesters},
     dates::{DateRange, resolve_dates},
     knowledge::{self, Thoroughness, regulation_checks, search, training_score_in},
     router::{is_thanks, route},
     rules::{is_injection, rule_answer},
     text::normalize_query,
-    tools::{self, Context, Moment, Records, Tool},
+    tools::{self, Call, Context, Moment, Records, Run, Tool},
 };
 use crate::{
-    core::{date::ymd, js},
+    core::{date::ymd, i18n::Lang, js},
     golden::{self, assert_same},
     gpa::resolve_course_records,
     uneti::schedule::usable_weeks,
@@ -54,6 +57,18 @@ fn compare(cases: &[Value], actual: impl Fn(&Value) -> Value) {
     report(failures, cases.len());
 }
 
+fn call_json(call: &Call) -> Value {
+    json!({ "name": call.tool.name(), "arguments": call.args })
+}
+
+fn own_cases(cases: &Value, fixture: &str) -> Vec<Value> {
+    js::items(cases)
+        .iter()
+        .filter(|case| case["fixture"] == fixture)
+        .cloned()
+        .collect()
+}
+
 fn range_json(range: Option<DateRange>) -> Value {
     range.map_or(Value::Null, |range| {
         json!({
@@ -86,6 +101,8 @@ fn understands_questions_like_the_javascript_app() {
             "rule": rule_answer(question).map(|rule| json!({ "id": rule.source, "text": rule.text })),
             "isInjection": is_injection(question),
             "isThanks": is_thanks(question),
+            "language": language_of(question, Lang::Vi).code(),
+            "cleaned": clean_text(question),
         })
     });
 }
@@ -99,11 +116,7 @@ fn finds_courses_and_semesters_like_the_javascript_app() {
         let ids = |rows: Vec<&Value>| -> Vec<Value> {
             rows.iter().map(|row| row["courseId"].clone()).collect()
         };
-        let own: Vec<Value> = js::items(&cases)
-            .iter()
-            .filter(|case| case["fixture"] == **fixture)
-            .cloned()
-            .collect();
+        let own = own_cases(&cases, fixture);
         compare(&own, |case| {
             let question = case["question"].as_str().expect("question");
             json!({
@@ -172,11 +185,7 @@ fn routes_and_answers_questions_like_the_javascript_app() {
     let cases = golden::load("ai-routes");
     for (name, fixture) in fixtures.as_object().expect("fixtures") {
         let records = records_of(fixture);
-        let own: Vec<Value> = js::items(&cases)
-            .iter()
-            .filter(|case| case["fixture"] == **name)
-            .cloned()
-            .collect();
+        let own = own_cases(&cases, name);
         compare(&own, |case| {
             let question = case["question"].as_str().expect("question");
             let now = moment_of(fixture);
@@ -197,20 +206,17 @@ fn routes_and_answers_questions_like_the_javascript_app() {
                     tools::run(call.tool, &call.args, &records, &context).expect("tool result")
                 })
                 .collect();
-            let runs: Vec<ToolRun> = calls
+            let runs: Vec<Run> = calls
                 .iter()
                 .zip(&results)
-                .map(|(call, result)| ToolRun {
-                    tool: call.tool,
+                .map(|(call, result)| Run {
+                    call: (*call).clone(),
                     result: result.clone(),
                 })
                 .collect();
             json!({
                 "route": {
-                    "calls": calls
-                        .iter()
-                        .map(|call| json!({ "name": call.tool.name(), "arguments": call.args }))
-                        .collect::<Vec<_>>(),
+                    "calls": calls.iter().copied().map(call_json).collect::<Vec<_>>(),
                     "sourceId": route.source,
                     "text": route.render(&results),
                 },

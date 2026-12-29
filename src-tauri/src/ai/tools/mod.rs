@@ -57,6 +57,33 @@ tools! {
     Regulations => "search_regulations",
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct Call {
+    pub tool: Tool,
+    pub args: Value,
+}
+
+impl Call {
+    pub fn new(tool: Tool, args: Value) -> Self {
+        Self { tool, args }
+    }
+}
+
+pub struct Run {
+    pub call: Call,
+    pub result: Value,
+}
+
+impl Run {
+    pub fn tool(&self) -> Tool {
+        self.call.tool
+    }
+
+    pub fn facts(&self) -> Vec<String> {
+        facts(self.call.tool, &self.result)
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Moment {
     pub local: NaiveDateTime,

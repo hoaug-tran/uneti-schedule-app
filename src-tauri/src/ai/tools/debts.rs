@@ -100,6 +100,8 @@ fn already_retaken(courses: &[Value]) -> Vec<Value> {
         .collect()
 }
 
+type Belongs = fn(&Value) -> bool;
+
 pub fn run(records: &Records, context: &Context) -> Result<Value> {
     if records.subjects().is_empty() {
         return Ok(json!({
@@ -126,7 +128,7 @@ pub fn run(records: &Records, context: &Context) -> Result<Value> {
 }
 
 fn pending_facts(pending: &[Value]) -> Vec<String> {
-    let groups: [(&str, fn(&Value) -> bool); 3] = [
+    let groups: [(&str, Belongs); 3] = [
         ("Môn còn phải thi", |row| {
             !row["exam"].is_null() && row["exam"]["done"] == false
         }),

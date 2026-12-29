@@ -121,14 +121,6 @@ impl Gpa {
             subjects,
         }
     }
-
-    pub fn to_json(&self) -> Value {
-        json!({
-            "credits": num(self.credits),
-            "gpa": num(self.gpa),
-            "subjects": rows_of(&self.subjects),
-        })
-    }
 }
 
 fn rows_of(subjects: &[Subject]) -> Vec<Value> {

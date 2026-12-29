@@ -2,12 +2,12 @@ use std::ops::ControlFlow;
 
 use serde_json::json;
 
-use super::{Call, Topic, question::Question};
+use super::{Topic, question::Question};
 use crate::{
     ai::{
         answers::totals::{CreditTopics, credits, scholarship, summary, trend, warning},
         rules::rank_asked,
-        tools::Tool,
+        tools::{Call, Tool},
     },
     core::js::{RegexExt, regex},
 };

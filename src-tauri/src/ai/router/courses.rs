@@ -1,10 +1,10 @@
 use std::ops::ControlFlow;
 
 use indexmap::IndexSet;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{
-    Call, Topic,
+    Topic,
     question::{Question, course_ref},
 };
 use crate::{
@@ -16,11 +16,11 @@ use crate::{
             },
             totals::trend,
         },
-        tools::Tool,
+        tools::{Call, Tool},
     },
     core::{
         format::parse_decimal,
-        js::{RegexExt, num, regex},
+        js::{num, regex},
     },
     gpa::GRADE_BANDS,
 };
@@ -66,7 +66,7 @@ impl Step {
     }
 }
 
-fn find(args: serde_json::Value, render: impl Fn(&serde_json::Value) -> String + 'static) -> Topic {
+fn find(args: Value, render: impl Fn(&Value) -> String + Send + Sync + 'static) -> Topic {
     Topic::about(Tool::Courses, args, move |result| Some(render(result)))
 }
 

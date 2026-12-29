@@ -142,7 +142,9 @@ async fn erase_everything(app: AppHandle) -> Result<()> {
     state.uneti.session.invalidate();
     state.account.stop_services();
     login::cancel(&app);
-    let erased = state.uneti.erase();
+    let erased: Result<()> = [state.assistant.erase(), state.uneti.erase()]
+        .into_iter()
+        .collect();
     events::notify(&app, Event::LoginRequired);
     events::notify(&app, Event::Reload);
     erased.map_err(|error| {

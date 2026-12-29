@@ -6,30 +6,23 @@ use super::js;
 pub struct Rank {
     pub min: f64,
     pub name: &'static str,
-    pub name_en: &'static str,
-    pub order: f64,
 }
 
-const fn rank(min: f64, name: &'static str, name_en: &'static str, order: f64) -> Rank {
-    Rank {
-        min,
-        name,
-        name_en,
-        order,
-    }
+const fn rank(min: f64, name: &'static str) -> Rank {
+    Rank { min, name }
 }
 
 const LOWEST_NAMED_RANK: usize = 5;
 const GPA_DIGITS: i32 = 2;
 
 pub const RANKS: [Rank; 7] = [
-    rank(3.6, "Xuất sắc", "Excellent", 5.0),
-    rank(3.2, "Giỏi", "Good", 4.0),
-    rank(2.5, "Khá", "Fair", 3.0),
-    rank(2.2, "Trung bình khá", "Above average", 2.5),
-    rank(2.0, "Trung bình", "Average", 2.0),
-    rank(1.0, "Yếu", "Poor", 1.0),
-    rank(0.0, "Kém", "Very poor", 0.0),
+    rank(3.6, "Xuất sắc"),
+    rank(3.2, "Giỏi"),
+    rank(2.5, "Khá"),
+    rank(2.2, "Trung bình khá"),
+    rank(2.0, "Trung bình"),
+    rank(1.0, "Yếu"),
+    rank(0.0, "Kém"),
 ];
 
 pub fn number_of(value: &Value) -> Option<f64> {

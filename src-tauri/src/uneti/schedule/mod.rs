@@ -7,9 +7,11 @@ use chrono::{Days, NaiveDate};
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
+#[cfg(test)]
+pub use self::store::usable_weeks;
 pub use self::{
     mapping::{TYPE_EXAM, TYPE_LECTURE, TYPE_ONLINE, TYPE_PRACTICE, Weeks},
-    store::{ScheduleStore, free_week_between, usable_weeks},
+    store::{ScheduleStore, free_week_between},
 };
 use super::{
     account::AccountStore,

@@ -6,6 +6,8 @@ use crate::core::logger;
 
 #[derive(Debug, Clone, Copy)]
 pub enum Event {
+    AiEvidence,
+    AiProgress,
     LoginRequired,
     LoginSuccess,
     Reload,
@@ -18,6 +20,8 @@ pub enum Event {
 impl Event {
     fn name(self) -> &'static str {
         match self {
+            Self::AiEvidence => "ai:evidence",
+            Self::AiProgress => "ai:progress",
             Self::LoginRequired => "login-required",
             Self::LoginSuccess => "login-success",
             Self::Reload => "reload",

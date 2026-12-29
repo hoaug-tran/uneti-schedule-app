@@ -53,6 +53,27 @@ window.academicAPI = {
   customPlan: (target, selectedKeys, targetGradeOverrides) =>
     call("gpa_custom_plan", { target, selectedKeys, targetGradeOverrides }),
 };
+const settle = (promise) =>
+  promise.then(
+    (data) => ({ ok: true, data }),
+    (error) => ({ ok: false, error: error.message })
+  );
+window.aiAPI = {
+  settings: () => settle(call("ai_settings")),
+  configure: (configuration) =>
+    settle(call("ai_configure", { configuration })),
+  health: (draft) => settle(call("ai_health", { draft })),
+  ping: () => settle(call("ai_ping")),
+  ask: (request) => settle(call("ai_ask", { request })),
+  abort: () => settle(call("ai_abort")),
+  clear: () => settle(call("ai_clear")),
+  listThreads: () => settle(call("ai_list_threads")),
+  loadThread: (id) => settle(call("ai_load_thread", { id })),
+  deleteThread: (id) => settle(call("ai_delete_thread", { id })),
+  clearThreads: () => settle(call("ai_clear_threads")),
+  onEvidence: (cb) => on("ai:evidence", cb),
+  onProgress: (cb) => on("ai:progress", cb),
+};
 window.dateAPI = {
   weekKey: (isoDate) => weekKey(isoDate ? new Date(isoDate) : new Date()),
 };

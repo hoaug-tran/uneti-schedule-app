@@ -6,7 +6,7 @@ mod search;
 use std::sync::LazyLock;
 
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 pub use self::{
     checks::{Thoroughness, regulation_checks, training_score_in},
@@ -26,9 +26,22 @@ pub struct Entry {
     pub scope: String,
 }
 
+impl Entry {
+    pub fn to_json(&self) -> Value {
+        json!({
+            "id": self.id,
+            "title": self.title,
+            "page": self.page,
+            "url": self.url,
+            "source": self.source,
+            "scope": self.scope,
+            "text": self.text,
+        })
+    }
+}
+
 #[derive(Deserialize)]
 pub struct Library {
-    pub version: String,
     pub sources: Value,
     pub entries: Vec<Entry>,
 }

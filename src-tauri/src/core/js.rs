@@ -13,6 +13,21 @@ macro_rules! regex {
 }
 pub(crate) use regex;
 
+macro_rules! shared_json {
+    ($path:literal) => {{
+        static JSON: std::sync::LazyLock<serde_json::Value> = std::sync::LazyLock::new(|| {
+            serde_json::from_str(include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/shared/",
+                $path
+            )))
+            .expect("valid shared data")
+        });
+        &*JSON
+    }};
+}
+pub(crate) use shared_json;
+
 pub trait RegexExt {
     fn test(&self, text: &str) -> bool;
     fn group<'t>(&self, text: &'t str, index: usize) -> Option<&'t str>;

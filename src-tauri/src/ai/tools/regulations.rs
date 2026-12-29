@@ -5,13 +5,15 @@ use super::{
     common::{has, show},
 };
 use crate::{
-    ai::knowledge::{
-        Match, REGULATION_MATCH_SCORE, Thoroughness, best_match, regulation_checks, search,
+    ai::{
+        knowledge::{
+            Match, REGULATION_MATCH_SCORE, Thoroughness, best_match, regulation_checks, search,
+        },
+        limits::SOURCES,
     },
     core::js,
 };
 
-const MAX_SOURCES: usize = 3;
 const NOTHING_FOUND: &str =
     "Không tìm thấy quy định liên quan trong các văn bản của Trường có sẵn trong app.";
 
@@ -24,13 +26,13 @@ fn put_first(found: &mut Vec<Match>, best: Match) {
     }
     found.retain(|other| other.entry.id != best.entry.id);
     found.insert(0, best);
-    found.truncate(MAX_SOURCES);
+    found.truncate(SOURCES);
 }
 
 pub fn run(args: &Value, context: &Context) -> Value {
     let query = js::text_or_empty(&args["query"]);
     let query = query.trim();
-    let mut found = search(query, MAX_SOURCES);
+    let mut found = search(query, SOURCES);
     let direct = best_match(context.message).filter(|best| best.score >= REGULATION_MATCH_SCORE);
     if let Some(best) = direct {
         put_first(&mut found, best);
@@ -41,20 +43,7 @@ pub fn run(args: &Value, context: &Context) -> Value {
         context.message
     };
     let ids: Vec<&str> = found.iter().map(|m| m.entry.id.as_str()).collect();
-    let sources: Vec<Value> = found
-        .iter()
-        .map(|Match { entry, .. }| {
-            json!({
-                "id": entry.id,
-                "title": entry.title,
-                "page": entry.page,
-                "url": entry.url,
-                "source": entry.source,
-                "scope": entry.scope,
-                "text": entry.text,
-            })
-        })
-        .collect();
+    let sources: Vec<Value> = found.iter().map(|m| m.entry.to_json()).collect();
     json!({
         "query": query,
         "totalFound": found.len(),

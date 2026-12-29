@@ -6,7 +6,7 @@ use crate::{
         knowledge::{Thoroughness, regulation_checks},
         text::fold,
         tools::{
-            self, Tool,
+            Run, Tool,
             common::{gpa_text, has, joined, show},
         },
     },
@@ -19,11 +19,6 @@ use crate::{
 const MAX_COURSES_FOR_MODEL: f64 = 5.0;
 const DOWNGRADE_SCOPE: &str =
     "Hạng Khá trở xuống không bị hạ. Học cải thiện môn đã đạt không tính vào mốc này.";
-
-pub struct ToolRun {
-    pub tool: Tool,
-    pub result: Value,
-}
 
 fn downgrade_answer(limit: &Value) -> String {
     let (retaken, maximum) = (show(limit, "retakenCredits"), show(limit, "limitCredits"));
@@ -83,41 +78,41 @@ fn is_background(tool: Tool) -> bool {
     )
 }
 
-fn simulation_answer(question: &str, runs: &[ToolRun]) -> Option<String> {
-    let mut simulations = runs.iter().filter(|run| run.tool == Tool::Simulate);
+fn simulation_answer(question: &str, runs: &[Run]) -> Option<String> {
+    let mut simulations = runs.iter().filter(|run| run.tool() == Tool::Simulate);
     let only = simulations
         .next()
         .filter(|_| simulations.next().is_none())?;
     let is_answer = !has(&only.result, "error")
         && runs
             .iter()
-            .all(|run| run.tool == Tool::Simulate || is_background(run.tool))
+            .all(|run| run.tool() == Tool::Simulate || is_background(run.tool()))
         && !regex!(r"\b(?:nen|vi sao|tai sao|hoc bong)\b").test(question);
-    is_answer.then(|| tools::facts(only.tool, &only.result).join("\n"))
+    is_answer.then(|| only.facts().join("\n"))
 }
 
-fn course_list_answer(question: &str, runs: &[ToolRun]) -> Option<String> {
+fn course_list_answer(question: &str, runs: &[Run]) -> Option<String> {
     let [run] = runs else {
         return None;
     };
-    let is_answer = run.tool == Tool::Courses
+    let is_answer = run.tool() == Tool::Courses
         && number_or_zero(&run.result["totalFound"]) > MAX_COURSES_FOR_MODEL
         && regex!(r"\b(?:(?:may|bao nhieu|nhung|cac) mon|mon nao|liet ke|danh sach|tin chi nao)\b")
             .test(question)
         && !regex!(r"\b(?:nhat|so sanh|vi sao|tai sao|nen|neu|trung binh|the nao|lam sao)\b")
             .test(question);
     is_answer.then(|| {
-        let mut facts = tools::facts(run.tool, &run.result).into_iter();
+        let mut facts = run.facts().into_iter();
         let heading = facts.next().unwrap_or_default();
         bulleted(&heading, facts)
     })
 }
 
-pub fn direct_answer(message: &str, runs: &[ToolRun]) -> Option<String> {
+pub fn direct_answer(message: &str, runs: &[Run]) -> Option<String> {
     let question = fold(message);
     let result_of = |tool: Tool| {
         runs.iter()
-            .find(|run| run.tool == tool)
+            .find(|run| run.tool() == tool)
             .map_or(&Value::Null, |run| &run.result)
     };
     let limit = &result_of(Tool::Summary)["retakeLimit"];

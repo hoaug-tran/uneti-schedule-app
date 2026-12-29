@@ -6,11 +6,13 @@ use crate::core::debug_env;
 
 const SETTINGS_FILE: &str = "config.json";
 const STORE_DIR: &str = "store";
+const CHATS_FILE: &str = "ai-chats.json";
 const LOGS_DIR: &str = "logs";
 
 pub struct Paths {
     pub settings: PathBuf,
     pub store: PathBuf,
+    pub chats: PathBuf,
     pub logs: PathBuf,
 }
 
@@ -23,6 +25,7 @@ impl Paths {
         Ok(Self {
             settings: data.join(SETTINGS_FILE),
             store: data.join(STORE_DIR),
+            chats: data.join(STORE_DIR).join(CHATS_FILE),
             logs: data.join(LOGS_DIR),
         })
     }

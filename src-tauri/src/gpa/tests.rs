@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::*;
+use super::{records::CourseStats, *};
 use crate::{
     core::{
         format::number_of,
@@ -15,6 +15,24 @@ fn grade_json(grade: Option<Grade>) -> Value {
     })
 }
 
+fn stats_json(stats: &CourseStats) -> Value {
+    json!({
+        "retakeCredits": num(stats.retake_credits),
+        "failedCredits": num(stats.failed_credits),
+        "improvedCount": stats.improved,
+        "retakenPassedCount": stats.retaken_passed,
+        "pendingCount": stats.pending,
+    })
+}
+
+fn gpa_json(gpa: &Gpa) -> Value {
+    json!({
+        "credits": num(gpa.credits),
+        "gpa": num(gpa.gpa),
+        "subjects": gpa.subjects.iter().map(|subject| &subject.row).collect::<Vec<_>>(),
+    })
+}
+
 #[test]
 fn matches_the_javascript_results() {
     golden::check("gpa", |name, args| {
@@ -23,11 +41,11 @@ fn matches_the_javascript_results() {
             "parseSemesterOrder" => parse_semester_order(&args[0]).into(),
             "gradeOfScore10" => grade_json(number_of(&args[0]).and_then(grade_of_score)),
             "targetOf" => num(target_of(&args[0])?),
-            "calculateGpa" => calculate_gpa(&rows)?.to_json(),
-            "calculateCumulativeGpa" => calculate_cumulative_gpa(&rows)?.to_json(),
+            "calculateGpa" => gpa_json(&calculate_gpa(&rows)?),
+            "calculateCumulativeGpa" => gpa_json(&calculate_cumulative_gpa(&rows)?),
             "resolveCourseRecords" => {
                 let CourseRecords { courses, stats } = resolve_course_records(&rows);
-                json!({ "courses": courses, "stats": stats.to_json() })
+                json!({ "courses": courses, "stats": stats_json(&stats) })
             }
             "simulateGpa" => simulate_gpa(&rows, &args[1])?.to_json(),
             "planGpa" => plan_gpa(&rows, &args[1])?,
