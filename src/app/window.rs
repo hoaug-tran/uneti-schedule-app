@@ -1,199 +1,151 @@
-use std::{thread, time::Duration};
+use std::sync::atomic::{AtomicIsize, Ordering};
 
-use tauri::{
-    AppHandle, LogicalSize, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewUrl,
-    WebviewWindow, WebviewWindowBuilder, WindowEvent,
-    webview::{Color, NewWindowResponse},
-};
 use windows::Win32::{
-    Graphics::Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute},
-    UI::WindowsAndMessaging::GetForegroundWindow,
-};
-
-use super::{state::state, webview};
-use crate::{
-    core::{
-        debug_env,
-        error::{Error, Result},
+    Foundation::{HWND, POINT, RECT},
+    Graphics::{
+        Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute},
+        Gdi::{GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint},
     },
-    electron::PENDING_PREFERENCES,
+    UI::{
+        HiDpi::GetDpiForWindow,
+        WindowsAndMessaging::{
+            GetClientRect, GetCursorPos, GetForegroundWindow, GetWindowRect, IsWindowVisible,
+            MB_ICONERROR, MessageBoxW, SW_HIDE, SW_SHOW, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
+            SetForegroundWindow, SetWindowPos, ShowWindow, USER_DEFAULT_SCREEN_DPI,
+        },
+    },
 };
+use windows::core::HSTRING;
 
-pub const MAIN: &str = "main";
-pub const BACKGROUND: Color = Color(0x14, 0x14, 0x14, 0xff);
+#[derive(Default)]
+pub struct MainWindow(AtomicIsize);
 
-const RESTORE_PREFERENCES: &str = include_str!("restore_preferences.js");
-const APP_HOST: &str = "tauri.localhost";
-const WIDTH: f64 = 800.0;
-const HEIGHT: f64 = 610.0;
-const MAX_REQUESTED_HEIGHT: f64 = 10_000.0;
-const BLUR_HIDE_DELAY: Duration = Duration::from_millis(150);
-const PROFILE_RELEASE_ATTEMPTS: u32 = 40;
-const PROFILE_RELEASE_INTERVAL: Duration = Duration::from_millis(250);
+impl MainWindow {
+    pub fn set(&self, window: Option<HWND>) {
+        let handle = window.map_or(0, |window| window.0 as isize);
+        self.0.store(handle, Ordering::Relaxed);
+    }
 
-pub fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
-    app.get_webview_window(MAIN)
-}
-
-pub fn create_main(app: &AppHandle) -> tauri::Result<()> {
-    let window = build_once_profile_is_released(app)?;
-    window.with_webview(webview::lock_down)?;
-    round_corners(&window);
-    watch_events(&window);
-    show(app);
-    Ok(())
-}
-
-fn build_once_profile_is_released(app: &AppHandle) -> tauri::Result<WebviewWindow> {
-    for _ in 0..PROFILE_RELEASE_ATTEMPTS {
-        if let Ok(window) = build_main(app) {
-            return Ok(window);
+    pub fn get(&self) -> Option<HWND> {
+        match self.0.load(Ordering::Relaxed) {
+            0 => None,
+            handle => Some(HWND(handle as *mut _)),
         }
-        thread::sleep(PROFILE_RELEASE_INTERVAL);
     }
-    build_main(app)
-}
 
-fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
-    let preferences = state(app).settings.get(PENDING_PREFERENCES);
-    let builder = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into()))
-        .initialization_script(format!("{RESTORE_PREFERENCES}({preferences})"))
-        .title("Lịch học UNETI")
-        .inner_size(WIDTH, HEIGHT)
-        .decorations(false)
-        .shadow(true)
-        .resizable(false)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .visible(false)
-        .background_color(BACKGROUND)
-        .zoom_hotkeys_enabled(false)
-        .devtools(cfg!(debug_assertions))
-        .on_navigation(|url| url.host_str() == Some(APP_HOST))
-        .on_new_window(|_, _| NewWindowResponse::Deny);
-    webview::with_test_profile(builder).build()
-}
-
-fn watch_events(window: &WebviewWindow) {
-    let main = window.clone();
-    window.on_window_event(move |event| match event {
-        WindowEvent::CloseRequested { api, .. } => {
-            api.prevent_close();
-            hide_window(&main);
-        }
-        WindowEvent::Focused(false) => hide_after_blur(main.clone()),
-        _ => {}
-    });
-}
-
-fn hide_after_blur(window: WebviewWindow) {
-    if debug_env::is_unattended() {
-        return;
+    pub fn is_visible(&self) -> bool {
+        self.get()
+            .is_some_and(|window| unsafe { IsWindowVisible(window) }.as_bool())
     }
-    tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(BLUR_HIDE_DELAY).await;
-        if !is_foreground(&window) {
-            hide_window(&window);
-        }
-    });
-}
 
-fn is_foreground(window: &WebviewWindow) -> bool {
-    window
-        .hwnd()
-        .is_ok_and(|hwnd| unsafe { GetForegroundWindow() } == hwnd)
-}
-
-pub fn is_visible(app: &AppHandle) -> bool {
-    main_window(app).is_some_and(|window| window.is_visible().unwrap_or(false))
-}
-
-pub fn is_in_front(app: &AppHandle) -> bool {
-    main_window(app)
-        .is_some_and(|window| window.is_visible().unwrap_or(false) && is_foreground(&window))
-}
-
-pub fn hide(app: &AppHandle) {
-    if let Some(window) = main_window(app) {
-        hide_window(&window);
+    pub fn is_in_front(&self) -> bool {
+        self.is_visible() && self.get() == Some(unsafe { GetForegroundWindow() })
     }
 }
 
-fn hide_window(window: &WebviewWindow) {
-    let _ = window.hide();
-    webview::set_low_memory(window, true);
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Size {
+    pub width: f64,
+    pub height: f64,
 }
 
-pub fn show(app: &AppHandle) {
-    let Some(window) = main_window(app) else {
-        return;
-    };
-    if let Some(monitor) = monitor_at_cursor(app) {
-        let _ = center_on(&window, &monitor);
-    }
-    webview::set_low_memory(&window, false);
-    let _ = window.show();
-    let _ = window.set_focus();
+#[derive(Debug, Clone, Copy)]
+pub enum Placement {
+    Centered,
+    Right { margin: f64 },
 }
 
-pub fn toggle(app: &AppHandle) {
-    if is_visible(app) {
-        hide(app);
-    } else {
-        show(app);
+pub fn show(window: HWND) {
+    unsafe {
+        let _ = ShowWindow(window, SW_SHOW);
+        let _ = SetForegroundWindow(window);
     }
 }
 
-pub fn monitor_at_cursor(app: &AppHandle) -> Option<Monitor> {
-    app.cursor_position()
-        .and_then(|cursor| app.monitor_from_point(cursor.x, cursor.y))
-        .ok()
-        .flatten()
-        .or_else(|| app.primary_monitor().ok().flatten())
+pub fn hide(window: HWND) {
+    let _ = unsafe { ShowWindow(window, SW_HIDE) };
 }
 
-fn center_on(window: &WebviewWindow, monitor: &Monitor) -> tauri::Result<()> {
-    let area = monitor.work_area();
-    let scale = monitor.scale_factor();
-    window.set_position(area.position)?;
-    window.set_size(PhysicalSize::new(
-        (WIDTH * scale).min(area.size.width.into()),
-        (HEIGHT * scale).min(area.size.height.into()),
-    ))?;
-    let frame = window.outer_size()?;
-    window.set_position(PhysicalPosition::new(
-        centered(area.position.x, area.size.width, frame.width),
-        centered(area.position.y, area.size.height, frame.height),
-    ))
+pub fn show_error(title: &str, message: &str) {
+    let (title, message) = (HSTRING::from(title), HSTRING::from(message));
+    unsafe { MessageBoxW(None, &message, &title, MB_ICONERROR) };
 }
 
-pub fn centered(start: i32, available: u32, size: u32) -> i32 {
-    start + (available as i32 - size as i32) / 2
-}
-
-pub fn fit_height(window: &WebviewWindow, requested: f64) -> Result<f64> {
-    if !(1.0..=MAX_REQUESTED_HEIGHT).contains(&requested) {
-        return Err(Error::new("Invalid window height"));
-    }
-    let available = window.current_monitor()?.map_or(HEIGHT, |monitor| {
-        f64::from(monitor.work_area().size.height) / monitor.scale_factor()
-    });
-    let height = HEIGHT.min(available);
-    window.set_size(LogicalSize::new(WIDTH, height))?;
-    Ok(height)
-}
-
-fn round_corners(window: &WebviewWindow) {
-    let Ok(hwnd) = window.hwnd() else {
-        return;
-    };
+pub fn round_corners(window: HWND) {
     let preference = DWMWCP_ROUND;
     let _ = unsafe {
         DwmSetWindowAttribute(
-            hwnd,
+            window,
             DWMWA_WINDOW_CORNER_PREFERENCE,
             (&raw const preference).cast(),
             size_of_val(&preference) as u32,
         )
     };
+}
+
+pub fn place(window: HWND, size: Size, placement: Placement) -> windows::core::Result<()> {
+    let area = work_area_at_cursor();
+    let moving = SWP_NOZORDER | SWP_NOACTIVATE;
+    unsafe {
+        SetWindowPos(window, None, area.left, area.top, 0, 0, moving | SWP_NOSIZE)?;
+        let scale = f64::from(GetDpiForWindow(window)) / f64::from(USER_DEFAULT_SCREEN_DPI);
+        let margin = match placement {
+            Placement::Centered => 0,
+            Placement::Right { margin } => (margin * scale) as i32,
+        };
+        let frame = frame_size(window)?;
+        let fit = |content: f64, frame: i32, available: i32| {
+            ((content * scale) as i32 + frame).min(available - 2 * margin)
+        };
+        let width = fit(size.width, frame.x, area.right - area.left);
+        let height = fit(size.height, frame.y, area.bottom - area.top);
+        let x = match placement {
+            Placement::Centered => centered(area.left, area.right, width),
+            Placement::Right { .. } => area.right - width - margin,
+        };
+        let y = centered(area.top, area.bottom, height);
+        SetWindowPos(window, None, x, y, width, height, moving)
+    }
+}
+
+fn frame_size(window: HWND) -> windows::core::Result<POINT> {
+    let (mut outer, mut content) = (RECT::default(), RECT::default());
+    unsafe {
+        GetWindowRect(window, &mut outer)?;
+        GetClientRect(window, &mut content)?;
+    }
+    Ok(POINT {
+        x: outer.right - outer.left - content.right,
+        y: outer.bottom - outer.top - content.bottom,
+    })
+}
+
+fn centered(start: i32, end: i32, size: i32) -> i32 {
+    start + (end - start - size) / 2
+}
+
+fn work_area_at_cursor() -> RECT {
+    let mut cursor = POINT::default();
+    let mut monitor = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    unsafe {
+        let _ = GetCursorPos(&mut cursor);
+        let handle: HMONITOR = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);
+        let _ = GetMonitorInfoW(handle, &mut monitor);
+    }
+    monitor.rcWork
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn centers_inside_the_work_area() {
+        assert_eq!(centered(0, 1000, 800), 100);
+        assert_eq!(centered(-1920, 0, 800), -1360);
+        assert_eq!(centered(0, 600, 610), -5);
+    }
 }

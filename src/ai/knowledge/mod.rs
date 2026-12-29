@@ -47,7 +47,7 @@ pub struct Library {
 }
 
 static LIBRARY: LazyLock<Library> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../../shared/ai/knowledge.json"))
+    serde_json::from_str(include_str!("../../../resources/ai/knowledge.json"))
         .expect("valid knowledge")
 });
 

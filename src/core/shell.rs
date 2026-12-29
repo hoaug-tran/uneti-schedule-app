@@ -11,6 +11,11 @@ pub fn open(target: &str) -> Result<()> {
     execute(w!("open"), target, PCWSTR::null())
 }
 
+pub fn run(program: &str, arguments: &str) -> Result<()> {
+    let arguments = HSTRING::from(arguments);
+    execute(w!("open"), program, PCWSTR(arguments.as_ptr()))
+}
+
 pub fn run_as_administrator(program: &str, arguments: &str) -> Result<()> {
     let arguments = HSTRING::from(arguments);
     execute(w!("runas"), program, PCWSTR(arguments.as_ptr()))

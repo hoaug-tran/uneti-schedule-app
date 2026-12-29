@@ -51,6 +51,6 @@ macro_rules! from_error {
 from_error!(
     std::io::Error,
     serde_json::Error,
-    tauri::Error,
+    tokio::task::JoinError,
     windows::core::Error,
 );

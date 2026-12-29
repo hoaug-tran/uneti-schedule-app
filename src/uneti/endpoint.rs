@@ -1,4 +1,4 @@
-use tauri::Url;
+use reqwest::Url;
 
 const RESULTS_API: &str = "https://apiv3.uneti.edu.vn/api/SP_TC_SV_KetQuaHocTap_TiepNhan/";
 const MAJOR_API: &str = "https://apiv3.uneti.edu.vn/api/SP_MC_DT_ChuyenNganh/";

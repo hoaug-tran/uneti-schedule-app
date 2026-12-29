@@ -1,91 +1,65 @@
-mod account;
+mod academic;
+pub mod account;
 mod autostart;
-mod background;
-mod commands;
-mod events;
-mod external;
+pub mod backend;
+pub mod background;
+pub mod external;
+pub mod instance;
 mod leftovers;
 mod login;
-mod notifications;
+pub mod network;
 mod paths;
-mod power;
 mod reminders;
-mod state;
-mod tray;
-mod updater;
+pub mod schedule;
+pub mod tray;
+pub mod updater;
 mod upgrade;
-mod webview;
-mod window;
+pub mod window;
 
-use tauri::{App, AppHandle, Manager, RunEvent, generate_context, generate_handler};
+use futures_util::stream::Stream;
 
-use self::{paths::Paths, state::AppState};
-use crate::core::logger;
+use self::{
+    backend::{Backend, Event},
+    paths::Paths,
+};
+use crate::{
+    core::{
+        error::Result,
+        i18n::{self, Lang},
+        logger,
+    },
+    storage::settings::{LANGUAGE, Settings},
+};
 
-pub fn run() {
-    build().run(keep_running_without_windows);
-}
+pub const APP_ID: &str = "com.hoaug.uneti.schedule";
+pub const APP_NAME: &str = "UNETI Schedule Widget";
+pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-fn build() -> App {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            window::show(app);
-        }))
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(generate_handler![
-            commands::academic::academic_load_file,
-            commands::academic::academic_refresh,
-            commands::academic::gpa_custom_plan,
-            commands::academic::gpa_plan,
-            commands::academic::gpa_simulate,
-            commands::ai::ai_abort,
-            commands::ai::ai_ask,
-            commands::ai::ai_clear,
-            commands::ai::ai_clear_threads,
-            commands::ai::ai_configure,
-            commands::ai::ai_delete_thread,
-            commands::ai::ai_health,
-            commands::ai::ai_list_threads,
-            commands::ai::ai_load_thread,
-            commands::ai::ai_ping,
-            commands::ai::ai_settings,
-            commands::schedule::schedule_cookies_exists,
-            commands::schedule::schedule_load_file,
-            commands::schedule::widget_fetch_week,
-            commands::schedule::widget_refresh,
-            commands::system::app_get_version,
-            commands::system::app_open_external,
-            commands::system::i18n_set_lang,
-            commands::system::logger_log,
-            commands::system::ui_ready,
-            commands::updates::app_check_update,
-            commands::updates::app_confirm_install,
-            commands::updates::app_install_update,
-            commands::widget::widget_hide,
-            commands::widget::widget_login,
-            commands::widget::widget_logout,
-            commands::widget::widget_quit,
-            commands::widget::window_resize_height,
-        ])
-        .setup(|app| Ok(start(app.handle())?))
-        .build(generate_context!())
-        .expect("failed to build the app")
-}
-
-fn start(app: &AppHandle) -> tauri::Result<()> {
-    let paths = Paths::resolve(app)?;
+pub fn open() -> Result<(Backend, impl Stream<Item = Event> + Unpin)> {
+    let paths = Paths::resolve()?;
     logger::init(paths.logs.clone());
     log_panics();
-    logger::info(format!("[app] starting {}", app.package_info().version));
-    app.manage(AppState::open(&paths));
-    upgrade::run(app, &paths);
-    autostart::refresh(&app.state::<AppState>().settings);
-    tray::create(app)?;
-    window::create_main(app)?;
-    background::start(app);
-    updater::start_schedule(app);
-    leftovers::remove_later(app);
-    Ok(())
+    logger::info(format!("[app] starting {APP_VERSION}"));
+    let (backend, events) = Backend::open(paths);
+    upgrade::run(&backend);
+    autostart::refresh(&backend.settings);
+    load_language(&backend.settings);
+    Ok((backend, events))
+}
+
+fn load_language(settings: &Settings) {
+    if let Some(lang) = settings.get(LANGUAGE).as_str().and_then(Lang::parse) {
+        i18n::set_lang(lang);
+    }
+}
+
+pub fn start_services(backend: &Backend) {
+    if account::was_signed_in(backend) {
+        backend.send(Event::LoginRequired);
+    }
+    background::start(backend);
+    updater::start_schedule(backend);
+    leftovers::remove_later();
 }
 
 fn log_panics() {
@@ -94,13 +68,4 @@ fn log_panics() {
         logger::error(format!("[panic] {panic}"));
         print_to_console(panic);
     }));
-}
-
-fn keep_running_without_windows(_: &AppHandle, event: RunEvent) {
-    if let RunEvent::ExitRequested {
-        code: None, api, ..
-    } = event
-    {
-        api.prevent_exit();
-    }
 }

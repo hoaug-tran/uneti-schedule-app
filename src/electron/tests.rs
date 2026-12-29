@@ -13,6 +13,7 @@ use windows::{
 use super::*;
 use crate::{
     core::date,
+    storage::settings::{AI_SHARE_CONSENT, LANGUAGE, THEME},
     testing::{TempDir, jwt},
 };
 
@@ -70,7 +71,7 @@ fn write_preferences(dir: &Path) {
 
 struct Setup {
     electron: TempDir,
-    tauri: TempDir,
+    rust: TempDir,
     target: String,
 }
 
@@ -80,7 +81,7 @@ impl Setup {
         let target = format!("{}/cookies", electron.path().display());
         Self {
             electron,
-            tauri: TempDir::new(),
+            rust: TempDir::new(),
             target,
         }
     }
@@ -127,8 +128,8 @@ impl Setup {
     }
 
     fn import(&self) -> (Settings, Uneti) {
-        let store = self.tauri.path().join("store");
-        let settings = Settings::open(self.tauri.path().join("config.json"));
+        let store = self.rust.path().join("store");
+        let settings = Settings::open(self.rust.path().join("config.json"));
         let uneti = Uneti::open(&store);
         import(
             &self.profile(),
@@ -144,7 +145,7 @@ impl Setup {
     }
 
     fn chats(&self) -> Value {
-        let path = self.tauri.path().join("store/ai-chats.json");
+        let path = self.rust.path().join("store/ai-chats.json");
         json_file::read(&path, Backup::None).unwrap().unwrap()
     }
 }
@@ -169,11 +170,10 @@ fn copies_everything_from_the_electron_app() {
     assert!(settings.get("lastAppVersion").is_null());
     let key = settings.get(CREDENTIAL)["encrypted"].clone();
     assert_eq!(secret::decrypt(key.as_str().unwrap()).unwrap(), "api-key");
-    assert_eq!(
-        settings.get(PENDING_PREFERENCES),
-        json!({ "app-theme": "light", "app-language": "en", "uneti_ai_share_consent": "false" })
-    );
-    let copied = setup.tauri.path().join("store/electron-preferences");
+    assert_eq!(settings.get(THEME), "light");
+    assert_eq!(settings.get(LANGUAGE), "en");
+    assert_eq!(settings.get(AI_SHARE_CONSENT), false);
+    let copied = setup.rust.path().join("store/electron-preferences");
     assert!(!copied.exists());
     let chats = setup.chats();
     assert_eq!(chats.as_object().unwrap().len(), 1);
@@ -198,7 +198,7 @@ fn imports_only_once() {
 #[test]
 fn keeps_what_the_new_app_already_has() {
     let setup = Setup::with_electron_data();
-    let store = setup.tauri.path().join("store");
+    let store = setup.rust.path().join("store");
     let account = json!({ "MaSinhVien": "456" });
     json_file::write(&store.join("user.json"), &account, Backup::None, || Ok(())).unwrap();
     let (_, uneti) = setup.import();
@@ -213,10 +213,8 @@ fn stops_sharing_when_the_old_choice_is_unreadable() {
     let database = setup.electron.path().join("Local Storage/leveldb");
     fs::write(database.join("CURRENT"), "MANIFEST-999999\n").unwrap();
     let (settings, _) = setup.import();
-    assert_eq!(
-        settings.get(PENDING_PREFERENCES),
-        json!({ "uneti_ai_share_consent": "false" })
-    );
+    assert_eq!(settings.get(AI_SHARE_CONSENT), false);
+    assert!(settings.get(THEME).is_null());
 }
 
 #[test]

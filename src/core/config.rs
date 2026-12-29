@@ -3,3 +3,5 @@ pub const RESULTS_PAGE: &str = "https://support.uneti.edu.vn/hoc-tap/ket-qua-hoc
 pub const REPOSITORY_URL: &str = "https://github.com/hoaug-tran/uneti-schedule-app";
 pub const RELEASES_URL: &str = "https://github.com/hoaug-tran/uneti-schedule-app/releases/latest";
 pub const CONTACT_EMAIL: &str = "hi@trkhoang.com";
+pub const UPDATE_MANIFEST_URL: &str =
+    "https://github.com/hoaug-tran/uneti-schedule-app/releases/latest/download/latest.json";

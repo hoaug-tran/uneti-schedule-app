@@ -12,7 +12,6 @@ use serde_json::{Map, Value, json};
 
 use self::vault::Vault;
 pub use self::{
-    preferences::PENDING_PREFERENCES,
     profile::{Profile, remove_update_cache},
     uninstall::OldApp,
 };
@@ -66,7 +65,9 @@ pub fn import(profile: &Profile, destination: &Destination<'_>) -> Result<()> {
             add_missing(values, key, &config[key]);
         }
         add_missing(values, CREDENTIAL, &credential);
-        values.insert(PENDING_PREFERENCES.into(), preferences);
+        for (key, value) in &preferences {
+            add_missing(values, key, value);
+        }
         values.insert(IMPORTED.into(), true.into());
     })?;
     logger::info("[import] finished");

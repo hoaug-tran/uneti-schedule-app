@@ -4,7 +4,7 @@ mod store;
 use std::sync::Arc;
 
 use chrono::{Days, NaiveDate};
-use serde_json::{Value, json};
+use serde_json::Value;
 use tokio::sync::Mutex;
 
 #[cfg(test)]
@@ -37,23 +37,7 @@ pub enum Freshness {
 
 pub struct Week {
     pub freshness: Freshness,
-    entry: Value,
-}
-
-impl Week {
-    pub fn to_json(&self) -> Value {
-        let mut week = json!({
-            "offsets": self.entry["offsets"],
-            "weekStart": self.entry["week_start"],
-            "data": self.entry["data"],
-        });
-        match self.freshness {
-            Freshness::Live => {}
-            Freshness::Cached => week["stale"] = true.into(),
-            Freshness::AuthExpired => week["authError"] = true.into(),
-        }
-        week
-    }
+    pub entry: Value,
 }
 
 pub struct ScheduleService {

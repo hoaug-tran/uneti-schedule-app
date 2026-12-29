@@ -18,7 +18,7 @@ macro_rules! shared_json {
         static JSON: std::sync::LazyLock<serde_json::Value> = std::sync::LazyLock::new(|| {
             serde_json::from_str(include_str!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/shared/",
+                "/resources/",
                 $path
             )))
             .expect("valid shared data")

@@ -19,10 +19,10 @@ use crate::{
     },
 };
 
-const SYSTEM: &str = include_str!("../../../shared/ai/prompts/system.txt");
-const PLANNER: &str = include_str!("../../../shared/ai/prompts/planner.txt");
-const SYNTHESIS: &str = include_str!("../../../shared/ai/prompts/synthesis.txt");
-const CORRECTION: &str = include_str!("../../../shared/ai/prompts/correction.txt");
+const SYSTEM: &str = include_str!("../../../resources/ai/prompts/system.txt");
+const PLANNER: &str = include_str!("../../../resources/ai/prompts/planner.txt");
+const SYNTHESIS: &str = include_str!("../../../resources/ai/prompts/synthesis.txt");
+const CORRECTION: &str = include_str!("../../../resources/ai/prompts/correction.txt");
 const CALENDAR_DAYS: i64 = 14;
 const PREVIOUS_QUESTION_CHARS: usize = 200;
 const MAX_WRITER_FACTS: usize = 60;

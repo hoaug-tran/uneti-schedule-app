@@ -10,7 +10,7 @@ use std::{collections::HashSet, sync::Arc};
 
 use serde::Serialize;
 use serde_json::{Value, json};
-use tauri::async_runtime::spawn_blocking;
+use tokio::task::spawn_blocking;
 
 use self::{evidence::Evidence, language::has_foreign_script, plan::Plan};
 pub use self::{

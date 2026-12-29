@@ -8,6 +8,9 @@ use serde_json::{Map, Value};
 use super::json_file::{self, Backup};
 use crate::core::{error::Result, logger};
 
+pub const THEME: &str = "theme";
+pub const LANGUAGE: &str = "language";
+pub const AI_SHARE_CONSENT: &str = "aiShareConsent";
 pub const AUTO_UPDATE: &str = "autoUpdate";
 pub const OPEN_AT_LOGIN: &str = "openAtLogin";
 pub const LAST_APP_VERSION: &str = "lastAppVersion";

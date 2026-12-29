@@ -2,10 +2,9 @@ use std::{collections::HashSet, time::Duration};
 
 use chrono::{NaiveDate, NaiveTime};
 use serde_json::Value;
-use tauri::AppHandle;
 use tokio::time;
 
-use super::{notifications, state::state};
+use super::backend::Backend;
 use crate::{
     core::{
         date,
@@ -30,15 +29,15 @@ struct Reminders {
     sent: HashSet<String>,
 }
 
-pub async fn watch(app: AppHandle) {
+pub async fn watch(backend: Backend) {
     let mut reminders = Reminders::default();
     loop {
         let now = date::now_ms();
         let week = date::week_key(date::vietnam_at(now).date());
-        match state(&app).uneti.schedule.store.week(&week) {
+        match backend.uneti.schedule.store.week(&week) {
             Ok(Some(week)) => {
                 for reminder in reminders.due(week["data"].as_array(), now) {
-                    notifications::show(&app, &reminder.title, &reminder.body);
+                    backend.notify(reminder.title, reminder.body);
                     logger::info("[reminders] sent a class reminder");
                 }
             }

@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::js;
 
 static TRANSLATIONS: LazyLock<Value> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../shared/i18n.json")).expect("valid translations")
+    serde_json::from_str(include_str!("../../resources/i18n.json")).expect("valid translations")
 });
 static ENGLISH: AtomicBool = AtomicBool::new(false);
 

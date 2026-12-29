@@ -10,7 +10,7 @@ use std::{
 
 use serde::Serialize;
 use serde_json::{Value, json};
-use tauri::async_runtime::spawn_blocking;
+use tokio::task::spawn_blocking;
 
 use self::{chats::ChatStore, connections::Connections, conversation::Conversation};
 pub use self::{

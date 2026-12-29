@@ -1,34 +1,35 @@
 use std::{fs, panic, path::Path};
 
 use rusty_leveldb::{DB, Options};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use super::profile::Profile;
-use crate::core::{
-    error::{Error, Result},
-    logger,
+use crate::{
+    core::{
+        error::{Error, Result},
+        logger,
+    },
+    storage::settings::{AI_SHARE_CONSENT, LANGUAGE, THEME},
 };
-
-pub const PENDING_PREFERENCES: &str = "pendingPreferences";
 
 const DATABASE: &str = "Local Storage/leveldb";
 const COPY_DIR: &str = "electron-preferences";
 const LOCK_FILE: &str = "LOCK";
 const KEY_PREFIX: &[u8] = b"_file://\0\x01";
 const LATIN1: u8 = 1;
-const SHARE_CONSENT: &str = "uneti_ai_share_consent";
-const KEYS: [&str; 3] = ["app-language", "app-theme", SHARE_CONSENT];
+const KEYS: [(&str, &str); 3] = [
+    ("app-language", LANGUAGE),
+    ("app-theme", THEME),
+    ("uneti_ai_share_consent", AI_SHARE_CONSENT),
+];
 
-pub fn read(profile: &Profile, work_dir: &Path) -> Value {
+pub fn read(profile: &Profile, work_dir: &Path) -> Map<String, Value> {
     let result = panic::catch_unwind(|| read_copy(profile, work_dir))
         .unwrap_or_else(|_| Err(Error::new("The old preferences are damaged")));
-    result.map_or_else(
-        |error| {
-            logger::warn(format!("[import] preferences were not copied: {error}"));
-            json!({ SHARE_CONSENT: "false" })
-        },
-        Value::Object,
-    )
+    result.unwrap_or_else(|error| {
+        logger::warn(format!("[import] preferences were not copied: {error}"));
+        Map::from_iter([(AI_SHARE_CONSENT.to_owned(), false.into())])
+    })
 }
 
 fn read_copy(profile: &Profile, work_dir: &Path) -> Result<Map<String, Value>> {
@@ -59,9 +60,10 @@ fn read_database(dir: &Path) -> Result<Map<String, Value>> {
         ..Options::default()
     };
     let mut database = DB::open(dir, options).map_err(|error| Error::new(error.to_string()))?;
-    let found = KEYS.into_iter().filter_map(|key| {
-        let saved = database.get(&[KEY_PREFIX, key.as_bytes()].concat())?;
-        Some((key.to_owned(), decode(&saved)?.into()))
+    let found = KEYS.into_iter().filter_map(|(key, setting)| {
+        let saved = decode(&database.get(&[KEY_PREFIX, key.as_bytes()].concat())?)?;
+        let value = saved.parse().map_or_else(|_| saved.into(), Value::Bool);
+        Some((setting.to_owned(), value))
     });
     Ok(found.collect())
 }

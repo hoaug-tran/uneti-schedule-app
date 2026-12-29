@@ -1,6 +1,6 @@
 [package]
 name = "uneti-schedule-widget"
-version = "0.0.0"
+version = "2.0.0"
 description = "Widget lịch học UNETI"
 authors = ["Trần Kính Hoàng (hoaug)"]
 edition = "2024"
@@ -9,41 +9,55 @@ publish = false
 [lib]
 name = "uneti"
 
+[features]
+ui-test = ["gpui/test-support", "gpui_platform/test-support"]
+
 [build-dependencies]
-tauri-build = { version = "2.8", features = [] }
+embed-resource = "3"
 
 [dependencies]
 aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"] }
 base64 = "0.22"
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
-futures-util = "0.3"
+futures-util = { version = "0.3", features = ["sink"] }
+gpui = "0.3"
+gpui-base = "1.2"
+gpui_platform = "0.3"
 indexmap = { version = "2", features = ["serde"] }
+minisign-verify = "0.3"
+raw-window-handle = "0.6"
 regress = "0.12"
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json", "stream", "system-proxy", "http2", "charset"] }
 rusty-leveldb = "4"
+semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 sha2 = "0.11"
-tauri = { version = "2.13", features = ["tray-icon"] }
-tauri-plugin-single-instance = "2.5"
-tauri-plugin-updater = { version = "2.14", default-features = false, features = ["native-tls", "system-proxy"] }
-tauri-winrt-notification = "0.9"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros"] }
 tokio-util = "0.7"
+tray-icon = { version = "0.29", default-features = false }
 unicode-normalization = "0.1.26"
-webview2-com = "0.39"
 windows = { version = "0.62", features = [
+    "Foundation",
+    "Networking_Connectivity",
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
     "Win32_Security_Credentials",
     "Win32_Security_Cryptography",
-    "Win32_System_Power",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
 windows-registry = "0.6"
+wry = { version = "0.58", default-features = false }
 
 [dev-dependencies]
+gpui = { version = "0.3", features = ["test-support"] }
 tokio = { version = "1", features = ["io-util", "net", "test-util"] }
 
 [profile.release]
@@ -51,6 +65,7 @@ codegen-units = 1
 lto = true
 opt-level = "s"
 strip = true
+panic = "unwind"
 
 [profile.dev.package.regress]
 opt-level = 3

@@ -1,5 +1,5 @@
+use reqwest::Url;
 use serde_json::{Map, Value};
-use tauri::Url;
 
 use crate::core::js::{self, RegexExt, regex};
 

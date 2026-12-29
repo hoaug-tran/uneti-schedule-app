@@ -1,42 +1,52 @@
-use tauri_build::{AppManifest, Attributes};
+use std::{env, fs, path::Path};
 
-const COMMANDS: &[&str] = &[
-    "academic_load_file",
-    "academic_refresh",
-    "ai_abort",
-    "ai_ask",
-    "ai_clear",
-    "ai_clear_threads",
-    "ai_configure",
-    "ai_delete_thread",
-    "ai_health",
-    "ai_list_threads",
-    "ai_load_thread",
-    "ai_ping",
-    "ai_settings",
-    "app_check_update",
-    "app_confirm_install",
-    "app_get_version",
-    "app_install_update",
-    "app_open_external",
-    "gpa_custom_plan",
-    "gpa_plan",
-    "gpa_simulate",
-    "i18n_set_lang",
-    "logger_log",
-    "schedule_cookies_exists",
-    "schedule_load_file",
-    "ui_ready",
-    "widget_fetch_week",
-    "widget_hide",
-    "widget_login",
-    "widget_logout",
-    "widget_quit",
-    "widget_refresh",
-    "window_resize_height",
-];
+const COMPANY: &str = "hoaug";
+const PRODUCT: &str = "Widget lịch học UNETI";
+const ICON: &str = "resources/icon.ico";
 
 fn main() {
-    tauri_build::try_build(Attributes::new().app_manifest(AppManifest::new().commands(COMMANDS)))
-        .expect("failed to run tauri-build");
+    println!("cargo:rerun-if-changed={ICON}");
+    let script = Path::new(&variable("OUT_DIR")).join("app.rc");
+    fs::write(&script, resource_script()).expect("resource script is written");
+    embed_resource::compile(&script, embed_resource::NONE)
+        .manifest_optional()
+        .expect("icon and version are embedded");
+}
+
+fn variable(name: &str) -> String {
+    env::var(name).unwrap_or_else(|_| panic!("{name} is set by cargo"))
+}
+
+fn resource_script() -> String {
+    let icon = Path::new(&variable("CARGO_MANIFEST_DIR")).join(ICON);
+    let icon = icon.display().to_string().replace('\\', "\\\\");
+    let version = variable("CARGO_PKG_VERSION");
+    let numbers = ["MAJOR", "MINOR", "PATCH"]
+        .map(|part| variable(&format!("CARGO_PKG_VERSION_{part}")))
+        .join(",");
+    format!(
+        r#"#pragma code_page(65001)
+1 ICON "{icon}"
+1 VERSIONINFO
+FILEVERSION {numbers},0
+PRODUCTVERSION {numbers},0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "{COMPANY}"
+      VALUE "FileDescription", "{PRODUCT}"
+      VALUE "FileVersion", "{version}"
+      VALUE "ProductName", "{PRODUCT}"
+      VALUE "ProductVersion", "{version}"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0409, 1200
+  END
+END
+"#
+    )
 }

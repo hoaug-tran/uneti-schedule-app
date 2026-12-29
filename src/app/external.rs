@@ -1,4 +1,4 @@
-use tauri::Url;
+use reqwest::Url;
 
 use crate::core::{
     error::{Error, Result},

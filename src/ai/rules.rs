@@ -29,7 +29,7 @@ struct CompiledTopic {
 
 static TOPICS: LazyLock<Vec<CompiledTopic>> = LazyLock::new(|| {
     let topics: Vec<Topic> =
-        serde_json::from_str(include_str!("../../shared/ai/regulation-answers.json"))
+        serde_json::from_str(include_str!("../../resources/ai/regulation-answers.json"))
             .expect("valid regulation answers");
     topics
         .into_iter()

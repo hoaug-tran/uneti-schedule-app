@@ -11,20 +11,17 @@ use futures_util::{
     FutureExt,
     future::{BoxFuture, Shared},
 };
-use tauri::{AppHandle, async_runtime::spawn};
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    background,
-    events::{self, Event},
-    login, notifications, reminders,
-    state::state,
-    upgrade, window,
+    backend::{Backend, Event},
+    background, login, reminders, upgrade,
 };
 use crate::core::{
     error::{Error, Result},
     i18n::t,
     logger,
+    runtime::spawn,
 };
 
 const PROMPT_INTERVAL: Duration = Duration::from_secs(3);
@@ -85,96 +82,94 @@ impl AccountFlow {
     }
 }
 
-pub async fn login(app: AppHandle) -> Result<()> {
-    let task = {
-        let handle = app.clone();
-        join_or_start(&state(&app).account.login, || complete_login(handle))
-    };
+pub fn was_signed_in(backend: &Backend) -> bool {
+    let uneti = &backend.uneti;
+    !uneti.cookies.has_valid() && matches!(uneti.account.student_id(), Ok(Some(_)))
+}
+
+pub async fn login(backend: Backend) -> Result<()> {
+    let task = join_or_start(&backend.account.login, || complete_login(backend.clone()));
     task.await
 }
 
-async fn complete_login(app: AppHandle) -> Result<()> {
-    let logout = lock(&state(&app).account.logout).clone();
+async fn complete_login(backend: Backend) -> Result<()> {
+    let logout = lock(&backend.account.logout).clone();
     if let Some(logout) = logout {
         let _ = logout.await;
     }
-    let result = login_and_load(&app).await;
-    window::show(&app);
+    let result = login_and_load(&backend).await;
+    backend.send(Event::ShowWindow);
     result.map_err(|error| {
         logger::error(format!("[login] failed: {error}"));
         Error::new("Login failed or cancelled")
     })
 }
 
-async fn login_and_load(app: &AppHandle) -> Result<()> {
-    login::sign_in(app).await?;
-    let state = state(app);
-    let snapshot = state.uneti.session.capture();
-    state.account.set_needs_login(false);
-    start_services(app);
-    match state.uneti.schedule.refresh_current().await {
+async fn login_and_load(backend: &Backend) -> Result<()> {
+    login::sign_in(backend).await?;
+    let snapshot = backend.uneti.session.capture();
+    backend.account.set_needs_login(false);
+    start_services(backend);
+    match backend.uneti.schedule.refresh_current().await {
         Ok(_) => {
-            spawn(prefetch_results(app.clone()));
+            spawn(prefetch_results(backend.clone()));
         }
         Err(error) => logger::warn(format!("[login] schedule was not loaded: {error}")),
     }
     snapshot.ensure_active()?;
-    events::notify(app, Event::LoginSuccess);
+    backend.send(Event::LoginSuccess);
     Ok(())
 }
 
-async fn prefetch_results(app: AppHandle) {
-    if let Err(error) = state(&app).uneti.academic.refresh(false).await {
+async fn prefetch_results(backend: Backend) {
+    if let Err(error) = backend.uneti.academic.refresh(false).await {
         logger::warn(format!("[login] results were not loaded: {error}"));
     }
 }
 
-pub async fn logout(app: AppHandle) -> Result<()> {
-    let task = {
-        let handle = app.clone();
-        join_or_start(&state(&app).account.logout, || erase_everything(handle))
-    };
+pub async fn logout(backend: Backend) -> Result<()> {
+    let task = join_or_start(&backend.account.logout, || {
+        erase_everything(backend.clone())
+    });
     task.await
 }
 
-async fn erase_everything(app: AppHandle) -> Result<()> {
-    let state = state(&app);
-    state.uneti.session.invalidate();
-    state.account.stop_services();
-    login::cancel(&app);
+async fn erase_everything(backend: Backend) -> Result<()> {
+    backend.uneti.session.invalidate();
+    backend.account.stop_services();
     let erased: Result<()> = [
-        state.assistant.erase(),
-        state.uneti.erase(),
+        backend.assistant.erase(),
+        backend.uneti.erase(),
         upgrade::erase_old_profile(),
     ]
     .into_iter()
     .collect();
-    events::notify(&app, Event::LoginRequired);
-    events::notify(&app, Event::Reload);
+    backend.send(Event::LoggedOut {
+        is_complete: erased.is_ok(),
+    });
     erased.map_err(|error| {
         logger::error(format!("[logout] could not erase everything: {error}"));
         Error::new("User data could not be fully erased")
     })
 }
 
-pub fn require_login(app: &AppHandle, reason: &str) {
-    let state = state(app);
-    if !state.account.may_prompt() {
+pub fn require_login(backend: &Backend, reason: &str) {
+    if !backend.account.may_prompt() {
         return;
     }
     logger::warn(format!("[account] login required: {reason}"));
-    state.uneti.session.invalidate();
-    state.account.stop_services();
-    state.account.set_needs_login(true);
-    events::notify(app, Event::LoginRequired);
-    notifications::show_when_in_background(app, &t("title"), &t("sessionExpiredNotification"));
+    backend.uneti.session.invalidate();
+    backend.account.stop_services();
+    backend.account.set_needs_login(true);
+    backend.send(Event::LoginRequired);
+    backend.notify_when_in_background(t("title"), t("sessionExpiredNotification"));
 }
 
-pub fn start_services(app: &AppHandle) {
-    let services = state(app).account.renew_services();
+pub fn start_services(backend: &Backend) {
+    let services = backend.account.renew_services();
     for service in [
-        background::keep_session_alive(app.clone()).boxed(),
-        reminders::watch(app.clone()).boxed(),
+        background::keep_session_alive(backend.clone()).boxed(),
+        reminders::watch(backend.clone()).boxed(),
     ] {
         spawn(services.clone().run_until_cancelled_owned(service));
     }
